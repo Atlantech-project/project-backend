@@ -205,7 +205,7 @@ class BerthingRequestService
             ]);
         } catch (UniqueConstraintViolationException) {
             // The only unique key a new request can break is `uq_br_external_ref`.
-            throw ValidationException::withMessages(['egmsw_trip_number' => 'validation.unique']);
+            throw ValidationException::withMessages(['egmsw_trip_number' => 'errors.berthing_requests.trip_number_taken']);
         }
     }
 }

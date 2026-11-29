@@ -17,6 +17,11 @@ final class BerthingRequestRules
     private const int MAX_INT = 2147483647;
 
     /**
+     * Keeps the UTC value, and the same-call window around it, inside the years a DATETIME column holds.
+     */
+    private const string LATEST_ETA = '9000-01-01T00:00:00Z';
+
+    /**
      * @return array<string, list<mixed>>
      */
     public static function perCall(): array
@@ -26,7 +31,7 @@ final class BerthingRequestRules
         $tonnage = ['required', 'integer', 'min:1', 'max:'.self::MAX_INT];
 
         return [
-            'requested_eta' => ['required', ...ZonedDateTime::rules()],
+            'requested_eta' => ['required', ...ZonedDateTime::rules(), 'before:'.self::LATEST_ETA],
             'arrival_draft' => ['required', ...$draft],
             'departure_draft' => ['nullable', ...$draft],
             'previous_port' => $unLocode,

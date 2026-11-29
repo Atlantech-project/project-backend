@@ -5,6 +5,7 @@ use App\Modules\Berthing\Enums\BerthingRequestStatus;
 use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Berthing\Models\BerthingRequestCargo;
 use App\Modules\Berthing\Models\BerthingRequestStatusHistory;
+use App\Modules\Berthing\Services\BerthingRequestService;
 use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\MasterData\Models\CargoType;
 use App\Modules\MasterData\Models\ExternalSystem;
@@ -22,6 +23,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 
 /*
  * P3-G1 `POST /berthing-requests` (FR-BR-01 to FR-BR-04): the vessel found or created by IMO, the per-call particulars and
@@ -365,6 +367,23 @@ it('stores the EGMSW trip number with its external system and refuses it a secon
     createRequest(requestBody(['egmsw_trip_number' => 'TRIP-1', 'requested_eta' => '2026-12-20T06:00:00Z']))
         ->assertUnprocessable()
         ->assertJsonStructure(['errors' => ['egmsw_trip_number']]);
+});
+
+it('never answers 500 for an ETA at the end of the calendar', function (string $eta) {
+    $status = createRequest(requestBody(['requested_eta' => $eta]))->status();
+
+    expect($status)->toBeIn([201, 422]);
+})->with(['9999-12-31T10:00:00Z', '9999-12-31T23:00:00-05:00']);
+
+it('answers 422 with a readable message when the trip number is taken after validation', function () {
+    createRequest(requestBody(['egmsw_trip_number' => 'TRIP-1']))->assertCreated();
+    $data = requestBody(['egmsw_trip_number' => 'TRIP-1', 'requested_eta' => '2026-12-20T06:00:00Z']);
+
+    // The service without the Form Request: what a request that passed validation a moment too early meets.
+    expect(fn () => app(BerthingRequestService::class)->create($data, $this->staff, 'POST x'))
+        ->toThrow(function (ValidationException $exception): void {
+            expect($exception->errors())->toBe(['egmsw_trip_number' => ['errors.berthing_requests.trip_number_taken']]);
+        });
 });
 
 it('stores nothing when a later write of the transaction fails', function () {

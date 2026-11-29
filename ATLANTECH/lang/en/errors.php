@@ -54,6 +54,7 @@ return [
     ],
     'berthing_requests' => [
         'terminal_inactive' => 'A berthing request cannot be created for an inactive terminal.',
+        'trip_number_taken' => 'Another berthing request already uses this EGMSW trip number.',
         'cargo_required' => 'Add at least one cargo line for a vessel that is not a container ship.',
         'cargo_line_duplicate' => 'Each cargo type can appear only once for each operation.',
         'cargo_type_not_handled' => 'The requested terminal does not handle this cargo type.',

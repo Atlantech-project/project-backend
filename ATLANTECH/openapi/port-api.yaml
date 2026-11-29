@@ -2377,7 +2377,7 @@ components:
         requested_eta:
           type: string
           format: date-time
-          description: With `Z` or an offset; not older than the port setting `berthing_eta_past_tolerance_hours` allows.
+          description: With `Z` or an offset; not older than the port setting `berthing_eta_past_tolerance_hours` allows, and before the year 9000.
         arrival_draft:
           type: number
           maximum: 999.99
