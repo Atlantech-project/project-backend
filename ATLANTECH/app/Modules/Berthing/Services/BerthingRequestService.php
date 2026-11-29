@@ -183,11 +183,16 @@ class BerthingRequestService
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException 422 when the trip number was taken after validation.
+     * @throws ApiProblemException 503 when a trip number is sent and the `EGMSW` reference row is not seeded.
      */
     private function insertRequest(array $data, CarbonImmutable $eta, Vessel $vessel, User $actor): BerthingRequest
     {
         $tripNumber = $data['egmsw_trip_number'] ?? null;
-        $externalSystemId = $tripNumber === null ? null : ExternalSystem::query()->where('code', 'EGMSW')->sole()->id;
+        $externalSystemId = $tripNumber === null ? null : ExternalSystem::query()->where('code', 'EGMSW')->value('id');
+
+        if ($tripNumber !== null && $externalSystemId === null) {
+            throw new ApiProblemException(ErrorCode::ServiceUnavailable);
+        }
 
         try {
             return BerthingRequest::query()->create([

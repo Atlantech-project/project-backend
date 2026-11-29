@@ -32,8 +32,9 @@ class VesselRegistry
      *   locked, and `$write` would miss what a concurrent write for the same vessel committed.
      * - Only a row that exists is locked. `FOR UPDATE` on a missing IMO takes a gap lock that two transactions can both
      *   hold, and their inserts then deadlock.
-     * - When another request created the IMO first, the whole transaction is rolled back and run again (once). The
-     *   duplicate-key error leaves a shared lock on that row, and two losers upgrading it would deadlock.
+     * - When another request created the IMO first, the whole transaction is rolled back and run again; the second run
+     *   finds the committed row. The duplicate-key error leaves a shared lock on that row, and two losers upgrading it
+     *   would deadlock. It runs a third time only if that other request rolled back, so the vessel is missing again.
      *
      * @template TResult
      *

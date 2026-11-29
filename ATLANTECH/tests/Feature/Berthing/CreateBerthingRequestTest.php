@@ -386,6 +386,15 @@ it('answers 422 with a readable message when the trip number is taken after vali
         });
 });
 
+it('answers 503 for a trip number when the EGMSW reference row is missing', function () {
+    $this->egmsw->delete();
+    $before = storedRows();
+
+    createRequest(requestBody(['egmsw_trip_number' => 'TRIP-1']))->assertStatus(503)->assertJsonPath('code', 'SERVICE_UNAVAILABLE');
+
+    expect(storedRows())->toBe($before);
+});
+
 it('stores nothing when a later write of the transaction fails', function () {
     $this->mock(BerthingRequestTransitions::class)->shouldReceive('recordCreation')->andThrow(new RuntimeException('history failed'));
     $before = storedRows();
