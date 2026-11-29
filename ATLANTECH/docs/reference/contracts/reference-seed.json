@@ -279,6 +279,11 @@
       "code": "OOG",
       "name": "Out of gauge",
       "zone_detail": "OOG"
+    },
+    {
+      "code": "EMPTY",
+      "name": "Empty containers",
+      "zone_detail": "NONE"
     }
   ],
   "storage_types": [
