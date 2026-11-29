@@ -1,0 +1,350 @@
+<?php
+
+use App\Modules\Access\Enums\Role;
+use App\Modules\Berthing\Enums\BerthingRequestStatus;
+use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\Berthing\Models\BerthingRequestCargo;
+use App\Modules\Berthing\Models\BerthingRequestStatusHistory;
+use App\Modules\Berthing\Services\BerthingRequestTransitions;
+use App\Modules\MasterData\Models\CargoType;
+use App\Modules\MasterData\Models\ExternalSystem;
+use App\Modules\MasterData\Models\Terminal;
+use App\Modules\MasterData\Models\TerminalCargoType;
+use App\Modules\MasterData\Models\Vessel;
+use App\Modules\MasterData\Models\VesselType;
+use App\Modules\MasterData\Services\VesselRegistry;
+use App\Modules\Shared\Enums\AuditLogAction;
+use App\Modules\Shared\Models\AuditLog;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+
+/*
+ * P3-G1 `POST /berthing-requests` (FR-BR-01 to FR-BR-04): the vessel found or created by IMO, the per-call particulars and
+ * cargo lines, one transaction, the 422 rules and the 409 for a second open request of the same call. Rolled back after
+ * each test.
+ */
+
+const NEW_IMO = '9074729';
+const NOW = '2026-12-01T08:00:00Z';
+
+beforeEach(function () {
+    useSchemaDatabase();
+    DB::beginTransaction();
+    config(['sanctum.stateful' => ['localhost:5173']]);
+    $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+    $this->travelTo(NOW);
+
+    $this->staff = makeUserWithRole(Role::PortStaff);
+    $this->egmsw = ExternalSystem::factory()->create(['code' => 'EGMSW']);
+    $this->containerType = VesselType::factory()->create(['code' => 'CONTAINER']);
+    $this->bulkType = VesselType::factory()->create(['code' => 'BULK_CARRIER']);
+    $this->terminal = Terminal::factory()->create(['is_active' => true]);
+    $this->grain = CargoType::factory()->create();
+    TerminalCargoType::factory()->create(['terminal_id' => $this->terminal->id, 'cargo_type_id' => $this->grain->id]);
+});
+
+afterEach(function () {
+    DB::rollBack();
+    DB::disconnect();
+});
+
+/**
+ * A complete body for a new container vessel; `$overrides` use dot paths.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function requestBody(array $overrides = []): array
+{
+    $body = [
+        'vessel' => [
+            'imo_number' => NEW_IMO,
+            'name' => 'Nile Trader',
+            'vessel_type_id' => test()->containerType->id,
+            'loa' => 294.10,
+            'beam' => 32.20,
+            'max_draft' => 13.50,
+        ],
+        'requested_terminal_id' => test()->terminal->id,
+        'requested_eta' => '2026-12-05T06:00:00+02:00',
+        'arrival_draft' => 12.40,
+        'block_coefficient' => 0.680,
+        'gross_tonnage' => 54000,
+        'deadweight_tonnes' => 68000,
+    ];
+
+    foreach ($overrides as $path => $value) {
+        data_set($body, $path, $value);
+    }
+
+    return $body;
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function grainLine(string $operation = 'DISCHARGE', ?int $cargoTypeId = null): array
+{
+    return ['cargo_type_id' => $cargoTypeId ?? test()->grain->id, 'operation' => $operation, 'quantity' => 12000.5, 'quantity_unit' => 'TONNES'];
+}
+
+/**
+ * @param  array<string, mixed>  $body
+ */
+function createRequest(array $body): TestResponse
+{
+    return test()->actingAs(test()->staff, 'web')->postJson('/api/v1/berthing-requests', $body);
+}
+
+/**
+ * @return array<string, int>
+ */
+function storedRows(): array
+{
+    return [
+        'vessels' => Vessel::query()->count(),
+        'requests' => BerthingRequest::query()->count(),
+        'cargo' => BerthingRequestCargo::query()->count(),
+        'history' => BerthingRequestStatusHistory::query()->count(),
+        'audit' => AuditLog::query()->count(),
+    ];
+}
+
+it('creates the vessel, the request, its cargo and its first history row, and audits the two creates', function () {
+    $response = createRequest(requestBody([
+        'vessel.call_sign' => 'SUAB',
+        'vessel.flag_state' => 'EG',
+        'cargo' => [grainLine(), grainLine('LOAD')],
+        'loading_container_count' => 800,
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('status', 'SUBMITTED')
+        ->assertJsonPath('source', 'MANUAL')
+        ->assertJsonPath('submitted_by', $this->staff->id)
+        ->assertJsonPath('requested_eta', '2026-12-05T04:00:00.000000Z')
+        ->assertJsonPath('loading_container_count', 800)
+        ->assertJsonPath('egmsw_trip_number', null)
+        ->assertJsonPath('vessel.imo_number', NEW_IMO)
+        ->assertJsonPath('vessel.call_sign', 'SUAB')
+        ->assertJsonCount(2, 'cargo');
+
+    $request = BerthingRequest::query()->findOrFail($response->json('id'));
+    $history = BerthingRequestStatusHistory::query()->sole();
+    $audits = AuditLog::query()->where('action', AuditLogAction::Create)->orderBy('id')->get();
+
+    expect($request->vessel->flag_state)->toBe('EG')
+        ->and($response->json('version'))->toBeString()->not->toBeEmpty()
+        ->and($history->berthing_request_id)->toBe($request->id)
+        ->and($history->from_status)->toBeNull()
+        ->and($history->to_status)->toBe(BerthingRequestStatus::Submitted)
+        ->and($history->changed_by)->toBe($this->staff->id)
+        ->and($audits->pluck('entity_type')->all())->toBe(['vessels', 'berthing_requests'])
+        ->and($audits->last()->after_state['cargo'])->toHaveCount(2)
+        ->and($audits->last()->actor_id)->toBe($this->staff->id);
+});
+
+it('uses a stored vessel unchanged and ignores the particulars sent for it', function () {
+    $vessel = Vessel::factory()->create(['imo_number' => NEW_IMO, 'name' => 'Stored Name', 'vessel_type_id' => $this->containerType->id, 'max_draft' => 14.00]);
+    $before = $vessel->refresh()->getRawOriginal();
+
+    createRequest(requestBody(['vessel.name' => 'Typed Name', 'vessel.vessel_type_id' => $this->bulkType->id, 'vessel.max_draft' => 12.00, 'arrival_draft' => 13.90]))
+        ->assertCreated()
+        ->assertJsonPath('vessel.id', $vessel->id)
+        ->assertJsonPath('vessel.name', 'Stored Name')
+        ->assertJsonPath('vessel.max_draft', 14);
+
+    expect($vessel->refresh()->getRawOriginal())->toBe($before)
+        ->and(AuditLog::query()->where('entity_type', 'vessels')->exists())->toBeFalse();
+});
+
+it('refuses invalid input with 422 on the field and stores nothing', function (array $overrides, string $field, ?string $key = null) {
+    $before = storedRows();
+
+    $response = createRequest(requestBody($overrides))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_FAILED')
+        ->assertJsonStructure(['errors' => [$field]]);
+
+    if ($key !== null) {
+        expect($response->json('errors')[$field])->toBe([$key]);
+    }
+
+    expect(storedRows())->toBe($before);
+})->with([
+    'wrong IMO check digit' => [['vessel.imo_number' => '9074728'], 'vessel.imo_number', 'errors.vessels.imo_check_digit'],
+    'IMO prefix' => [['vessel.imo_number' => 'IMO 9074729'], 'vessel.imo_number', 'errors.vessels.imo_check_digit'],
+    'no vessel type' => [['vessel.vessel_type_id' => null], 'vessel.vessel_type_id'],
+    'beam not below LOA' => [['vessel.beam' => 294.10], 'vessel.beam'],
+    'lower-case flag' => [['vessel.flag_state' => 'eg'], 'vessel.flag_state'],
+    'unknown terminal' => [['requested_terminal_id' => 999999], 'requested_terminal_id'],
+    'naive ETA' => [['requested_eta' => '2026-12-05T06:00:00'], 'requested_eta'],
+    'block coefficient 0.3' => [['block_coefficient' => 0.3], 'block_coefficient'],
+    'block coefficient 1.0' => [['block_coefficient' => 1.0], 'block_coefficient'],
+    'zero gross tonnage' => [['gross_tonnage' => 0], 'gross_tonnage'],
+    'no deadweight' => [['deadweight_tonnes' => null], 'deadweight_tonnes'],
+    'zero departure draft' => [['departure_draft' => 0], 'departure_draft'],
+    'bad previous port' => [['previous_port' => 'eg001'], 'previous_port'],
+    'bad next port' => [['next_port' => 'EGDA'], 'next_port'],
+    'negative container count' => [['loading_container_count' => -1], 'loading_container_count'],
+    'zero quantity' => [['cargo' => [['cargo_type_id' => 1, 'operation' => 'LOAD', 'quantity' => 0, 'quantity_unit' => 'TONNES']]], 'cargo.0.quantity'],
+    'unknown operation' => [['cargo' => [['cargo_type_id' => 1, 'operation' => 'MOVE', 'quantity' => 1, 'quantity_unit' => 'TONNES']]], 'cargo.0.operation'],
+    'arrival deeper than the new vessel' => [['arrival_draft' => 13.51], 'arrival_draft', 'errors.berthing_requests.arrival_draft_exceeds_max'],
+]);
+
+it('refuses two lines with the same cargo type and operation', function () {
+    createRequest(requestBody(['cargo' => [grainLine(), grainLine()]]))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', ['cargo.1.cargo_type_id' => ['errors.berthing_requests.cargo_line_duplicate']]);
+});
+
+it('refuses a cargo type the terminal does not handle', function () {
+    $other = CargoType::factory()->create();
+
+    createRequest(requestBody(['cargo' => [grainLine(), grainLine(cargoTypeId: $other->id)]]))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', ['cargo.1.cargo_type_id' => ['errors.berthing_requests.cargo_type_not_handled']]);
+
+    expect(Vessel::query()->count())->toBe(0);
+});
+
+it('refuses an inactive terminal', function () {
+    $this->terminal->update(['is_active' => false]);
+
+    createRequest(requestBody())
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.requested_terminal_id', ['errors.berthing_requests.terminal_inactive'])
+        ->assertJsonPath('detail', __('errors.berthing_requests.terminal_inactive'));
+
+    expect(Vessel::query()->count())->toBe(0);
+});
+
+it('requires cargo and refuses a container count for a vessel that is not a container ship', function () {
+    createRequest(requestBody(['vessel.vessel_type_id' => $this->bulkType->id, 'loading_container_count' => 0]))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', [
+            'cargo' => ['errors.berthing_requests.cargo_required'],
+            'loading_container_count' => ['errors.berthing_requests.loading_count_not_container'],
+        ]);
+
+    createRequest(requestBody(['vessel.vessel_type_id' => $this->bulkType->id, 'cargo' => [grainLine()]]))->assertCreated();
+});
+
+it('checks the stored vessel type and draft, not the sent ones', function () {
+    Vessel::factory()->create(['imo_number' => NEW_IMO, 'vessel_type_id' => $this->bulkType->id, 'max_draft' => 11.00]);
+
+    createRequest(requestBody(['arrival_draft' => 12.00]))
+        ->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['arrival_draft', 'cargo']]);
+});
+
+it('accepts an ETA exactly 6 hours old and refuses an older one', function () {
+    createRequest(requestBody(['requested_eta' => '2026-12-01T01:59:59Z']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.requested_eta', ['errors.berthing_requests.eta_too_old']);
+
+    createRequest(requestBody(['requested_eta' => '2026-12-01T02:00:00Z']))->assertCreated();
+});
+
+it('refuses a second open request of the vessel within 48 hours on any terminal with 409, audited as REJECTED_ATTEMPT', function (string $secondEta) {
+    createRequest(requestBody(['requested_eta' => '2026-12-05T06:00:00Z']))->assertCreated();
+    $vessel = Vessel::query()->sole();
+    $other = Terminal::factory()->create(['is_active' => true]);
+    $before = storedRows();
+
+    createRequest(requestBody(['requested_eta' => $secondEta, 'requested_terminal_id' => $other->id]))
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'CONFLICT')
+        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request'));
+
+    $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
+
+    expect(storedRows())->toBe([...$before, 'audit' => $before['audit'] + 1])
+        ->and($row->entity_type)->toBe('vessels')
+        ->and($row->entity_id)->toBe($vessel->id)
+        ->and($row->actor_id)->toBe($this->staff->id)
+        ->and($row->after_state)->toMatchArray(['status' => 409, 'reason' => 'vessel_has_open_request']);
+})->with([
+    'same time' => '2026-12-05T06:00:00Z',
+    '48 hours later' => '2026-12-07T06:00:00Z',
+    '48 hours earlier' => '2026-12-03T06:00:00Z',
+]);
+
+it('allows the next call of the vessel when its arrival is more than 48 hours away', function () {
+    createRequest(requestBody(['requested_eta' => '2026-12-05T06:00:00Z']))->assertCreated();
+
+    createRequest(requestBody(['requested_eta' => '2026-12-07T06:00:01Z']))->assertCreated();
+
+    expect(BerthingRequest::query()->count())->toBe(2);
+});
+
+it('blocks or not by the status of the earlier request', function (BerthingRequestStatus $status, int $expected) {
+    $vessel = Vessel::factory()->create(['imo_number' => NEW_IMO, 'vessel_type_id' => $this->containerType->id, 'max_draft' => 13.50]);
+    BerthingRequest::factory()->create([
+        'vessel_id' => $vessel->id, 'requested_terminal_id' => $this->terminal->id, 'submitted_by' => $this->staff->id,
+        'requested_eta' => '2026-12-05 06:00:00', 'status' => $status,
+    ]);
+
+    createRequest(requestBody(['requested_eta' => '2026-12-05T06:00:00Z']))->assertStatus($expected);
+})->with(function () {
+    $free = [BerthingRequestStatus::Completed, BerthingRequestStatus::Rejected, BerthingRequestStatus::Cancelled, BerthingRequestStatus::PlanCancelled];
+
+    foreach (BerthingRequestStatus::cases() as $status) {
+        yield $status->value => [$status, in_array($status, $free, true) ? 201 : 409];
+    }
+});
+
+it('stores the EGMSW trip number with its external system and refuses it a second time', function () {
+    createRequest(requestBody(['egmsw_trip_number' => 'TRIP-1']))
+        ->assertCreated()
+        ->assertJsonPath('egmsw_trip_number', 'TRIP-1');
+
+    expect(BerthingRequest::query()->sole()->external_system_id)->toBe($this->egmsw->id);
+
+    createRequest(requestBody(['egmsw_trip_number' => 'TRIP-1', 'requested_eta' => '2026-12-20T06:00:00Z']))
+        ->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['egmsw_trip_number']]);
+});
+
+it('stores nothing when a later write of the transaction fails', function () {
+    $this->mock(BerthingRequestTransitions::class)->shouldReceive('recordCreation')->andThrow(new RuntimeException('history failed'));
+    $before = storedRows();
+
+    createRequest(requestBody(['cargo' => [grainLine()]]))->assertStatus(500);
+
+    expect(storedRows())->toBe($before);
+});
+
+it('uses the stored vessel when the IMO was created after the first look', function () {
+    $stored = Vessel::factory()->create(['imo_number' => NEW_IMO, 'vessel_type_id' => $this->containerType->id]);
+    $stored->delete();
+    $taken = false;
+
+    // Another request commits the IMO right after the lookup found nothing.
+    DB::listen(function (QueryExecuted $query) use ($stored, &$taken): void {
+        if (! $taken && str_starts_with($query->sql, 'select `id` from `vessels` where `imo_number`')) {
+            $taken = true;
+            DB::table('vessels')->insert(Arr::except($stored->getAttributes(), ['updated_at']));
+        }
+    });
+
+    $vessel = app(VesselRegistry::class)->transactionWithVessel(requestBody()['vessel'], $this->staff->id, fn (Vessel $vessel): Vessel => $vessel);
+
+    expect($taken)->toBeTrue()
+        ->and($vessel->id)->toBe($stored->id)
+        ->and(Vessel::query()->count())->toBe(1)
+        ->and(AuditLog::query()->where('entity_type', 'vessels')->exists())->toBeFalse();
+});
+
+it('refuses a request without a session with 401', function () {
+    $this->postJson('/api/v1/berthing-requests', requestBody())->assertUnauthorized();
+});
+
+it('refuses a role without berthing-requests.manage with 403', function (Role $role) {
+    $this->actingAs(makeUserWithRole($role), 'web')->postJson('/api/v1/berthing-requests', requestBody())
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(BerthingRequest::query()->count())->toBe(0);
+})->with([Role::PortGm, Role::TerminalOfficer, Role::MarineSafetyOfficer]);
