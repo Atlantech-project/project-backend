@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.12.0'
+  version: '1.13.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -34,6 +34,8 @@ tags:
     description: Public port information for the mobile app (CT-04).
   - name: Master data
     description: Terminals and berths for the port set-up (FR-MD-03 to FR-MD-05, DEC-51).
+  - name: Berthing
+    description: Berthing requests entered by Port Authority Staff (FR-BR-01 to FR-BR-04).
   - name: Users
     description: User administration, roles and devices for the Port Admin (FR-AC-09 to FR-AC-13).
 paths:
@@ -1392,6 +1394,53 @@ paths:
           $ref: '#/components/responses/SessionExpired'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsCreate
+      summary: Create a berthing request
+      description: >-
+        Port Authority Staff only (ability `berthing-requests.manage`). The vessel is found by `vessel.imo_number` (7 digits
+        with a correct check digit, no `IMO` prefix: `errors.vessels.imo_check_digit`) or created from the `vessel` block.
+        The block is required even for a stored vessel, which is **not** changed: the sent particulars are ignored, the
+        response carries the stored ones, and the draft, cargo and container-count rules use the stored vessel.
+        `arrival_draft` must not exceed the vessel's `max_draft`; the terminal must be active; `requested_eta` may be at
+        most 6 hours in the past; each cargo type must be handled by the terminal; a vessel type other than `CONTAINER`
+        needs at least one cargo line and may not send `loading_container_count`. A request of the same vessel whose
+        `requested_eta` is within 48 hours (inclusive) of the new one, on any terminal, refuses it with 409 CONFLICT
+        (`errors.berthing_requests.vessel_has_open_request` in `detail`) unless that request is `COMPLETED`, `REJECTED`,
+        `CANCELLED` or `PLAN_CANCELLED`. The request starts as `SUBMITTED`. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBerthingRequestRequest'
+      responses:
+        '201':
+          description: Created, with its vessel and cargo lines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/system/info:
     get:
       tags: [System]
@@ -2163,6 +2212,219 @@ components:
         version:
           type: string
           description: The berth's `version` as last read.
+    BerthingRequestStatus:
+      type: string
+      enum: [SUBMITTED, NEEDS_REVISION, PRELIMINARY_APPROVED, CUSTOMS_APPROVED, ENTRY_WINDOW_CONFIRMED, RECOMMENDATION_GENERATED, PLAN_CONFIRMED, PLAN_CANCELLED, COMPLETED, REJECTED, CANCELLED]
+    CargoLine:
+      type: object
+      required: [cargo_type_id, operation, quantity, quantity_unit]
+      properties:
+        cargo_type_id:
+          type: integer
+        operation:
+          type: string
+          enum: [DISCHARGE, LOAD]
+        quantity:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 999999999999.99
+          description: At most 2 decimals.
+        quantity_unit:
+          type: string
+          enum: [TONNES, CUBIC_METRES, UNITS]
+    Vessel:
+      type: object
+      required: [id, imo_number, name, vessel_type_id, loa, beam, max_draft, net_tonnage, moulded_depth, call_sign, flag_state, version]
+      properties:
+        id:
+          type: integer
+        imo_number:
+          type: string
+          pattern: '^[0-9]{7}$'
+        name:
+          type: string
+        vessel_type_id:
+          type: integer
+        loa:
+          type: number
+          description: Length overall, metres.
+        beam:
+          type: number
+          description: Metres.
+        max_draft:
+          type: number
+          description: Summer draft, metres.
+        net_tonnage:
+          type: integer
+          nullable: true
+        moulded_depth:
+          type: number
+          nullable: true
+        call_sign:
+          type: string
+          nullable: true
+        flag_state:
+          type: string
+          nullable: true
+          description: ISO 3166-1 alpha-2.
+        version:
+          type: string
+          description: Opaque version token; send it back with every update.
+    BerthingRequest:
+      type: object
+      required: [id, status, source, requested_terminal_id, requested_eta, arrival_draft, departure_draft, previous_port, next_port, block_coefficient, gross_tonnage, deadweight_tonnes, loading_container_count, egmsw_trip_number, submitted_by, created_at, version, vessel, cargo]
+      properties:
+        id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/BerthingRequestStatus'
+        source:
+          type: string
+          enum: [MANUAL, EXTERNAL]
+          description: Requests created here are always `MANUAL` (FR-BR-04).
+        requested_terminal_id:
+          type: integer
+        requested_eta:
+          $ref: '#/components/schemas/DateTime'
+        arrival_draft:
+          type: number
+          description: Metres.
+        departure_draft:
+          type: number
+          nullable: true
+        previous_port:
+          type: string
+          nullable: true
+        next_port:
+          type: string
+          nullable: true
+        block_coefficient:
+          type: number
+        gross_tonnage:
+          type: integer
+        deadweight_tonnes:
+          type: integer
+        loading_container_count:
+          type: integer
+          nullable: true
+        egmsw_trip_number:
+          type: string
+          nullable: true
+        submitted_by:
+          type: integer
+          nullable: true
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        version:
+          type: string
+          description: Opaque version token; send it back with every update.
+        vessel:
+          $ref: '#/components/schemas/Vessel'
+        cargo:
+          type: array
+          items:
+            $ref: '#/components/schemas/CargoLine'
+    CreateBerthingRequestRequest:
+      type: object
+      required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
+      properties:
+        vessel:
+          type: object
+          required: [imo_number, name, vessel_type_id, loa, beam, max_draft]
+          properties:
+            imo_number:
+              type: string
+              pattern: '^[0-9]{7}$'
+              example: '9074729'
+            name:
+              type: string
+              maxLength: 120
+            vessel_type_id:
+              type: integer
+            loa:
+              type: number
+              maximum: 99999.99
+              description: Metres, more than 0.
+            beam:
+              type: number
+              maximum: 9999.99
+              description: Metres, more than 0 and less than `loa`.
+            max_draft:
+              type: number
+              maximum: 999.99
+              description: Metres, more than 0.
+            net_tonnage:
+              type: integer
+              nullable: true
+              minimum: 1
+            moulded_depth:
+              type: number
+              nullable: true
+              maximum: 999.99
+            call_sign:
+              type: string
+              nullable: true
+              maxLength: 10
+            flag_state:
+              type: string
+              nullable: true
+              pattern: '^[A-Z]{2}$'
+        requested_terminal_id:
+          type: integer
+        requested_eta:
+          type: string
+          format: date-time
+          description: With `Z` or an offset; at most 6 hours in the past.
+        arrival_draft:
+          type: number
+          maximum: 999.99
+          description: Metres, more than 0 and not more than the vessel's `max_draft`.
+        departure_draft:
+          type: number
+          nullable: true
+          maximum: 999.99
+        previous_port:
+          type: string
+          nullable: true
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+          description: UN/LOCODE.
+        next_port:
+          type: string
+          nullable: true
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+        block_coefficient:
+          type: number
+          minimum: 0.3
+          exclusiveMinimum: true
+          maximum: 1
+          exclusiveMaximum: true
+          description: At most 3 decimals.
+        gross_tonnage:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        deadweight_tonnes:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        loading_container_count:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 2147483647
+          description: Container ships only (DEC-28).
+        egmsw_trip_number:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Unique among EGMSW trip numbers.
+        cargo:
+          type: array
+          nullable: true
+          description: Required with at least one line unless the vessel is a container ship. A cargo type appears once per operation.
+          items:
+            $ref: '#/components/schemas/CargoLine'
     AuditAction:
       type: string
       enum: [CREATE, UPDATE, DELETE, STATUS_CHANGE, SAFETY_EXCEPTION, REJECTED_ATTEMPT]
