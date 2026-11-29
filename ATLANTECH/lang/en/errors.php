@@ -40,6 +40,22 @@ return [
         'cannot_deactivate_self' => 'You cannot deactivate your own account.',
         'last_port_admin' => 'At least one active Port Admin must remain.',
     ],
+    'tug_masters' => [
+        'tug_taken' => 'This tug already has a tug master. Unassign that tug master first.',
+    ],
+    'port_shifts' => [
+        'overlap' => 'This shift overlaps another active shift.',
+        'in_use' => 'Schedules from today on use this shift, so its times cannot change and it cannot be deactivated.',
+    ],
+    'pilot_rank_limits' => [
+        'order' => 'A more senior rank must be allowed at least the vessel length allowed to a more junior rank.',
+    ],
+    'schedules' => [
+        'past_date' => 'A schedule date cannot be before today in port time.',
+        'person_unavailable' => 'This person is not active in this role.',
+        'shift_inactive' => 'This shift is not active.',
+        'duplicate' => 'This person is already on this shift on this date.',
+    ],
     'terminals' => [
         'terminal_inactive' => 'This terminal is inactive. Its data can be viewed but not changed.',
     ],
@@ -59,10 +75,37 @@ return [
         'window_not_multiple_of_step' => 'The minimum window must be a multiple of the time step.',
         'ttl_not_greater_than_timeout' => 'The validation result lifetime must be longer than the validation timeout.',
     ],
+    'equipment' => [
+        'units_exceed_quantity' => 'Units in maintenance and blocked units together cannot exceed the quantity.',
+        'not_container_terminal' => 'Equipment can only be managed on a container terminal.',
+    ],
+    'yard' => [
+        'not_container_terminal' => 'A container yard can only be managed on a container terminal.',
+        'zone_has_blocks' => 'This zone still has blocks. Delete its blocks first.',
+        'run_in_progress' => 'A yard recommendation is running for this terminal. Try again when it has finished.',
+        'slots_in_use' => 'Some slots that would be removed hold a container, are used by a recommendation or are blocked.',
+        'slot_occupied' => 'A slot that holds a container cannot be blocked.',
+        'stack_not_found' => 'This block has no slots in that bay and row.',
+        'layout_too_large' => 'A block cannot have more than 5000 slots.',
+    ],
     'berths' => [
         'terminal_in_use' => 'This terminal cannot be removed from the berth because safety constraints or recommendations use the pair.',
         'terminal_inactive' => 'A berth cannot be linked to an inactive terminal.',
         'datum_mismatch' => 'The berth depth datum must match the depth datum of the navigation channel.',
         'loa_exceeds_length' => 'The maximum vessel length cannot be longer than the berth.',
+    ],
+    'vessels' => [
+        'imo_check_digit' => 'The IMO number must be 7 digits with a correct check digit.',
+    ],
+    'berthing_requests' => [
+        'terminal_inactive' => 'A berthing request cannot be created for an inactive terminal.',
+        'trip_number_taken' => 'Another berthing request already uses this EGMSW trip number.',
+        'cargo_required' => 'Add at least one cargo line for a vessel that is not a container ship.',
+        'cargo_line_duplicate' => 'Each cargo type can appear only once for each operation.',
+        'cargo_type_not_handled' => 'The requested terminal does not handle this cargo type.',
+        'loading_count_not_container' => 'A loading container count is allowed only for a container ship.',
+        'arrival_draft_exceeds_max' => 'The arrival draft cannot be deeper than the maximum draft of the vessel.',
+        'eta_too_old' => 'The requested arrival time is too far in the past.',
+        'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within :hours hours of this one.',
     ],
 ];
