@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-11-24",
+  "syncedAt": "2026-11-29",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -69,7 +69,7 @@
     {
       "path": "contracts/reference-seed.json",
       "source": "Code Notes/contracts/db/reference-seed.json",
-      "sha1": "730c954b7661b588f09974cdc951fb5bc64a427f"
+      "sha1": "2c322a4e91d5d4825c9aa3923f79cc032f0a5be1"
     },
     {
       "path": "contracts/status-vocabulary.json",
