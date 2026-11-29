@@ -59,7 +59,7 @@ return [
         'cargo_type_not_handled' => 'The requested terminal does not handle this cargo type.',
         'loading_count_not_container' => 'A loading container count is allowed only for a container ship.',
         'arrival_draft_exceeds_max' => 'The arrival draft cannot be deeper than the maximum draft of the vessel.',
-        'eta_too_old' => 'The requested arrival time cannot be more than 6 hours in the past.',
-        'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within 48 hours of this one.',
+        'eta_too_old' => 'The requested arrival time is too far in the past.',
+        'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within :hours hours of this one.',
     ],
 ];

@@ -1405,11 +1405,11 @@ paths:
         The block is required even for a stored vessel, which is **not** changed: the sent particulars are ignored, the
         response carries the stored ones, and the draft, cargo and container-count rules use the stored vessel.
         `arrival_draft` must not exceed the vessel's `max_draft`; the terminal must be active; `requested_eta` may be at
-        most 6 hours in the past; each cargo type must be handled by the terminal; a vessel type other than `CONTAINER`
+        most `berthing_eta_past_tolerance_hours` (port setting, default 6) hours in the past; each cargo type must be handled by the terminal; a vessel type other than `CONTAINER`
         needs at least one cargo line and may not send `loading_container_count`. A request of the same vessel whose
-        `requested_eta` is within 48 hours (inclusive) of the new one, on any terminal, refuses it with 409 CONFLICT
+        `requested_eta` is within `berthing_same_call_window_hours` (port setting, default 48) hours, inclusive, of the new one, on any terminal, refuses it with 409 CONFLICT
         (`errors.berthing_requests.vessel_has_open_request` in `detail`) unless that request is `COMPLETED`, `REJECTED`,
-        `CANCELLED` or `PLAN_CANCELLED`. The request starts as `SUBMITTED`. A Bearer request needs an `Idempotency-Key`.
+        `CANCELLED` or `PLAN_CANCELLED`. A missing or out-of-range setting is 503. The request starts as `SUBMITTED`. A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -1441,6 +1441,8 @@ paths:
           $ref: '#/components/responses/SessionExpired'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/system/info:
     get:
       tags: [System]
@@ -2375,7 +2377,7 @@ components:
         requested_eta:
           type: string
           format: date-time
-          description: With `Z` or an offset; at most 6 hours in the past.
+          description: With `Z` or an offset; not older than the port setting `berthing_eta_past_tolerance_hours` allows.
         arrival_draft:
           type: number
           maximum: 999.99

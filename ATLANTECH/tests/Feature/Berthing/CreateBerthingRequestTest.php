@@ -8,13 +8,16 @@ use App\Modules\Berthing\Models\BerthingRequestStatusHistory;
 use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\MasterData\Models\CargoType;
 use App\Modules\MasterData\Models\ExternalSystem;
+use App\Modules\MasterData\Models\PortSetting;
 use App\Modules\MasterData\Models\Terminal;
 use App\Modules\MasterData\Models\TerminalCargoType;
 use App\Modules\MasterData\Models\Vessel;
 use App\Modules\MasterData\Models\VesselType;
+use App\Modules\MasterData\Services\PortSettingBerthingRules;
 use App\Modules\MasterData\Services\VesselRegistry;
 use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Models\AuditLog;
+use Database\Seeders\PortSettingsSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +38,7 @@ beforeEach(function () {
     config(['sanctum.stateful' => ['localhost:5173']]);
     $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
     $this->travelTo(NOW);
+    $this->seed(PortSettingsSeeder::class);
 
     $this->staff = makeUserWithRole(Role::PortStaff);
     $this->egmsw = ExternalSystem::factory()->create(['code' => 'EGMSW']);
@@ -256,7 +260,7 @@ it('refuses a second open request of the vessel within 48 hours on any terminal 
     createRequest(requestBody(['requested_eta' => $secondEta, 'requested_terminal_id' => $other->id]))
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request'));
+        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 48]));
 
     $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
 
@@ -293,6 +297,62 @@ it('blocks or not by the status of the earlier request', function (BerthingReque
     foreach (BerthingRequestStatus::cases() as $status) {
         yield $status->value => [$status, in_array($status, $free, true) ? 201 : 409];
     }
+});
+
+it('takes the same-call window from the port setting', function () {
+    PortSetting::query()->where('setting_key', PortSettingBerthingRules::SAME_CALL_WINDOW_KEY)->update(['setting_value' => '24']);
+    createRequest(requestBody(['requested_eta' => '2026-12-05T06:00:00Z']))->assertCreated();
+
+    createRequest(requestBody(['requested_eta' => '2026-12-06T06:00:00Z']))
+        ->assertStatus(409)
+        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 24]));
+
+    createRequest(requestBody(['requested_eta' => '2026-12-06T06:00:01Z']))->assertCreated();
+});
+
+it('takes the past tolerance of the ETA from the port setting', function () {
+    PortSetting::query()->where('setting_key', PortSettingBerthingRules::ETA_PAST_TOLERANCE_KEY)->update(['setting_value' => '0']);
+
+    createRequest(requestBody(['requested_eta' => '2026-12-01T07:59:59Z']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.requested_eta', ['errors.berthing_requests.eta_too_old']);
+
+    createRequest(requestBody(['requested_eta' => '2026-12-01T08:00:00Z']))->assertCreated();
+});
+
+it('answers 503 and stores nothing when a berthing setting is missing or invalid', function (string $key, ?string $value) {
+    $setting = PortSetting::query()->where('setting_key', $key);
+    $value === null ? $setting->delete() : $setting->update(['setting_value' => $value]);
+    $before = storedRows();
+
+    createRequest(requestBody())->assertStatus(503)->assertJsonPath('code', 'SERVICE_UNAVAILABLE');
+
+    expect(storedRows())->toBe($before);
+})->with([
+    'no window row' => [PortSettingBerthingRules::SAME_CALL_WINDOW_KEY, null],
+    'no tolerance row' => [PortSettingBerthingRules::ETA_PAST_TOLERANCE_KEY, null],
+    'window not a number' => [PortSettingBerthingRules::SAME_CALL_WINDOW_KEY, '48h'],
+    'window below its min' => [PortSettingBerthingRules::SAME_CALL_WINDOW_KEY, '0'],
+    'window above its max' => [PortSettingBerthingRules::SAME_CALL_WINDOW_KEY, '169'],
+    'negative tolerance' => [PortSettingBerthingRules::ETA_PAST_TOLERANCE_KEY, '-1'],
+    'tolerance above its max' => [PortSettingBerthingRules::ETA_PAST_TOLERANCE_KEY, '73'],
+]);
+
+it('refuses to write the first history row outside a transaction or for a request that is not SUBMITTED', function () {
+    $submitted = new BerthingRequest(['status' => BerthingRequestStatus::Submitted]);
+    $completed = new BerthingRequest(['status' => BerthingRequestStatus::Completed]);
+    $transitions = app(BerthingRequestTransitions::class);
+
+    expect(fn () => DB::transaction(fn () => $transitions->recordCreation($completed, $this->staff)))
+        ->toThrow(LogicException::class, 'A new berthing request starts as SUBMITTED.');
+
+    // Close the transaction the test wraps itself in, then reopen it for afterEach.
+    DB::rollBack();
+
+    expect(fn () => $transitions->recordCreation($submitted, $this->staff))
+        ->toThrow(LogicException::class, 'The history row is written in the same transaction as the request.');
+
+    DB::beginTransaction();
 });
 
 it('stores the EGMSW trip number with its external system and refuses it a second time', function () {
