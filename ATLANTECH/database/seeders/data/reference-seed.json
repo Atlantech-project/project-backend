@@ -422,6 +422,22 @@
       "value_type": "STRING",
       "value": "1.0.0",
       "description": "Oldest mobile app version allowed; older apps get 426"
+    },
+    {
+      "setting_key": "berthing_same_call_window_hours",
+      "value_type": "INT",
+      "value": "48",
+      "min": 1,
+      "max": 168,
+      "description": "An open request of a vessel with an ETA this close, in hours, blocks a new one"
+    },
+    {
+      "setting_key": "berthing_eta_past_tolerance_hours",
+      "value_type": "INT",
+      "value": "6",
+      "min": 0,
+      "max": 72,
+      "description": "How many hours in the past the ETA of a new berthing request may be"
     }
   ]
 }
