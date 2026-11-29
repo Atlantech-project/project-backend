@@ -75,6 +75,10 @@ return [
         'window_not_multiple_of_step' => 'The minimum window must be a multiple of the time step.',
         'ttl_not_greater_than_timeout' => 'The validation result lifetime must be longer than the validation timeout.',
     ],
+    'productivity_profiles' => [
+        'overlap' => 'This period overlaps another profile of the same vessel type at this terminal.',
+        'period_invalid' => 'The end date cannot be before the start date.',
+    ],
     'equipment' => [
         'units_exceed_quantity' => 'Units in maintenance and blocked units together cannot exceed the quantity.',
         'not_container_terminal' => 'Equipment can only be managed on a container terminal.',
