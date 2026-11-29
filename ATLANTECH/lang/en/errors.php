@@ -49,4 +49,17 @@ return [
         'datum_mismatch' => 'The berth depth datum must match the depth datum of the navigation channel.',
         'loa_exceeds_length' => 'The maximum vessel length cannot be longer than the berth.',
     ],
+    'vessels' => [
+        'imo_check_digit' => 'The IMO number must be 7 digits with a correct check digit.',
+    ],
+    'berthing_requests' => [
+        'terminal_inactive' => 'A berthing request cannot be created for an inactive terminal.',
+        'cargo_required' => 'Add at least one cargo line for a vessel that is not a container ship.',
+        'cargo_line_duplicate' => 'Each cargo type can appear only once for each operation.',
+        'cargo_type_not_handled' => 'The requested terminal does not handle this cargo type.',
+        'loading_count_not_container' => 'A loading container count is allowed only for a container ship.',
+        'arrival_draft_exceeds_max' => 'The arrival draft cannot be deeper than the maximum draft of the vessel.',
+        'eta_too_old' => 'The requested arrival time cannot be more than 6 hours in the past.',
+        'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within 48 hours of this one.',
+    ],
 ];
