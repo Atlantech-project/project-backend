@@ -14,6 +14,9 @@ use Illuminate\Validation\ValidationException;
  * update, link to a tug and deactivate. A tug has at most one tug master: every link locks the tug row first, so two
  * links to the same tug run one after the other (the UNIQUE index is the last guard). Deactivating clears the link in
  * the same transaction. P2-F7 dispatches `ResourceChanged` as TUG with the tug id (CT-10) after a saved change here.
+ *
+ * Lock order (TUG-LINK-01): the user row, then the role assignment, then the profile. The `/users` routes lock in the same
+ * order before `TugLinkRoleEndHandler` clears the link; the other order would deadlock two writes on one tug master.
  */
 class TugMasterService
 {
@@ -52,9 +55,10 @@ class TugMasterService
     public function update(TugMasterProfile $target, array $data, string $version, int $actorId): TugMasterProfile
     {
         return $this->audit->transaction(function () use ($target, $data, $version, $actorId): TugMasterProfile {
+            $user = $this->crew->lockMember($target->user_id, Role::TugMaster);
             $master = VersionToken::lockAndAssert($target, $version);
 
-            if ($this->crew->updateUser($this->crew->lockMember($master->user_id, Role::TugMaster), $data, $actorId)) {
+            if ($this->crew->updateUser($user, $data, $actorId)) {
                 $master->touch();
             }
 
@@ -72,6 +76,7 @@ class TugMasterService
     public function assignTugboat(TugMasterProfile $target, ?int $tugboatId, string $version, int $actorId): TugMasterProfile
     {
         return $this->audit->transaction(function () use ($target, $tugboatId, $version, $actorId): TugMasterProfile {
+            $this->crew->lockUser($target->user_id);
             $master = VersionToken::lockAndAssert($target, $version);
 
             if ($master->assigned_tugboat_id === $tugboatId) {
@@ -97,8 +102,9 @@ class TugMasterService
     public function setActive(TugMasterProfile $target, bool $active, string $version, int $actorId): TugMasterProfile
     {
         return $this->audit->transaction(function () use ($target, $active, $version, $actorId): TugMasterProfile {
+            $user = $this->crew->lockMember($target->user_id, Role::TugMaster);
             $master = VersionToken::lockAndAssert($target, $version);
-            $userChanged = $this->crew->setActive($this->crew->lockMember($master->user_id, Role::TugMaster), $active, $actorId);
+            $userChanged = $this->crew->setActive($user, $active, $actorId);
 
             if (! $active && $master->assigned_tugboat_id !== null) {
                 $master->update(['assigned_tugboat_id' => null]);
