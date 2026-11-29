@@ -100,6 +100,8 @@ return [
     ],
     'vessels' => [
         'imo_check_digit' => 'The IMO number must be 7 digits with a correct check digit.',
+        'already_set' => 'This value is already recorded for the vessel and cannot be changed.',
+        'beam_not_below_loa' => 'The beam must be less than the length overall.',
     ],
     'berthing_requests' => [
         'terminal_inactive' => 'A berthing request cannot be created for an inactive terminal.',

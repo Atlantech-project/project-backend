@@ -33,6 +33,7 @@ use App\Modules\MasterData\Http\Controllers\TerminalController;
 use App\Modules\MasterData\Http\Controllers\TugboatController;
 use App\Modules\MasterData\Http\Controllers\TugMasterController;
 use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
+use App\Modules\MasterData\Http\Controllers\VesselController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
 use App\Modules\Yard\Http\Controllers\YardBlockController;
@@ -70,6 +71,7 @@ Route::middleware('port.api')->group(function () {
         Route::get('terminals/{terminal}/productivity-profiles', [ProductivityProfileController::class, 'index'])->middleware('terminal.scope')->name('terminals.productivity-profiles.index');
         Route::get('berths', [BerthController::class, 'index'])->name('berths.index');
         Route::get('berths/{berth}', [BerthController::class, 'show'])->name('berths.show');
+        Route::get('vessels/{vessel}', [VesselController::class, 'show'])->name('vessels.show');
         Route::get('port-profile', [PortProfileController::class, 'show'])->name('port-profile.show');
         Route::get('navigation-channels', [NavigationChannelController::class, 'index'])->name('navigation-channels.index');
 
@@ -140,6 +142,7 @@ Route::middleware('port.api')->group(function () {
         Route::put('navigation-channels/{channel}/waypoints', [NavigationChannelController::class, 'replaceWaypoints'])->middleware('version.token:channel')->name('navigation-channels.waypoints.replace');
     });
 
+    Route::put('vessels/{vessel}', [VesselController::class, 'update'])->middleware(['ability:baplie.manage', 'version.token:vessel'])->name('vessels.update');
     Route::middleware(['ability:equipment.manage', 'terminal.scope'])->scopeBindings()->group(function () {
         Route::post('terminals/{terminal}/productivity-profiles', [ProductivityProfileController::class, 'store'])->name('terminals.productivity-profiles.store');
         Route::put('terminals/{terminal}/productivity-profiles/{terminalProductivityProfile}', [ProductivityProfileController::class, 'update'])->middleware('version.token:terminalProductivityProfile')->name('terminals.productivity-profiles.update');
