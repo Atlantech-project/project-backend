@@ -52,11 +52,24 @@ it('seeds min_app_version as a STRING and reminder_lead_minutes as an INT', func
         ->and($reminder->value_type->value)->toBe('INT');
 });
 
+it('seeds the two berthing request settings with their limits', function () {
+    $this->seed(PortSettingsSeeder::class);
+
+    $rows = PortSetting::query()->where('setting_key', 'like', 'berthing\_%')->orderBy('setting_key')->get()
+        ->map(fn (PortSetting $row): array => [$row->setting_key, $row->setting_value, $row->value_type->value, (int) $row->min_value, (int) $row->max_value])
+        ->all();
+
+    expect($rows)->toBe([
+        ['berthing_eta_past_tolerance_hours', '6', 'INT', 0, 72],
+        ['berthing_same_call_window_hours', '48', 'INT', 1, 168],
+    ]);
+});
+
 it('adds no rows when it runs twice', function () {
     $this->seed(PortSettingsSeeder::class);
     $this->seed(PortSettingsSeeder::class);
 
-    expect(PortSetting::query()->count())->toBe(2);
+    expect(PortSetting::query()->count())->toBe(4);
 });
 
 it('never touches a value the Port GM changed, but refreshes the description', function () {
