@@ -148,6 +148,8 @@ Route::middleware('port.api')->group(function () {
         Route::put('terminals/{terminal}/productivity-profiles/{terminalProductivityProfile}', [ProductivityProfileController::class, 'update'])->middleware('version.token:terminalProductivityProfile')->name('terminals.productivity-profiles.update');
     });
     Route::post('berthing-requests', [BerthingRequestController::class, 'store'])->middleware('ability:berthing-requests.manage')->name('berthing-requests.store');
+    Route::get('berthing-requests', [BerthingRequestController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.index');
+    Route::get('berthing-requests/{berthingRequest}', [BerthingRequestController::class, 'show'])->middleware('ability:port-state.read')->name('berthing-requests.show');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
         Route::get('users/{user}/devices', [UserDeviceController::class, 'index'])->name('users.devices.index');

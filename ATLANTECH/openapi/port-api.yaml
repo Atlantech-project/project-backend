@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.19.0'
+  version: '1.20.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -3572,6 +3572,79 @@ paths:
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests:
+    get:
+      tags: [Berthing]
+      operationId: berthingRequestsList
+      summary: List and search berthing requests
+      description: >-
+        Requests newest first, each with its vessel, cargo lines, requested terminal and submitter (P-34; ability
+        `port-state.read`). A terminal-scoped role sees only its terminal's requests; `terminal_id` of another terminal is
+        403. Filters, all optional and combined: `status`, `terminal_id`, `vessel_id`, `q` (start of the IMO number or part
+        of the vessel name), `eta_from` and `eta_to` (both included, with `Z` or an offset; `eta_to` before `eta_from` is
+        422).
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/BerthingRequestStatus'
+        - name: terminal_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: vessel_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: eta_from
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DateTime'
+        - name: eta_to
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DateTime'
+      responses:
+        '200':
+          description: A page of requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BerthingRequest'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
     post:
       tags: [Berthing]
       operationId: berthingRequestsCreate
@@ -3620,6 +3693,38 @@ paths:
           $ref: '#/components/responses/AppUpdateRequired'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/berthing-requests/{berthingRequest}:
+    get:
+      tags: [Berthing]
+      operationId: berthingRequestsShow
+      summary: Get one berthing request
+      description: >-
+        The request with its vessel, cargo lines, requested terminal and submitter (P-36; ability `port-state.read`). A
+        terminal-scoped role gets 403 for another terminal's request.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/system/info:
     get:
       tags: [System]
@@ -5778,6 +5883,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CargoLine'
+        requested_terminal:
+          type: object
+          description: In the list and in `GET /berthing-requests/{berthingRequest}`.
+          required: [id, code, name]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+            name:
+              type: string
+        submitter:
+          type: object
+          nullable: true
+          description: Who created the request (P-34 "created by"); in the list and in `GET /berthing-requests/{berthingRequest}`.
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
     CreateBerthingRequestRequest:
       type: object
       required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]

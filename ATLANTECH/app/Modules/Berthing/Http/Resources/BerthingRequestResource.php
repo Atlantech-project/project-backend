@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A berthing request (P3-G1, P-35; P3-G4 lists it). `vessel` and `cargo` are present when loaded.
+ * A berthing request (P3-G1, P-35; P3-G4 lists it). `vessel` and `cargo` are present when loaded; `requested_terminal`
+ * and `submitter` too, for the P-34 columns "requested terminal" and "created by" (P3-G4).
  *
  * @mixin BerthingRequest
  */
@@ -40,6 +41,15 @@ class BerthingRequestResource extends JsonResource
             'version' => VersionToken::of($this->resource),
             'vessel' => VesselResource::make($this->whenLoaded('vessel')),
             'cargo' => BerthingRequestCargoResource::collection($this->whenLoaded('berthingRequestCargos')),
+            'requested_terminal' => $this->whenLoaded('requestedTerminal', fn (): array => [
+                'id' => $this->requestedTerminal->id,
+                'code' => $this->requestedTerminal->code,
+                'name' => $this->requestedTerminal->name,
+            ]),
+            'submitter' => $this->whenLoaded('submittedBy', fn (): array => [
+                'id' => $this->submittedBy->id,
+                'name' => $this->submittedBy->name,
+            ]),
         ];
     }
 }
