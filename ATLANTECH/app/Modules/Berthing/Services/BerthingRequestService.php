@@ -195,7 +195,7 @@ class BerthingRequestService
         }
 
         try {
-            return BerthingRequest::query()->create([
+            $berthingRequest = new BerthingRequest([
                 ...Arr::only($data, self::PER_CALL_ATTRIBUTES),
                 'vessel_id' => $vessel->id,
                 'source' => BerthingRequestSource::Manual,
@@ -206,8 +206,11 @@ class BerthingRequestService
                 'draft_source' => DataSource::Manual,
                 'eta_source' => DataSource::Manual,
                 'ports_source' => DataSource::Manual,
-                'status' => BerthingRequestStatus::Submitted,
             ]);
+            // Not fillable: only the first status is set here, on the insert (P3-G2 Q2).
+            $berthingRequest->forceFill(['status' => BerthingRequestStatus::Submitted])->save();
+
+            return $berthingRequest;
         } catch (UniqueConstraintViolationException) {
             // The only unique key a new request can break is `uq_br_external_ref`.
             throw ValidationException::withMessages(['egmsw_trip_number' => 'errors.berthing_requests.trip_number_taken']);

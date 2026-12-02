@@ -92,7 +92,7 @@ class BerthingRequestTransitions
                 throw ValidationException::withMessages(['reason' => 'errors.berthing_requests.reason_required']);
             }
 
-            $locked->forceFill(['status' => $to])->save();
+            BerthingRequest::changingStatus(fn (): bool => $locked->forceFill(['status' => $to])->save());
 
             $locked->berthingRequestStatusHistories()->create([
                 'from_status' => $from,

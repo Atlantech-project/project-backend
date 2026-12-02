@@ -341,8 +341,8 @@ it('answers 503 and stores nothing when a berthing setting is missing or invalid
 ]);
 
 it('refuses to write the first history row outside a transaction or for a request that is not SUBMITTED', function () {
-    $submitted = new BerthingRequest(['status' => BerthingRequestStatus::Submitted]);
-    $completed = new BerthingRequest(['status' => BerthingRequestStatus::Completed]);
+    $submitted = (new BerthingRequest)->forceFill(['status' => BerthingRequestStatus::Submitted]);
+    $completed = (new BerthingRequest)->forceFill(['status' => BerthingRequestStatus::Completed]);
     $transitions = app(BerthingRequestTransitions::class);
 
     expect(fn () => DB::transaction(fn () => $transitions->recordCreation($completed, $this->staff)))
