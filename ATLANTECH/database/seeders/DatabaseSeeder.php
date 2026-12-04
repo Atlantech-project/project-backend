@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
             PilotRankLimitSeeder::class,
             TideConstituentSetSeeder::class,
             FirstPortAdminSeeder::class,
+            AiSeedSpecSeeder::class,
         ]);
 
         if (config('seeding.demo_port')) {
