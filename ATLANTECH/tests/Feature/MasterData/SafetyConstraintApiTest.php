@@ -267,6 +267,24 @@ it('lets only the Marine Safety Officer write', function (Role $role) {
     $this->postJson("/api/v1/safety-constraints/{$constraint->id}/close", ['version' => VersionToken::of($constraint)])->assertForbidden();
 })->with([Role::PortGm, Role::PortStaff, Role::TerminalAdmin]);
 
+it('tells P-59 which types have a port-wide constraint in force now', function () {
+    $covered = ConstraintType::factory()->create(['code' => 'AAA_COVERED']);
+    $onlyBerth = ConstraintType::factory()->create(['code' => 'AAA_ONLY_BERTH']);
+    $onlyExpired = ConstraintType::factory()->create(['code' => 'AAA_ONLY_EXPIRED']);
+    [$terminal, $berth] = terminalWithBerth();
+    constraintRow($covered);
+    constraintRow($onlyBerth, ['terminal_id' => $terminal->id, 'berth_id' => $berth->id]);
+    constraintRow($onlyExpired, ['active_to' => '2026-12-05 00:00:00']);
+
+    $flags = collect($this->actingAs($this->mso, 'web')->getJson('/api/v1/constraint-types?per_page=100')->assertOk()->json('data'))
+        ->pluck('has_active_port_wide', 'code');
+
+    expect($flags['AAA_COVERED'])->toBeTrue()
+        ->and($flags['AAA_ONLY_BERTH'])->toBeFalse()
+        ->and($flags['AAA_ONLY_EXPIRED'])->toBeFalse()
+        ->and($flags[$this->type->code])->toBeFalse();
+});
+
 it('has no delete route', function () {
     $constraint = constraintRow($this->type);
 

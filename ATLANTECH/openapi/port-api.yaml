@@ -4252,7 +4252,9 @@ paths:
       summary: List constraint types
       description: >-
         Read-only reference list (ability `port-state.read`), ordered by code, for the P-59 form. Rows come from the AI
-        Team's `seed-spec.json` (CT-18).
+        Team's `seed-spec.json` (CT-18). `has_active_port_wide` is false when no port-wide constraint of the type is in
+        force now: P-59 warns for every hard-limit type (`is_hard_safety_limit`) where it is false, because the AI workers
+        stop with `CONFIGURATION_ERROR` without it.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -6382,6 +6384,9 @@ components:
         description:
           type: string
           nullable: true
+        has_active_port_wide:
+          type: boolean
+          description: In the list only. Whether a port-wide constraint of this type (every scope column null) is in force now.
     SafetyConstraint:
       type: object
       required: [id, constraint_type_id, terminal_id, berth_id, vessel_type_id, imdg_class, equipment_category_id, value, active_from, active_to, state, created_by, version]
