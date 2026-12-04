@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             ReferenceDataSeeder::class,
             PilotRankLimitSeeder::class,
             FirstPortAdminSeeder::class,
+            AiSeedSpecSeeder::class,
         ]);
 
         if (config('seeding.demo_port')) {
