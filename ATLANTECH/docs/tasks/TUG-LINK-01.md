@@ -10,7 +10,7 @@
 
 | | |
 | --- | --- |
-| Status | In review |
+| Status | Done (merged into `develop` with PR #79, 2026-11-29) |
 | Phase / package | Phase 2 Access control and master data · follow-up of P2-F3 (risk R10, review C1) |
 | Sprint · feature | Sprint 3 · FT-05 Master data |
 | Effort (plan) | 0.5 day |

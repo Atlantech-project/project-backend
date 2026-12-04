@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Ready for PR (review 2026-11-25: no blocker or must-fix) |
+| Status | Done (merged into `develop` with PR #75, 2026-11-26) |
 | Phase / package | Cross-cutting, outside the roadmap task list: the shared prerequisite carved out of P2-F7 (event class) and P2-F3 / P2-F5 / P2-F6 (overlap rule). No ID in `backend/atlantech_backend_tasks.md`; ID `SHARED-01` (Q1, Mariam 2026-11-25) |
 | Sprint · feature | Sprint 3 · FT-05 (master data) |
 | Effort (plan) | 0.5 day |
