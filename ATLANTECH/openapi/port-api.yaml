@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.20.0'
+  version: '1.21.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -3699,8 +3699,8 @@ paths:
       operationId: berthingRequestsShow
       summary: Get one berthing request
       description: >-
-        The request with its vessel, cargo lines, requested terminal and submitter (P-36; ability `port-state.read`). A
-        terminal-scoped role gets 403 for another terminal's request.
+        The request with its vessel, cargo lines, requested terminal, submitter and `status_history` (P-36; ability
+        `port-state.read`). A terminal-scoped role gets 403 for another terminal's request.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -3723,6 +3723,286 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+    put:
+      tags: [Berthing]
+      operationId: berthingRequestsUpdate
+      summary: Edit a berthing request
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`), only while the request is `SUBMITTED` or `NEEDS_REVISION`
+        (409 afterwards). A field that is not sent keeps its value; a sent `cargo` replaces the list. The vessel is never
+        changed: `vessel` and `vessel_id` are 422. The creation rules apply to the result; a new `requested_eta` may not
+        be older than the port setting allows and may not fall in the window of another open request of the vessel (409).
+        409 is also a stale `version`. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBerthingRequestRequest'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/berthing-requests/{berthingRequest}/preliminary-approval:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsApprove
+      summary: Record preliminary approval
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `SUBMITTED` to `PRELIMINARY_APPROVED`. 422 on `vessel.net_tonnage` or `vessel.moulded_depth` while the vessel lacks them. Any other status is 409, as is a stale `version`.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestVersion'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/return:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsReturn
+      summary: Return a request for revision
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `SUBMITTED` to `NEEDS_REVISION`, with a mandatory reason. Any other status is 409, as is a stale `version`.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/resubmit:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsResubmit
+      summary: Resubmit a returned request
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `NEEDS_REVISION` back to `SUBMITTED`. Only the user who created the request (403 for anyone else). Any other status is 409, as is a stale `version`.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestVersion'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/reject:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsReject
+      summary: Reject a request
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `SUBMITTED` to `REJECTED` (final), with a mandatory reason. Any other status is 409, as is a stale `version`.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/cancel:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsCancel
+      summary: Cancel a request
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `SUBMITTED` or `NEEDS_REVISION` to `CANCELLED` (final), with a mandatory reason. 409 after preliminary approval. Any other status is 409, as is a stale `version`.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/system/info:
@@ -6259,6 +6539,35 @@ components:
               type: integer
             name:
               type: string
+        status_history:
+          type: array
+          description: The timeline, oldest first. In the response for one request (read, edit and decisions), not in the list.
+          items:
+            type: object
+            required: [from_status, to_status, changed_at, note, changed_by]
+            properties:
+              from_status:
+                type: string
+                nullable: true
+                description: A request status; null on the first row.
+              to_status:
+                $ref: '#/components/schemas/BerthingRequestStatus'
+              changed_at:
+                $ref: '#/components/schemas/DateTime'
+              note:
+                type: string
+                nullable: true
+                description: The reason of a return, rejection or cancellation.
+              changed_by:
+                type: object
+                nullable: true
+                description: Null for a system change.
+                required: [id, name]
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
     CreateBerthingRequestRequest:
       type: object
       required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
@@ -6359,6 +6668,86 @@ components:
           description: Required with at least one line unless the vessel is a container ship. A cargo type appears once per operation.
           items:
             $ref: '#/components/schemas/CargoLine'
+    UpdateBerthingRequestRequest:
+      type: object
+      description: Only what changes, with the `version` last read.
+      required: [version]
+      properties:
+        requested_terminal_id:
+          type: integer
+        requested_eta:
+          type: string
+          format: date-time
+          description: With `Z` or an offset; not older than the port setting `berthing_eta_past_tolerance_hours` allows, and before the year 9000.
+        arrival_draft:
+          type: number
+          maximum: 999.99
+          description: Metres, more than 0 and not more than the vessel's `max_draft`.
+        departure_draft:
+          type: number
+          nullable: true
+          maximum: 999.99
+        previous_port:
+          type: string
+          nullable: true
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+          description: UN/LOCODE.
+        next_port:
+          type: string
+          nullable: true
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+        block_coefficient:
+          type: number
+          minimum: 0.3
+          exclusiveMinimum: true
+          maximum: 1
+          exclusiveMaximum: true
+          description: At most 3 decimals.
+        gross_tonnage:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        deadweight_tonnes:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        loading_container_count:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 2147483647
+          description: Container ships only (DEC-28).
+        egmsw_trip_number:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Unique among EGMSW trip numbers.
+        cargo:
+          type: array
+          nullable: true
+          description: Required with at least one line unless the vessel is a container ship. A cargo type appears once per operation.
+          items:
+            $ref: '#/components/schemas/CargoLine'
+        version:
+          type: string
+          description: The `version` last read.
+    BerthingRequestVersion:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: The `version` last read.
+    BerthingRequestReason:
+      type: object
+      required: [version, reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+        version:
+          type: string
+          description: The `version` last read.
     PortProfile:
       type: object
       description: The port's profile (P-26). One row per port server.

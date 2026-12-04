@@ -6,6 +6,7 @@ use App\Modules\Berthing\Enums\BerthingRequestCargoOperation;
 use App\Modules\Berthing\Enums\BerthingRequestCargoQuantityUnit;
 use App\Modules\Shared\Http\Validation\ZonedDateTime;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The per-call particulars and cargo lines of a berthing request (FR-BR-01). The rules repeat the CHECKs `chk_br_cb`,
@@ -41,6 +42,28 @@ final class BerthingRequestRules
             'deadweight_tonnes' => $tonnage,
             'loading_container_count' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_INT],
         ];
+    }
+
+    /**
+     * The primary key of `berthing_request_cargos` is the request, the cargo type and the operation.
+     */
+    public static function checkCargoLinesAreDistinct(Validator $validator, mixed $cargo): void
+    {
+        if ($validator->errors()->has('cargo') || $validator->errors()->has('cargo.*')) {
+            return;
+        }
+
+        $seen = [];
+
+        foreach ($cargo ?? [] as $index => $line) {
+            $key = (int) $line['cargo_type_id'].'|'.$line['operation'];
+
+            if (isset($seen[$key])) {
+                $validator->errors()->add("cargo.{$index}.cargo_type_id", 'errors.berthing_requests.cargo_line_duplicate');
+            }
+
+            $seen[$key] = true;
+        }
     }
 
     /**

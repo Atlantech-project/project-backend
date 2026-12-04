@@ -163,6 +163,12 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests', [BerthingRequestController::class, 'store'])->middleware('ability:berthing-requests.manage')->name('berthing-requests.store');
     Route::get('berthing-requests', [BerthingRequestController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.index');
     Route::get('berthing-requests/{berthingRequest}', [BerthingRequestController::class, 'show'])->middleware('ability:port-state.read')->name('berthing-requests.show');
+    Route::put('berthing-requests/{berthingRequest}', [BerthingRequestController::class, 'update'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.update');
+    Route::post('berthing-requests/{berthingRequest}/preliminary-approval', [BerthingRequestController::class, 'approve'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.preliminary-approval');
+    Route::post('berthing-requests/{berthingRequest}/return', [BerthingRequestController::class, 'returnForRevision'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.return');
+    Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
+    Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
+    Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
         Route::get('users/{user}/devices', [UserDeviceController::class, 'index'])->name('users.devices.index');

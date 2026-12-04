@@ -61,7 +61,7 @@ class StoreBerthingRequestRequest extends FormRequest
         return [
             $this->checkImoNumber(...),
             fn (Validator $validator) => $this->checkRequestedEta($validator, $settings),
-            $this->checkCargoLinesAreDistinct(...),
+            fn (Validator $validator) => BerthingRequestRules::checkCargoLinesAreDistinct($validator, $this->input('cargo')),
         ];
     }
 
@@ -86,28 +86,6 @@ class StoreBerthingRequestRequest extends FormRequest
 
         if (ZonedDateTime::toUtc($this->string('requested_eta')->value())->lt($oldestAllowed)) {
             $validator->errors()->add('requested_eta', 'errors.berthing_requests.eta_too_old');
-        }
-    }
-
-    /**
-     * The primary key of `berthing_request_cargos` is the request, the cargo type and the operation.
-     */
-    private function checkCargoLinesAreDistinct(Validator $validator): void
-    {
-        if ($validator->errors()->has('cargo') || $validator->errors()->has('cargo.*')) {
-            return;
-        }
-
-        $seen = [];
-
-        foreach ($this->input('cargo') ?? [] as $index => $line) {
-            $key = (int) $line['cargo_type_id'].'|'.$line['operation'];
-
-            if (isset($seen[$key])) {
-                $validator->errors()->add("cargo.{$index}.cargo_type_id", 'errors.berthing_requests.cargo_line_duplicate');
-            }
-
-            $seen[$key] = true;
         }
     }
 }

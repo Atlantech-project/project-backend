@@ -124,6 +124,9 @@ return [
         'beam_not_below_loa' => 'The beam must be less than the length overall.',
     ],
     'berthing_requests' => [
+        'not_editable' => 'A request can be edited only before preliminary approval.',
+        'net_tonnage_required' => 'Enter the net tonnage of the vessel before approving the request.',
+        'moulded_depth_required' => 'Enter the moulded depth of the vessel before approving the request.',
         'terminal_inactive' => 'A berthing request cannot be created for an inactive terminal.',
         'trip_number_taken' => 'Another berthing request already uses this EGMSW trip number.',
         'cargo_required' => 'Add at least one cargo line for a vessel that is not a container ship.',

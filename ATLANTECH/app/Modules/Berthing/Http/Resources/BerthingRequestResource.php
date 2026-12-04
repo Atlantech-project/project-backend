@@ -3,6 +3,7 @@
 namespace App\Modules\Berthing\Http\Resources;
 
 use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\Berthing\Models\BerthingRequestStatusHistory;
 use App\Modules\MasterData\Http\Resources\VesselResource;
 use App\Modules\Shared\Support\VersionToken;
 use Illuminate\Http\Request;
@@ -10,7 +11,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A berthing request (P3-G1, P-35; P3-G4 lists it). `vessel` and `cargo` are present when loaded; `requested_terminal`
- * and `submitter` too, for the P-34 columns "requested terminal" and "created by" (P3-G4).
+ * and `submitter` too, for the P-34 columns "requested terminal" and "created by" (P3-G4). `status_history` is the
+ * timeline of one request (P-36, P3-G3), oldest first.
  *
  * @mixin BerthingRequest
  */
@@ -50,6 +52,15 @@ class BerthingRequestResource extends JsonResource
                 'id' => $this->submittedBy->id,
                 'name' => $this->submittedBy->name,
             ]),
+            'status_history' => $this->whenLoaded('berthingRequestStatusHistories', fn () => $this->berthingRequestStatusHistories
+                ->sortBy([['changed_at', 'asc'], ['id', 'asc']])
+                ->map(fn (BerthingRequestStatusHistory $change): array => [
+                    'from_status' => $change->from_status,
+                    'to_status' => $change->to_status,
+                    'changed_at' => $change->changed_at,
+                    'note' => $change->note,
+                    'changed_by' => $change->changedBy === null ? null : ['id' => $change->changedBy->id, 'name' => $change->changedBy->name],
+                ])->values()),
         ];
     }
 }
