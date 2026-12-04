@@ -5,10 +5,10 @@
 | --- | --- |
 | Source | Screens P-59 · P2-F5 |
 | Owner | UI/UX Team |
-| Status | Open |
+| Status | Closed |
 | Closing task | DEC-38 · Sprint 3 |
 | Affects | P2-F5 · FE-076 |
-| Decision | ______ |
+| Decision | Closed (recorded 2026-12-04; agreed with the UI/UX Team, reported by the Backend lead Marwan): Option 1. The tide constituent set is activated on P-59 by the Marine Safety Officer (ability `safety-constraints.manage`, role matrix on `develop`). The navigation channel and its `depth_datum` stay with the Port Admin on P-26 (FR-MD-02, P2-F1). Activation is refused with 422 when the set's `datum_reference` differs from an active navigation channel or any berth `depth_datum` (P2-F5); only one set is active. |
 
 <div dir="rtl">
 

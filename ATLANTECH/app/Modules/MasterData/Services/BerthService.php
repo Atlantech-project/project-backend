@@ -28,7 +28,10 @@ class BerthService
 {
     private const array ATTRIBUTES = ['name', 'length', 'water_depth', 'depth_datum', 'max_vessel_loa', 'latitude', 'longitude'];
 
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly ActiveTideDatum $activeTideDatum,
+    ) {}
 
     /**
      * @param  array{code: string, name?: string|null, length: numeric, water_depth: numeric, depth_datum: string, max_vessel_loa: numeric, latitude?: numeric|null, longitude?: numeric|null, terminal_ids: list<int|string>}  $data
@@ -160,14 +163,19 @@ class BerthService
     }
 
     /**
-     * The berth's depth datum must equal every active navigation channel's (Q5); with no channel there is nothing to compare.
+     * The berth's depth datum must equal every active navigation channel's (Q5) and the active tide set's (P2-F5);
+     * with no channel and no active set there is nothing to compare.
      *
-     * @throws ValidationException 422 `errors.berths.datum_mismatch`.
+     * @throws ValidationException 422 `errors.berths.datum_mismatch` or `errors.berths.tide_datum_mismatch`.
      */
     private function assertDatumMatchesChannels(string $depthDatum): void
     {
         if (NavigationChannel::query()->where('is_active', true)->where('depth_datum', '!=', $depthDatum)->exists()) {
             throw ValidationException::withMessages(['depth_datum' => 'errors.berths.datum_mismatch']);
+        }
+
+        if ($this->activeTideDatum->differsFrom($depthDatum)) {
+            throw ValidationException::withMessages(['depth_datum' => 'errors.berths.tide_datum_mismatch']);
         }
     }
 

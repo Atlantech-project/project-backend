@@ -1,0 +1,13 @@
+{
+  "_note": "DEMO set for local testing only (P2-F5, Q9). The speeds are the standard astronomical speeds of each constituent; the amplitudes and phases are placeholders, NOT the constants of Damietta. The real set comes from the AI Team (AI-021) in tide-constituent-set.json.",
+  "version_label": "DEMO-DAMIETTA-LAT",
+  "datum_reference": "LAT",
+  "valid_from": "2026-01-01",
+  "constituents": [
+    { "constituent_code": "M2", "amplitude": 0.1500, "phase_lag": 0.000, "speed_deg_per_hour": 28.984104 },
+    { "constituent_code": "S2", "amplitude": 0.0800, "phase_lag": 30.000, "speed_deg_per_hour": 30.000000 },
+    { "constituent_code": "N2", "amplitude": 0.0300, "phase_lag": 60.000, "speed_deg_per_hour": 28.439730 },
+    { "constituent_code": "K1", "amplitude": 0.0400, "phase_lag": 90.000, "speed_deg_per_hour": 15.041069 },
+    { "constituent_code": "O1", "amplitude": 0.0300, "phase_lag": 120.000, "speed_deg_per_hour": 13.943036 }
+  ]
+}
