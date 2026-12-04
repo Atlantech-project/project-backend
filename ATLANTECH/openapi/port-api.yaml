@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.19.0'
+  version: '1.20.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -4245,6 +4245,344 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/constraint-types:
+    get:
+      tags: [Master data]
+      operationId: constraintTypesList
+      summary: List constraint types
+      description: >-
+        Read-only reference list (ability `port-state.read`), ordered by code, for the P-59 form. Rows come from the AI
+        Team's `seed-spec.json` (CT-18).
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConstraintType'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/safety-constraints:
+    get:
+      tags: [Master data]
+      operationId: safetyConstraintsList
+      summary: List safety constraints
+      description: >-
+        Ordered by type, then start (P-59; ability `port-state.read`). A terminal-scoped reader sees the port-wide
+        constraints and those of their terminals; asking for another terminal is 403. `state` is computed against now:
+        UPCOMING (not started), ACTIVE (in force), EXPIRED (ended).
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ACTIVE, UPCOMING, EXPIRED]
+        - name: constraint_type_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: terminal_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: berth_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: A page of constraints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyConstraintPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+    post:
+      tags: [Master data]
+      operationId: safetyConstraintsCreate
+      summary: Add a safety constraint
+      description: >-
+        The Marine Safety Officer (ability `safety-constraints.manage`) adds a limit (FR-MD-14). No terminal = port-wide;
+        a berth needs one of its own terminals. Two constraints of the same type and the same scope (terminal, berth,
+        vessel type, IMDG class, equipment category, null included) may not share an instant: 422 on `active_from`
+        (`errors.safety_constraints.overlap`); touching periods are allowed. Other 422s: `berth_terminal_mismatch`,
+        `terminal_inactive`, `percent_range`, `degrees_range`. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreSafetyConstraintRequest'
+      responses:
+        '201':
+          description: The new constraint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyConstraint'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '423':
+          $ref: '#/components/responses/LicenseReadOnly'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/safety-constraints/{safetyConstraint}:
+    get:
+      tags: [Master data]
+      operationId: safetyConstraintsShow
+      summary: Show a safety constraint
+      description: With its type. A terminal-scoped reader gets 403 for another terminal's constraint.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: safetyConstraint
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The constraint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyConstraint'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+    put:
+      tags: [Master data]
+      operationId: safetyConstraintsUpdate
+      summary: Update a safety constraint
+      description: >-
+        A field that is not sent keeps its value; the type is fixed (422). UPCOMING: every other field may change.
+        ACTIVE: only `active_to`, not before now (422 `active_fields_only`, `end_in_past`); a new value means closing it
+        and adding a new one. EXPIRED: 409 `CONFLICT` (`errors.safety_constraints.closed`), audited. The overlap is
+        checked again. There is no delete. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: safetyConstraint
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSafetyConstraintRequest'
+      responses:
+        '200':
+          description: The constraint with the new `version`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyConstraint'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '423':
+          $ref: '#/components/responses/LicenseReadOnly'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/safety-constraints/{safetyConstraint}/close:
+    post:
+      tags: [Master data]
+      operationId: safetyConstraintsClose
+      summary: Close a safety constraint
+      description: >-
+        Ends an ACTIVE constraint at `active_to` (now when left out), not before now. UPCOMING or EXPIRED: 409
+        `CONFLICT` (`not_in_force`, `closed`), audited. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: safetyConstraint
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseSafetyConstraintRequest'
+      responses:
+        '200':
+          description: The constraint with the new `version`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyConstraint'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '423':
+          $ref: '#/components/responses/LicenseReadOnly'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/tide-constituent-sets:
+    get:
+      tags: [Master data]
+      operationId: tideConstituentSetsList
+      summary: List tide constituent sets
+      description: >-
+        Newest first, with the number of constituents (P-59). Sets are loaded by the seeder (AI-021 file); there is no
+        create or edit endpoint.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of sets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TideConstituentSet'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/tide-constituent-sets/{tideConstituentSet}/activate:
+    post:
+      tags: [Master data]
+      operationId: tideConstituentSetsActivate
+      summary: Activate a tide constituent set
+      description: >-
+        The Marine Safety Officer (ability `safety-constraints.manage`, DEC-38) makes this the only active set; the
+        previous one is deactivated in the same transaction. The set's `datum_reference` must equal the `depth_datum` of
+        every active channel and every berth, or 422 on `datum_reference` (`errors.tide_sets.datum_mismatch`); a set
+        with no constituents is 422 (`errors.tide_sets.empty`). Already active: 200, nothing changes. No body and no
+        `version` (the table has none). A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: tideConstituentSet
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The active set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TideConstituentSet'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '423':
+          $ref: '#/components/responses/LicenseReadOnly'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
 components:
   securitySchemes:
     cookieAuth:
@@ -6005,6 +6343,181 @@ components:
             $ref: '#/components/schemas/NavigationChannel'
         meta:
           $ref: '#/components/schemas/PageMeta'
+    ConstraintType:
+      type: object
+      required: [id, code, category, unit, comparator, is_hard_safety_limit, description]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          maxLength: 60
+          example: MAX_WIND_KN
+        category:
+          type: string
+          enum: [ENVIRONMENTAL, UKC, VESSEL_SAFETY]
+        unit:
+          type: string
+          enum: [KNOTS, METRES_PER_SECOND, METRES, NAUTICAL_MILES, PERCENT, DEGREES, MINUTES, TONNES]
+        comparator:
+          type: string
+          enum: [MAX_ALLOWED, MIN_REQUIRED]
+        is_hard_safety_limit:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+    SafetyConstraint:
+      type: object
+      required: [id, constraint_type_id, terminal_id, berth_id, vessel_type_id, imdg_class, equipment_category_id, value, active_from, active_to, state, created_by, version]
+      properties:
+        id:
+          type: integer
+        constraint_type_id:
+          type: integer
+        constraint_type:
+          $ref: '#/components/schemas/ConstraintType'
+        terminal_id:
+          type: integer
+          nullable: true
+          description: Null = port-wide.
+        berth_id:
+          type: integer
+          nullable: true
+        vessel_type_id:
+          type: integer
+          nullable: true
+          description: Null = all vessel types.
+        imdg_class:
+          type: string
+          nullable: true
+          description: Null = any cargo.
+        equipment_category_id:
+          type: integer
+          nullable: true
+        value:
+          type: number
+          description: In the type's unit, at most 3 decimals.
+          example: 25
+        active_from:
+          $ref: '#/components/schemas/DateTime'
+        active_to:
+          allOf:
+            - $ref: '#/components/schemas/DateTime'
+          nullable: true
+          description: Exclusive end; null = open-ended.
+        state:
+          type: string
+          enum: [ACTIVE, UPCOMING, EXPIRED]
+          description: Computed against now; not stored.
+        created_by:
+          type: integer
+        version:
+          type: string
+          example: '2026-12-10T10:15:04.123456Z'
+    SafetyConstraintPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SafetyConstraint'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    StoreSafetyConstraintRequest:
+      type: object
+      required: [constraint_type_id, value, active_from]
+      properties:
+        constraint_type_id:
+          type: integer
+        terminal_id:
+          type: integer
+          nullable: true
+        berth_id:
+          type: integer
+          nullable: true
+        vessel_type_id:
+          type: integer
+          nullable: true
+        imdg_class:
+          type: string
+          maxLength: 3
+          nullable: true
+        equipment_category_id:
+          type: integer
+          nullable: true
+        value:
+          type: number
+          minimum: 0
+          maximum: 999999999.999
+        active_from:
+          $ref: '#/components/schemas/DateTime'
+        active_to:
+          allOf:
+            - $ref: '#/components/schemas/DateTime'
+          nullable: true
+    UpdateSafetyConstraintRequest:
+      type: object
+      required: [version]
+      properties:
+        terminal_id:
+          type: integer
+          nullable: true
+        berth_id:
+          type: integer
+          nullable: true
+        vessel_type_id:
+          type: integer
+          nullable: true
+        imdg_class:
+          type: string
+          maxLength: 3
+          nullable: true
+        equipment_category_id:
+          type: integer
+          nullable: true
+        value:
+          type: number
+          minimum: 0
+          maximum: 999999999.999
+        active_from:
+          $ref: '#/components/schemas/DateTime'
+        active_to:
+          allOf:
+            - $ref: '#/components/schemas/DateTime'
+          nullable: true
+        version:
+          type: string
+    CloseSafetyConstraintRequest:
+      type: object
+      required: [version]
+      properties:
+        active_to:
+          $ref: '#/components/schemas/DateTime'
+        version:
+          type: string
+    TideConstituentSet:
+      type: object
+      required: [id, version_label, datum_reference, valid_from, is_active]
+      properties:
+        id:
+          type: integer
+        version_label:
+          type: string
+          maxLength: 40
+          example: DEMO-DAMIETTA-LAT
+        datum_reference:
+          type: string
+          maxLength: 40
+          example: LAT
+        valid_from:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        constituents_count:
+          type: integer
     StoreNavigationChannelRequest:
       type: object
       required: [name, depth, depth_datum, width, speed_limit_knots]
