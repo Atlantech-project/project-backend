@@ -26,11 +26,12 @@ class DatabaseSeeder extends Seeder
             PortSettingsSeeder::class,
             ReferenceDataSeeder::class,
             PilotRankLimitSeeder::class,
+            TideConstituentSetSeeder::class,
             FirstPortAdminSeeder::class,
         ]);
 
         if (config('seeding.demo_port')) {
-            $this->call([DemoPortSeeder::class, DemoPeopleSeeder::class, DemoYardSeeder::class]);
+            $this->call([DemoPortSeeder::class, DemoPeopleSeeder::class, DemoYardSeeder::class, DemoTideSetSeeder::class]);
         }
     }
 }
