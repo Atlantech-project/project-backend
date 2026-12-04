@@ -61,6 +61,20 @@ return [
     ],
     'navigation_channels' => [
         'datum_mismatch' => 'The channel depth datum must match the depth datum of every berth.',
+        'tide_datum_mismatch' => 'The channel depth datum must match the datum of the active tide constituent set.',
+    ],
+    'safety_constraints' => [
+        'overlap' => 'This period overlaps another constraint of the same type and scope.',
+        'berth_terminal_mismatch' => 'The berth does not belong to this terminal.',
+        'terminal_inactive' => 'A safety constraint cannot be added to an inactive terminal.',
+        'closed' => 'This constraint has expired and can no longer be changed.',
+        'active_fields_only' => 'This constraint is in force: only its end time can be changed. Close it and add a new one.',
+        'percent_range' => 'A percentage cannot be more than 100.',
+        'degrees_range' => 'An angle must be less than 360 degrees.',
+    ],
+    'tide_sets' => [
+        'datum_mismatch' => 'The tide set datum must match the depth datum of the active navigation channel and of every berth.',
+        'empty' => 'This tide set has no constituents and cannot be activated.',
     ],
     'port_settings' => [
         'invalid_int' => 'This setting needs a whole number.',
@@ -96,6 +110,7 @@ return [
         'terminal_in_use' => 'This terminal cannot be removed from the berth because safety constraints or recommendations use the pair.',
         'terminal_inactive' => 'A berth cannot be linked to an inactive terminal.',
         'datum_mismatch' => 'The berth depth datum must match the depth datum of the navigation channel.',
+        'tide_datum_mismatch' => 'The berth depth datum must match the datum of the active tide constituent set.',
         'loa_exceeds_length' => 'The maximum vessel length cannot be longer than the berth.',
     ],
     'vessels' => [
