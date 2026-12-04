@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Modules\Access\Http\Resources;
+
+use App\Modules\Access\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * The signed-in user's profile (CT-03): one active role (DEC-36) and the terminal scope it gives.
+ * A user with no active role gets `role` null and no terminals; other endpoints refuse them with 403 (lead, 2026-10-29).
+ *
+ * @mixin User
+ */
+class UserProfileResource extends JsonResource
+{
+    /**
+     * @return array{id: int, name: string, role: string|null, terminal_ids: list<int>, must_change_password: bool}
+     */
+    public function toArray(Request $request): array
+    {
+        $scope = $this->accessScope();
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'role' => $scope->role?->value,
+            'terminal_ids' => $scope->terminalIds,
+            'must_change_password' => $this->must_change_password,
+        ];
+    }
+}
