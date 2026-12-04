@@ -25,7 +25,7 @@ return new class extends Migration
             $table->char('last_job_id', 36)->nullable()->comment('job_id of the last message sent');
             $table->text('last_envelope')->nullable()->comment('The exact last message (TEXT, not JSON: LPOS needs the same bytes)');
             $table->unsignedSmallInteger('send_count')->default(0);
-            $table->dateTime('last_sent_at', 6)->nullable()->comment('NULL until a message reached Redis');
+            $table->dateTime('last_sent_at', 6)->nullable()->comment('Last send, or the sweep that took the row to send it; NULL = never');
             $table->string('last_error', 500)->nullable();
             $table->dateTime('abandoned_at')->nullable()->comment('The message failed envelope validation: never sent again');
             $table->dateTime('created_at', 6)->useCurrent();

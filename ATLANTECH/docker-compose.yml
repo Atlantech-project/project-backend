@@ -1,5 +1,6 @@
 # Daily development (PHP runs in Herd):    docker compose up -d                  -> mysql, redis
-# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, nginx on http://localhost:8000
+# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, scheduler, nginx on http://localhost:8000
+# In daily development run the scheduler yourself: php artisan schedule:work
 # Database browser when needed:            docker compose --profile tools up -d  -> + phpMyAdmin on http://localhost:8080
 # Published ports listen on 127.0.0.1 only: MySQL (empty root password) and Redis (no password) are for this machine.
 # A shared dev server or deployment (DEC-47, P6-R6) must set real passwords before exposing anything.
@@ -49,6 +50,22 @@ services:
             interval: 5s
             timeout: 3s
             retries: 20
+
+    # Runs the scheduled commands (routes/console.php), the AI run sweeper among them (P3-I2).
+    scheduler:
+        profiles: [server]
+        build: .
+        restart: unless-stopped
+        command: ["php", "artisan", "schedule:work"]
+        env_file:
+            - path: .env
+              required: false
+        environment:
+            DB_HOST: mysql
+            REDIS_HOST: redis
+        depends_on:
+            mysql: { condition: service_healthy }
+            redis: { condition: service_healthy }
 
     nginx:
         profiles: [server]

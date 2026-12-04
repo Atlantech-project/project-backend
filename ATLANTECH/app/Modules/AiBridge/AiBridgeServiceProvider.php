@@ -4,6 +4,7 @@ namespace App\Modules\AiBridge;
 
 use App\Modules\AiBridge\Console\CreateWorkerAccounts;
 use App\Modules\AiBridge\Console\GenerateContractsSchema;
+use App\Modules\AiBridge\Console\SweepAiRuns;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\AiBridge\Publishing\EnvelopeValidator;
 use Illuminate\Support\ServiceProvider;
@@ -22,7 +23,7 @@ class AiBridgeServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class]);
+            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, SweepAiRuns::class]);
         }
     }
 }
