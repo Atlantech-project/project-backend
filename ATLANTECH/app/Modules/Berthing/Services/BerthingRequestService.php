@@ -19,14 +19,16 @@ use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Errors\ErrorCode;
 use App\Modules\Shared\Http\Validation\ZonedDateTime;
+use App\Modules\Shared\Support\VersionToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Creating a berthing request (P3-G1, FR-BR-01 to FR-BR-04): the vessel (when new), the request, its cargo lines, its
- * first history row and the audit rows are stored in one transaction, or none of them.
+ * Creating (P3-G1, FR-BR-01 to FR-BR-04) and editing (P3-G3, FR-BR-05) a berthing request. On creation the vessel (when
+ * new), the request, its cargo lines, its first history row and the audit rows are stored in one transaction, or none of
+ * them. The status is never changed here.
  */
 class BerthingRequestService
 {
@@ -49,6 +51,8 @@ class BerthingRequestService
     private const array CARGO_ATTRIBUTES = ['cargo_type_id', 'operation', 'quantity', 'quantity_unit'];
 
     private const string CONTAINER_VESSEL_TYPE = 'CONTAINER';
+
+    private const array EDITABLE_STATUSES = [BerthingRequestStatus::Submitted, BerthingRequestStatus::NeedsRevision];
 
     public function __construct(
         private readonly AuditService $audit,
@@ -88,6 +92,139 @@ class BerthingRequestService
         }
 
         return $outcome;
+    }
+
+    /**
+     * Edit a request that has not been approved yet. The vessel stays; the creation rules apply to the result, and the
+     * same-call rule again when the arrival time changes. A sent `cargo` replaces the list. Nothing changed: nothing
+     * written.
+     *
+     * @param  array<string, mixed>  $data  The validated fields of `UpdateBerthingRequestRequest`, without `version`.
+     *
+     * @throws ValidationException 422 for a rule that depends on the vessel or the terminal.
+     * @throws ApiProblemException 409 VERSION_CONFLICT, or CONFLICT after approval or for another open request.
+     */
+    public function update(BerthingRequest $request, array $data, string $version, User $actor, string $route): BerthingRequest
+    {
+        $windowHours = $this->settings->sameCallWindowHours();
+
+        $outcome = $this->audit->transaction(function () use ($request, $data, $version, $actor, $windowHours): BerthingRequest|string {
+            // The vessel first, as on creation: writes for one vessel wait for each other.
+            $vessel = Vessel::query()->lockForUpdate()->findOrFail($request->vessel_id);
+            $locked = VersionToken::lockAndAssert($request, $version);
+
+            if (! in_array($locked->status, self::EDITABLE_STATUSES, true)) {
+                return 'not_editable';
+            }
+
+            $oldCargo = $this->cargoOf($locked);
+            $newCargo = array_key_exists('cargo', $data) ? $this->normaliseCargo($data['cargo'] ?? []) : $oldCargo;
+
+            $locked->fill(Arr::only($data, self::PER_CALL_ATTRIBUTES));
+
+            if (isset($data['requested_eta'])) {
+                $locked->requested_eta = ZonedDateTime::toUtc($data['requested_eta'])->startOfSecond();
+            }
+
+            if (array_key_exists('egmsw_trip_number', $data)) {
+                $locked->external_reference = $data['egmsw_trip_number'];
+                $locked->external_system_id = $this->externalSystemFor($data['egmsw_trip_number']);
+            }
+
+            // A sent list is checked in the order it was sent, so an error names the right line.
+            $this->assertFitsVesselAndTerminal(
+                $locked->only(['requested_terminal_id', 'arrival_draft', 'loading_container_count']),
+                array_values($data['cargo'] ?? $newCargo),
+                $vessel,
+            );
+
+            if ($locked->isDirty('requested_eta') && $this->hasOpenRequestForSameCall($vessel->id, $locked->requested_eta->toImmutable(), $windowHours, $locked->id)) {
+                return 'vessel_has_open_request';
+            }
+
+            $cargoChanged = $oldCargo !== $newCargo;
+            // The lines reference (request, terminal): they are removed before the terminal changes and written again.
+            $rewriteCargo = $cargoChanged || $locked->isDirty('requested_terminal_id');
+
+            if ($rewriteCargo) {
+                BerthingRequestCargo::query()->where('berthing_request_id', $locked->id)->delete();
+            }
+
+            try {
+                $locked->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['egmsw_trip_number' => 'errors.berthing_requests.trip_number_taken']);
+            }
+
+            $this->audit->recordUpdated($locked, $actor->id);
+
+            if ($rewriteCargo) {
+                foreach ($newCargo as $line) {
+                    $locked->berthingRequestCargos()->create([...$line, 'terminal_id' => $locked->requested_terminal_id]);
+                }
+            }
+
+            if ($cargoChanged) {
+                if (! $locked->wasChanged()) {
+                    $locked->touch();
+                }
+
+                $this->audit->record(AuditLogAction::Update, $locked->getTable(), $locked->id, $actor->id, ['cargo' => $oldCargo], ['cargo' => $newCargo]);
+            }
+
+            return $locked->refresh();
+        });
+
+        if (is_string($outcome)) {
+            $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, $request->getTable(), $request->id);
+
+            throw new ApiProblemException(ErrorCode::Conflict, __('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]));
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * @return list<array{cargo_type_id: int, operation: string, quantity: float, quantity_unit: string}>
+     */
+    private function cargoOf(BerthingRequest $request): array
+    {
+        return $this->normaliseCargo(BerthingRequestCargo::query()->where('berthing_request_id', $request->id)->get()
+            ->map(fn (BerthingRequestCargo $line): array => $line->attributesToArray())
+            ->all());
+    }
+
+    /**
+     * Comparable and writable cargo lines, in one order.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return list<array{cargo_type_id: int, operation: string, quantity: float, quantity_unit: string}>
+     */
+    private function normaliseCargo(array $lines): array
+    {
+        $normalised = array_map(fn (array $line): array => [
+            'cargo_type_id' => (int) $line['cargo_type_id'],
+            'operation' => (string) $line['operation'],
+            'quantity' => (float) $line['quantity'],
+            'quantity_unit' => (string) $line['quantity_unit'],
+        ], array_values($lines));
+
+        usort($normalised, fn (array $a, array $b): int => [$a['cargo_type_id'], $a['operation']] <=> [$b['cargo_type_id'], $b['operation']]);
+
+        return $normalised;
+    }
+
+    /**
+     * @throws ApiProblemException 503 when a trip number is sent and the `EGMSW` reference row is not seeded.
+     */
+    private function externalSystemFor(?string $tripNumber): ?int
+    {
+        if ($tripNumber === null) {
+            return null;
+        }
+
+        return ExternalSystem::query()->where('code', 'EGMSW')->value('id')
+            ?? throw new ApiProblemException(ErrorCode::ServiceUnavailable);
     }
 
     /**
@@ -141,10 +278,11 @@ class BerthingRequestService
      * On any terminal: a vessel cannot make two calls at the same time. Two arrivals at most `$windowHours` apart are one
      * call (Q9a, `berthing_same_call_window_hours`).
      */
-    private function hasOpenRequestForSameCall(int $vesselId, CarbonImmutable $eta, int $windowHours): bool
+    private function hasOpenRequestForSameCall(int $vesselId, CarbonImmutable $eta, int $windowHours, ?int $exceptId = null): bool
     {
         return BerthingRequest::query()
             ->where('vessel_id', $vesselId)
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
             ->whereNotIn('status', self::NON_BLOCKING_STATUSES)
             ->whereBetween('requested_eta', [$eta->subHours($windowHours), $eta->addHours($windowHours)])
             ->exists();
