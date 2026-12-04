@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-11-30",
+  "syncedAt": "2026-12-04",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -89,7 +89,7 @@
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "9afd64356897cbed3a766f69d1490f031e4f46dd"
+      "sha1": "28eb9d1d95c4c281ecbfb7a9f2e247108f9bacdc"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
