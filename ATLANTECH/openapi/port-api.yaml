@@ -4341,8 +4341,9 @@ paths:
         The Marine Safety Officer (ability `safety-constraints.manage`) adds a limit (FR-MD-14). No terminal = port-wide;
         a berth needs one of its own terminals. Two constraints of the same type and the same scope (terminal, berth,
         vessel type, IMDG class, equipment category, null included) may not share an instant: 422 on `active_from`
-        (`errors.safety_constraints.overlap`); touching periods are allowed. Other 422s: `berth_terminal_mismatch`,
-        `terminal_inactive`, `percent_range`, `degrees_range`. A Bearer request needs an `Idempotency-Key`.
+        (`errors.safety_constraints.overlap`); touching periods are allowed. Other 422s: `terminal_required` (a berth
+        without its terminal), `berth_terminal_mismatch`, `terminal_inactive`, `period_invalid`, `percent_range`,
+        `degrees_range`. A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -4444,7 +4445,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: '409 VERSION_CONFLICT (stale `version`) or 409 CONFLICT (the constraint is not in a state that allows it).'
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+                  - $ref: '#/components/schemas/Problem'
         '419':
           $ref: '#/components/responses/SessionExpired'
         '422':
@@ -4459,8 +4466,10 @@ paths:
       operationId: safetyConstraintsClose
       summary: Close a safety constraint
       description: >-
-        Ends an ACTIVE constraint at `active_to` (now when left out), not before now. UPCOMING or EXPIRED: 409
-        `CONFLICT` (`not_in_force`, `closed`), audited. A Bearer request needs an `Idempotency-Key`.
+        Ends an ACTIVE constraint at `active_to` (now when left out; do not send null), not before now (422 `end_in_past`)
+        and not after its current end (422 `close_extends`: edit the constraint to extend it). Closed in its first second,
+        it ends one second after its start. UPCOMING or EXPIRED: 409 `CONFLICT` (`not_in_force`, `closed`), audited.
+        A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -4492,7 +4501,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: '409 VERSION_CONFLICT (stale `version`) or 409 CONFLICT (the constraint is not in a state that allows it).'
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+                  - $ref: '#/components/schemas/Problem'
         '419':
           $ref: '#/components/responses/SessionExpired'
         '422':
