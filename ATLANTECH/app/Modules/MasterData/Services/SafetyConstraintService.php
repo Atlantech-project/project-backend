@@ -78,7 +78,8 @@ class SafetyConstraintService
     }
 
     /**
-     * End an ACTIVE constraint at `active_to` (now when null), not before now. UPCOMING or EXPIRED: 409.
+     * End an ACTIVE constraint at `active_to` (now when null), not before now and not after its current end (to move the
+     * end later, edit it). Closed in its first second, it ends one second after it started. UPCOMING or EXPIRED: 409.
      *
      * @param  string  $route  Method and path of the request, for the audit row of a refusal.
      *
@@ -92,7 +93,13 @@ class SafetyConstraintService
                 return 'not_in_force';
             }
 
-            $locked->active_to = $activeTo === null ? now()->startOfSecond() : ZonedDateTime::toUtc($activeTo)->startOfSecond();
+            $end = $activeTo === null ? now()->startOfSecond() : ZonedDateTime::toUtc($activeTo)->startOfSecond();
+
+            if ($locked->active_to !== null && $end->gt($locked->active_to)) {
+                throw ValidationException::withMessages(['active_to' => 'errors.safety_constraints.close_extends']);
+            }
+
+            $locked->active_to = $activeTo === null ? $end->max($locked->active_from->copy()->addSecond()) : $end;
 
             return null;
         });
@@ -182,8 +189,12 @@ class SafetyConstraintService
      */
     private function assertScope(SafetyConstraint $constraint): void
     {
+        if ($constraint->berth_id !== null && $constraint->terminal_id === null) {
+            throw ValidationException::withMessages(['terminal_id' => 'errors.safety_constraints.terminal_required']);
+        }
+
         if ($constraint->berth_id !== null) {
-            $linked = $constraint->terminal_id !== null && BerthTerminal::query()
+            $linked = BerthTerminal::query()
                 ->where('berth_id', $constraint->berth_id)
                 ->where('terminal_id', $constraint->terminal_id)
                 ->exists();

@@ -115,7 +115,7 @@ it('refuses a berth without one of its terminals, and an inactive terminal', fun
 
     $this->actingAs($this->mso, 'web');
     $this->postJson('/api/v1/safety-constraints', constraintBody($this->type, ['berth_id' => $berth->id]))
-        ->assertUnprocessable()->assertJsonPath('errors.berth_id.0', 'errors.safety_constraints.berth_terminal_mismatch');
+        ->assertUnprocessable()->assertJsonPath('errors.terminal_id.0', 'errors.safety_constraints.terminal_required');
     $this->postJson('/api/v1/safety-constraints', constraintBody($this->type, ['berth_id' => $berth->id, 'terminal_id' => $otherTerminal->id]))
         ->assertUnprocessable()->assertJsonPath('errors.berth_id.0', 'errors.safety_constraints.berth_terminal_mismatch');
     $this->postJson('/api/v1/safety-constraints', constraintBody($this->type, ['terminal_id' => $inactive->id]))
@@ -180,6 +180,25 @@ it('closes an ACTIVE constraint now or at a given time, and refuses closing an U
     $this->postJson("/api/v1/safety-constraints/{$upcoming->id}/close", ['version' => VersionToken::of($upcoming)])
         ->assertConflict()->assertJsonPath('code', 'CONFLICT');
     expect(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->where('entity_type', 'safety_constraints')->sole()->entity_id)->toBe($upcoming->id);
+});
+
+it('closes a constraint in its first second one second after its start', function () {
+    $constraint = constraintRow($this->type, ['active_from' => '2026-12-10 12:00:00']);
+    $this->travelTo('2026-12-10 12:00:00.400');
+
+    $this->actingAs($this->mso, 'web')->postJson("/api/v1/safety-constraints/{$constraint->id}/close", ['version' => VersionToken::of($constraint)])
+        ->assertOk();
+
+    expect($constraint->fresh()->active_to->format('Y-m-d H:i:s'))->toBe('2026-12-10 12:00:01');
+});
+
+it('refuses a close that would move the end later', function () {
+    $constraint = constraintRow($this->type, ['active_to' => '2026-12-20 00:00:00']);
+
+    $this->actingAs($this->mso, 'web')->postJson("/api/v1/safety-constraints/{$constraint->id}/close", ['active_to' => '2026-12-25T00:00:00Z', 'version' => VersionToken::of($constraint)])
+        ->assertUnprocessable()->assertJsonPath('errors.active_to.0', 'errors.safety_constraints.close_extends');
+
+    expect($constraint->fresh()->active_to->format('Y-m-d'))->toBe('2026-12-20');
 });
 
 it('refuses any change to an EXPIRED constraint with 409, audited', function () {

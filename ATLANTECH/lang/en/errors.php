@@ -71,6 +71,8 @@ return [
         'not_in_force' => 'Only a constraint in force can be closed. Edit an upcoming constraint instead.',
         'period_invalid' => 'The end must be after the start.',
         'end_in_past' => 'A constraint in force cannot end in the past.',
+        'close_extends' => 'Closing cannot move the end later. Edit the constraint to extend it.',
+        'terminal_required' => 'A constraint for a berth also needs the terminal the berth belongs to.',
         'active_fields_only' => 'This constraint is in force: only its end time can be changed. Close it and add a new one.',
         'percent_range' => 'A percentage cannot be more than 100.',
         'degrees_range' => 'An angle must be less than 360 degrees.',
