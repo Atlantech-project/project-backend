@@ -174,9 +174,7 @@ class BerthService
             throw ValidationException::withMessages(['depth_datum' => 'errors.berths.datum_mismatch']);
         }
 
-        $tideDatum = $this->activeTideDatum->get();
-
-        if ($tideDatum !== null && $tideDatum !== $depthDatum) {
+        if ($this->activeTideDatum->differsFrom($depthDatum)) {
             throw ValidationException::withMessages(['depth_datum' => 'errors.berths.tide_datum_mismatch']);
         }
     }

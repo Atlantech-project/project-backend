@@ -7,6 +7,7 @@ use App\Modules\MasterData\Models\Berth;
 use App\Modules\MasterData\Models\NavigationChannel;
 use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Errors\ApiProblemException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
@@ -24,19 +25,24 @@ class TideConstituentSetService
      * Make `$set` the only active set. Already active: a no-op (200, nothing written).
      *
      * @throws ValidationException 422 `errors.tide_sets.empty` or `errors.tide_sets.datum_mismatch`.
-     * @throws ApiProblemException 409 CONFLICT when another activation won a race on `active_key`.
+     * @throws ApiProblemException 409 CONFLICT when another activation won a race (`active_key`, or a deadlock).
      */
     public function activate(TideConstituentSet $set, int $actorId): TideConstituentSet
     {
         try {
             return $this->audit->transaction(function () use ($set, $actorId): TideConstituentSet {
-                $locked = TideConstituentSet::query()->whereKey($set->id)->lockForUpdate()->firstOrFail();
+                $rows = TideConstituentSet::query()
+                    ->where(fn ($query) => $query->whereKey($set->id)->orWhere('is_active', true))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+                $locked = $rows->firstWhere('id', $set->id) ?? throw (new ModelNotFoundException)->setModel(TideConstituentSet::class, [$set->id]);
 
                 if ($locked->is_active) {
                     return $locked;
                 }
 
-                $current = TideConstituentSet::query()->where('is_active', true)->lockForUpdate()->first();
+                $current = $rows->first(fn (TideConstituentSet $row) => $row->is_active);
 
                 if (! $locked->tideConstituentsByConstituentSet()->exists()) {
                     throw ValidationException::withMessages(['datum_reference' => 'errors.tide_sets.empty']);
@@ -57,7 +63,7 @@ class TideConstituentSetService
                 return $locked->refresh();
             });
         } catch (QueryException $exception) {
-            if (str_contains($exception->getMessage(), 'active_key')) {
+            if (str_contains($exception->getMessage(), 'active_key') || $exception->getCode() === '40001') {
                 throw ApiProblemException::conflict('errors.conflict');
             }
 
@@ -66,15 +72,16 @@ class TideConstituentSetService
     }
 
     /**
-     * The channels and berths are read under a shared lock, so a datum change cannot commit between the check and the
-     * activation.
+     * Read after the set rows are locked: a berth or channel write takes a shared lock on the sets before its datum check
+     * (`ActiveTideDatum`), so it either committed before this lock (and is seen here) or waits until this activation
+     * commits (and then compares with the new set). No lock is taken on berths or channels, so no lock cycle is possible.
      *
      * @throws ValidationException 422 `errors.tide_sets.datum_mismatch`.
      */
     private function assertDatumMatchesChannelAndBerths(string $datum): void
     {
-        $channelDiffers = NavigationChannel::query()->where('is_active', true)->where('depth_datum', '!=', $datum)->sharedLock()->exists();
-        $berthDiffers = Berth::query()->where('depth_datum', '!=', $datum)->sharedLock()->exists();
+        $channelDiffers = NavigationChannel::query()->where('is_active', true)->where('depth_datum', '!=', $datum)->exists();
+        $berthDiffers = Berth::query()->where('depth_datum', '!=', $datum)->exists();
 
         if ($channelDiffers || $berthDiffers) {
             throw ValidationException::withMessages(['datum_reference' => 'errors.tide_sets.datum_mismatch']);

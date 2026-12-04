@@ -178,9 +178,7 @@ class NavigationChannelService
             throw ValidationException::withMessages(['depth_datum' => 'errors.navigation_channels.datum_mismatch']);
         }
 
-        $tideDatum = $this->activeTideDatum->get();
-
-        if ($tideDatum !== null && $tideDatum !== $channel->depth_datum) {
+        if ($this->activeTideDatum->differsFrom($channel->depth_datum)) {
             throw ValidationException::withMessages(['depth_datum' => 'errors.navigation_channels.tide_datum_mismatch']);
         }
     }

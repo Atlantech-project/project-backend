@@ -49,6 +49,12 @@ it('refuses a berth with another datum than the active set, on create and update
     $this->postJson('/api/v1/berths', tideCheckBerthBody($this->terminal, 'LAT'))->assertCreated();
 });
 
+it('compares the datum the same way as the activation does (column collation)', function () {
+    TideConstituentSet::factory()->create(['datum_reference' => 'LAT', 'is_active' => true]);
+
+    $this->actingAs($this->admin, 'web')->postJson('/api/v1/berths', tideCheckBerthBody($this->terminal, 'lat'))->assertCreated();
+});
+
 it('accepts any berth datum when no set is active', function () {
     TideConstituentSet::factory()->create(['datum_reference' => 'LAT', 'is_active' => false]);
 
