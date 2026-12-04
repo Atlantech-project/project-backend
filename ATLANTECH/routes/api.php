@@ -17,7 +17,9 @@ use App\Modules\Access\Http\Controllers\UserDeviceController;
 use App\Modules\Access\Http\Controllers\UserRoleController;
 use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
+use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
+use App\Modules\MasterData\Http\Controllers\ConstraintTypeController;
 use App\Modules\MasterData\Http\Controllers\EquipmentController;
 use App\Modules\MasterData\Http\Controllers\EquipmentReferenceController;
 use App\Modules\MasterData\Http\Controllers\NavigationChannelController;
@@ -28,6 +30,7 @@ use App\Modules\MasterData\Http\Controllers\PortProfileController;
 use App\Modules\MasterData\Http\Controllers\PortSettingController;
 use App\Modules\MasterData\Http\Controllers\PortShiftController;
 use App\Modules\MasterData\Http\Controllers\ProductivityProfileController;
+use App\Modules\MasterData\Http\Controllers\SafetyConstraintController;
 use App\Modules\MasterData\Http\Controllers\SystemInfoController;
 use App\Modules\MasterData\Http\Controllers\TerminalController;
 use App\Modules\MasterData\Http\Controllers\TugboatController;
@@ -74,6 +77,10 @@ Route::middleware('port.api')->group(function () {
         Route::get('vessels/{vessel}', [VesselController::class, 'show'])->name('vessels.show');
         Route::get('port-profile', [PortProfileController::class, 'show'])->name('port-profile.show');
         Route::get('navigation-channels', [NavigationChannelController::class, 'index'])->name('navigation-channels.index');
+        Route::get('constraint-types', [ConstraintTypeController::class, 'index'])->name('constraint-types.index');
+        Route::get('safety-constraints', [SafetyConstraintController::class, 'index'])->name('safety-constraints.index');
+        Route::get('safety-constraints/{safetyConstraint}', [SafetyConstraintController::class, 'show'])->name('safety-constraints.show');
+        Route::get('tide-constituent-sets', [TideConstituentSetController::class, 'index'])->name('tide-constituent-sets.index');
 
         Route::get('equipment-categories', [EquipmentReferenceController::class, 'categories'])->name('equipment-categories.index');
         Route::get('capability-types', [EquipmentReferenceController::class, 'capabilityTypes'])->name('capability-types.index');
@@ -146,6 +153,12 @@ Route::middleware('port.api')->group(function () {
     Route::middleware(['ability:equipment.manage', 'terminal.scope'])->scopeBindings()->group(function () {
         Route::post('terminals/{terminal}/productivity-profiles', [ProductivityProfileController::class, 'store'])->name('terminals.productivity-profiles.store');
         Route::put('terminals/{terminal}/productivity-profiles/{terminalProductivityProfile}', [ProductivityProfileController::class, 'update'])->middleware('version.token:terminalProductivityProfile')->name('terminals.productivity-profiles.update');
+    });
+    Route::middleware('ability:safety-constraints.manage')->group(function () {
+        Route::post('safety-constraints', [SafetyConstraintController::class, 'store'])->name('safety-constraints.store');
+        Route::put('safety-constraints/{safetyConstraint}', [SafetyConstraintController::class, 'update'])->middleware('version.token:safetyConstraint')->name('safety-constraints.update');
+        Route::post('safety-constraints/{safetyConstraint}/close', [SafetyConstraintController::class, 'close'])->middleware('version.token:safetyConstraint')->name('safety-constraints.close');
+        Route::post('tide-constituent-sets/{tideConstituentSet}/activate', [TideConstituentSetController::class, 'activate'])->name('tide-constituent-sets.activate');
     });
     Route::post('berthing-requests', [BerthingRequestController::class, 'store'])->middleware('ability:berthing-requests.manage')->name('berthing-requests.store');
 
