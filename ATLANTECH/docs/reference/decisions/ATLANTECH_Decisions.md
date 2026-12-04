@@ -1,6 +1,6 @@
 # ATLANTECH — Decisions, Conflicts and Open Points
 
-This file lists every decision that must be closed before implementation, every conflict between the source documents, and every open point. Each item has a fixed ID from `DEC-01` to `DEC-60`.
+This file lists every decision that must be closed before implementation, every conflict between the source documents, and every open point. Each item has a fixed ID from `DEC-01` to `DEC-62`.
 
 - **Closing task:** has the same ID as the item and belongs to the owner team. It sits in the sprint where the first task that needs the decision starts, and is closed at that sprint's FRR or earlier.
 - **Status:** `Open` needs a decision by its closing sprint. `Closed` is already settled and kept for reference.
@@ -78,6 +78,8 @@ This file lists every decision that must be closed before implementation, every 
 | DEC-58 | Field task details from the CT-07 Mobile review | Backend Team | Closed | — |
 | DEC-59 | `port_settings` min and max, and CHAMPION `deployed_at` | Backend Team | Closed | Sprint 2 |
 | DEC-60 | Mobile sign-in from a revoked device | Backend Team | Closed | P1-C3 |
+| DEC-61 | Yard zone type `EMPTY` | Backend Team | Closed | P2-F4 |
+| DEC-62 | Berthing request limits as Backend `port_settings` keys | Backend Team | Closed | P3-G1 |
 
 ## Backend–AI integration decisions
 
@@ -1940,6 +1942,58 @@ Weekday and month are not inputs: the weekday effect is small (Sunday ≈ 7 % lo
 2. Let the user sign in again and clear `revoked_at`.
 
 **Recommendation.** Option 1, chosen by the Backend lead on 2026-11-01: revoking a lost or stolen tablet only works if the device cannot sign itself back in. The code name was proposed by the developer on 2026-11-05.
+
+### DEC-61 · Yard zone type `EMPTY`
+
+| | |
+| --- | --- |
+| Source | P2-F4 · FR-MD-12 |
+| Owner | Backend Team |
+| Status | Closed |
+| Closing task | P2-F4 |
+| Affects | P2-F4 · CT-18 · AI yard solver |
+| Decision | Closed (2026-11-30): add the yard zone type `EMPTY` (name "Empty containers", `zone_detail = NONE`) to `reference-seed.json`, `spec_version` 1.1. Approved by the Backend lead; the AI Team review is pending and any change they ask for is made then. |
+
+<div dir="rtl">
+
+**القصة.** الـ yard محتاج zone للحاويات الفاضية، والأنواع المزروعة مافيهاش.
+
+</div>
+
+**Topic.** FR-MD-12 lists an "empty" zone; the seeded zone types have none and `zone_detail` has no EMPTY value.
+
+**Options:**
+
+1. A new zone type `EMPTY` with `zone_detail = NONE`.
+2. Use a `GENERAL` zone for empty stacks and record a gap.
+
+**Recommendation.** Option 1.
+
+### DEC-62 · Berthing request limits as Backend `port_settings` keys
+
+| | |
+| --- | --- |
+| Source | P3-G1 (G1-Q13) · CT-18 |
+| Owner | Backend Team |
+| Status | Closed |
+| Closing task | P3-G1 |
+| Affects | P3-G1 · P3-G3 · P2-F1 · CT-18 |
+| Decision | Closed (2026-11-29): Option 1. `berthing_same_call_window_hours` (INT, 48, min 1, max 168) and `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72) are Backend `port_settings` keys; a missing or invalid row answers 503. Approved by the Backend lead; the AI Team review is pending (workers read only their own keys). |
+
+<div dir="rtl">
+
+**القصة.** حدود طلب الرسو (فترة الطلب المكرر لنفس السفينة، والسماح لـ ETA في الماضي) لازم تتغير من غير deploy.
+
+</div>
+
+**Topic.** The same-call window (48 h) and the past tolerance of the ETA (6 h) must be changeable without a deploy.
+
+**Options:**
+
+1. Two Backend `port_settings` keys; a missing or invalid row is 503.
+2. Constants in the code.
+
+**Recommendation.** Option 1.
 
 ## AI task decisions
 

@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 715-806 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 717-808 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-21 · Phase 1 delay-risk rule
 
 | | |
