@@ -20,7 +20,10 @@ class NavigationChannelService
 {
     private const array ATTRIBUTES = ['name', 'depth', 'depth_datum', 'width', 'speed_limit_knots'];
 
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly ActiveTideDatum $activeTideDatum,
+    ) {}
 
     /**
      * A new channel is active.
@@ -159,15 +162,26 @@ class NavigationChannelService
     }
 
     /**
-     * Every berth counts, whatever its status: berths are never deleted and must share the channel's datum. An inactive
-     * channel is not checked, as `BerthService` compares berths with active channels only.
+     * Every berth counts, whatever its status: berths are never deleted and must share the channel's datum. An active
+     * channel must also keep the active tide set's datum (P2-F5). An inactive channel is not checked, as
+     * `BerthService` compares berths with active channels only.
      *
-     * @throws ValidationException 422 `errors.navigation_channels.datum_mismatch`.
+     * @throws ValidationException 422 `errors.navigation_channels.datum_mismatch` or `.tide_datum_mismatch`.
      */
     private function assertDatumMatchesBerths(NavigationChannel $channel): void
     {
-        if ($channel->is_active && Berth::query()->where('depth_datum', '!=', $channel->depth_datum)->exists()) {
+        if (! $channel->is_active) {
+            return;
+        }
+
+        if (Berth::query()->where('depth_datum', '!=', $channel->depth_datum)->exists()) {
             throw ValidationException::withMessages(['depth_datum' => 'errors.navigation_channels.datum_mismatch']);
+        }
+
+        $tideDatum = $this->activeTideDatum->get();
+
+        if ($tideDatum !== null && $tideDatum !== $channel->depth_datum) {
+            throw ValidationException::withMessages(['depth_datum' => 'errors.navigation_channels.tide_datum_mismatch']);
         }
     }
 }
