@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1114-1178 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1116-1180 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-30 · Numeric thresholds register
 
 | | |

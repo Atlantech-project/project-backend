@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In review (all questions answered by the lead, 2026-11-06) |
+| Status | Done (merged into `develop` with PR #62, 2026-11-06) |
 | Phase / package | Cross-cutting, outside the roadmap task list: a gap found by the Mobile Team in P1-C3's review. No ID in `backend/atlantech_backend_tasks.md` (the lookup has no entry); the lead named the task `IDEMP-01` |
 | Sprint · feature | Sprint 2 · FT-02 (mobile sign-in) and every later mobile write |
 | Effort (plan) | 1 day |

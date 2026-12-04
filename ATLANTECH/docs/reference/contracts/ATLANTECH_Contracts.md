@@ -1177,7 +1177,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 | Owner | AI Team (`seed-spec.json`) · Backend Team (`reference-seed.json`, seeders) |
 | Reviewers | Backend Team · AI Team (codes it depends on) |
 | Output | `contracts/ai/seed-spec.json` · `contracts/db/reference-seed.json` |
-| Status | Proposed v1.2 (DEC-61: yard zone type `EMPTY` in `reference-seed.json`, 2026-11-27) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR |
+| Status | Approved v1.2 · 2026-12-04 (DEC-61 yard zone type `EMPTY`; DEC-62 two berthing `port_settings` keys; approved by the Backend lead, AI Team review pending) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR. [`ai/seed-spec.json`](ai/seed-spec.json) `spec_version` 1.0 published 2026-12-04 as a partial delivery (AI-009); what is still missing is listed in §7 |
 
 **1. Scope.**
 
@@ -1218,7 +1218,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 
 - `min` / `max` are optional and omitted for `STRING`, `JSON` and `BOOL`. They are stored in `port_settings.min_value` and `max_value` (added by P1-B6).
 - A `CHAMPION` row must carry `deployed_at` (schema check).
-- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes` and `min_app_version`. The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
+- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes`, `min_app_version`, `berthing_same_call_window_hours` (INT, 48, min 1, max 168) and `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72). The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
 - `ml_model_versions` is seeded because `solver_run_model_versions` needs an existing version and `w_part3` cannot insert versions in the MVP (DEC-08). A model with no CHAMPION at go-live has no row; the worker uses the CT-10 fallback.
 
 **3. Seeding rules (Backend).**
@@ -1260,6 +1260,18 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 **6. Rationale rendering.** The worker writes `rationale_template_id` (a specific code + version row) and `rationale_params` (JSON placeholder values) on `recommendation_options` / `terminal_recommendations`. The Backend renders `template_text` of that version at display time (translation-ready, old recommendations keep their wording). Placeholders: `{vessel}` · `{berth}` · `{terminal}` · `{etb}` (UTC, converted by the Backend) · `{waiting_minutes}` · `{delta_minutes}` · `{tug_count}` · `{window_start}` · `{window_end}` · `{constraint}` · `{value}` · `{limit}` · `{unit}`. A placeholder outside this list is a seed error. The final list ships with the templates.
 
 **7. Pending from the AI Team (with the `seed-spec.json` PR):** every ⟨AI⟩ value, `run_stale_after_seconds` with its calculation, the full `constraint_types` list (every SAFETY code used in CT-10 and CT-13), the `safety_constraints` defaults from DEC-30, and the models with a CHAMPION at go-live with their `artifact_path`.
+
+**State of `seed-spec.json` 1.0 (2026-12-04, partial delivery, AI-009).** All seven sections are present. The rows below are the ones delivered; the Backend seeds them by the rules in §3. Each missing item is added later as new rows in an existing section, a minor version (1.x). Rows already delivered are never changed, because §3 upserts them by code.
+
+| Section | Delivered in 1.0 | Still missing |
+| --- | --- | --- |
+| `constraint_types` | `MAX_WIND_KN` · `MIN_UKC_M` · `MAX_WAVE_HEIGHT_M` | Gust (hard-limit flag), visibility (code and unit), tide/surge limit for A4, any `VESSEL_SAFETY` code (Marine Safety Officer · AI Team); tug codes (DEC-20) |
+| `safety_constraints` | none | Port-wide defaults: DEC-30 (Open), values signed off by the Marine Safety Officer. Until then the Marine Safety Officer enters limits on P-59 |
+| `objective_terms` | `WAITING_TIME` · `RESOURCE_COST` | Only if DEC-22 adds a term |
+| `rationale_templates` | none | DEC-20, DEC-21, DEC-22, DEC-28 and a domain review |
+| `ml_models` | `M2_SERVICE_TIME` · `M3_DEMAND_FORECAST` · `M4_DELAY_RISK` | `FORECAST_BIAS_CORRECTION` (C4 method undecided) |
+| `ml_model_versions` | none | No model has a CHAMPION at go-live; workers use the CT-10 fallback |
+| `port_settings` | the nine keys with a value in §4 | `weather_pull_hours` · `tide_horizon_days` · the four DEC-24 keys · `run_stale_after_seconds` · `part3_evaluation_cron` (DEC-31) · `drift_psi_threshold` / `drift_mae_threshold` (DEC-30) |
 
 ---
 
