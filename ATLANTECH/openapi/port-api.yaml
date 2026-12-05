@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.21.0'
+  version: '1.22.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -39,6 +39,8 @@ tags:
       (FR-MD-11) and the container yard (FR-MD-12, P2-F4).
   - name: Berthing
     description: Berthing requests entered by Port Authority Staff (FR-BR-01 to FR-BR-04).
+  - name: BAPLIE
+    description: BAPLIE files uploaded by Port Authority Staff and parsed by the EDI worker (FR-BQ-01 to FR-BQ-04, CT-12).
   - name: Users
     description: User administration, roles and devices for the Port Admin (FR-AC-09 to FR-AC-13).
 paths:
@@ -4005,6 +4007,52 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/baplie-files:
+    post:
+      tags: [BAPLIE]
+      operationId: baplieFilesUpload
+      summary: Upload a BAPLIE file
+      description: >-
+        Port Authority Staff only (ability `baplie.manage`). Stores the file on the BAPLIE volume with its SHA-256 and
+        creates it as `STAGED` with `parse_status` `PENDING`, together with a `QUEUED` parse run (CT-12). The file is at
+        most 10 MB with the extension `.edi`, `.txt` or `.baplie`. The same file (same SHA-256) for the same request is
+        refused with 409 CONFLICT (`errors.baplie_files.duplicate_file` in `detail`) unless the earlier copy is
+        `WITHDRAWN`; the same file for another request is accepted. While another file of the request still has
+        `parse_status` `PENDING` (and is not `WITHDRAWN`), a new upload is refused with 409 CONFLICT
+        (`errors.baplie_files.parse_pending`). A request that is `COMPLETED`, `REJECTED`, `CANCELLED` or `PLAN_CANCELLED`
+        is refused with 422 (`errors.baplie_files.request_closed` on `berthing_request_id`). A Bearer request needs an
+        `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadBaplieFileRequest'
+      responses:
+        '201':
+          description: Stored, `STAGED` and `PENDING`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaplieFile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/system/info:
     get:
       tags: [System]
@@ -6568,6 +6616,46 @@ components:
                     type: integer
                   name:
                     type: string
+    BaplieFile:
+      type: object
+      description: A BAPLIE file. The storage path and the staged payload are never returned.
+      required: [id, berthing_request_id, vessel_id, file_hash_sha256, status, parse_status, is_manually_corrected, uploaded_by, uploaded_at, version]
+      properties:
+        id:
+          type: integer
+        berthing_request_id:
+          type: integer
+        vessel_id:
+          type: integer
+          description: The vessel of the berthing request.
+        file_hash_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        status:
+          type: string
+          enum: [STAGED, ACTIVE, REPLACED, WITHDRAWN]
+        parse_status:
+          type: string
+          enum: [PENDING, PARSED, FAILED, QUARANTINED]
+        is_manually_corrected:
+          type: boolean
+        uploaded_by:
+          type: integer
+        uploaded_at:
+          $ref: '#/components/schemas/DateTime'
+        version:
+          type: string
+          description: Opaque version token; send it back with every update.
+    UploadBaplieFileRequest:
+      type: object
+      required: [file, berthing_request_id]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: At most 10 MB; extension `.edi`, `.txt` or `.baplie`.
+        berthing_request_id:
+          type: integer
     CreateBerthingRequestRequest:
       type: object
       required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
