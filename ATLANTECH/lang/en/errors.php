@@ -140,4 +140,9 @@ return [
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
     ],
+    'baplie_files' => [
+        'duplicate_file' => 'This file was already uploaded for this berthing request.',
+        'parse_pending' => 'Another BAPLIE file of this berthing request is still waiting for its parse result.',
+        'request_closed' => 'A BAPLIE file cannot be uploaded for a closed berthing request.',
+    ],
 ];
