@@ -10,6 +10,7 @@ use App\Modules\Berthing\Enums\BerthingRequestStatus;
 use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Models\AuditLog;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -205,6 +206,44 @@ it('deletes the stored file when the transaction fails', function () {
     expect(fn () => baplieUpload())->toThrow(RuntimeException::class, 'database down')
         ->and(BaplieFile::query()->count())->toBe(0)
         ->and(Storage::disk('baplie')->allFiles())->toBe([]);
+});
+
+it('keeps a file that an earlier withdrawn copy still uses when the upload is refused as parse pending', function () {
+    $withdrawn = earlierCopy($this->berthingRequest, ['status' => BaplieFileStatus::Withdrawn]);
+    Storage::disk('baplie')->put($withdrawn->storage_path, BAPLIE_CONTENT);
+    BaplieFile::factory()->create([
+        'vessel_id' => $this->berthingRequest->vessel_id,
+        'berthing_request_id' => $this->berthingRequest->id,
+    ]);
+
+    baplieUpload()->assertStatus(409)->assertJsonPath('detail', __('errors.baplie_files.parse_pending'));
+
+    Storage::disk('baplie')->assertExists($withdrawn->storage_path);
+});
+
+it('keeps a file that an earlier withdrawn copy still uses when the transaction fails', function () {
+    $withdrawn = earlierCopy($this->berthingRequest, ['status' => BaplieFileStatus::Withdrawn]);
+    Storage::disk('baplie')->put($withdrawn->storage_path, BAPLIE_CONTENT);
+    BaplieParseRun::creating(fn () => throw new RuntimeException('database down'));
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => baplieUpload())->toThrow(RuntimeException::class, 'database down');
+    Storage::disk('baplie')->assertExists($withdrawn->storage_path);
+});
+
+it('writes the file again when a failed parallel upload removed it before the lock', function () {
+    DB::listen(function (QueryExecuted $query): void {
+        if (str_contains($query->sql, 'for update') && str_contains($query->sql, 'berthing_requests')) {
+            Storage::disk('baplie')->deleteDirectory((string) test()->berthingRequest->id);
+        }
+    });
+
+    baplieUpload()->assertCreated();
+
+    $storagePath = BaplieFile::query()->sole()->storage_path;
+    Storage::disk('baplie')->assertExists($storagePath);
+    expect(Storage::disk('baplie')->get($storagePath))->toBe(BAPLIE_CONTENT);
 });
 
 it('refuses a closed request with 422 and stores nothing', function (BerthingRequestStatus $status) {
