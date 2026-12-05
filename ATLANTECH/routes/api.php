@@ -171,6 +171,7 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
+    Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
         Route::get('users/{user}/devices', [UserDeviceController::class, 'index'])->name('users.devices.index');
