@@ -147,7 +147,8 @@ class BaplieUploadService
     }
 
     /**
-     * Stored before the transaction so the request lock is not held during the write.
+     * Called before the transaction so the request lock is not held during the write. `record()` calls it again under
+     * the lock only when a failed parallel upload removed the file.
      */
     private function storeOnVolume(UploadedFile $file, int $berthingRequestId, string $hash): string
     {
@@ -159,16 +160,21 @@ class BaplieUploadService
     /**
      * Deletes the file unless a row (an earlier copy, live or withdrawn) already uses the same path. Runs under the same
      * request lock as `record()`, so it cannot remove a file that a parallel upload of the same bytes is about to commit:
-     * that upload either committed first (its row keeps the file) or writes the file again under the lock.
+     * that upload either committed first (its row keeps the file) or writes the file again under the lock. A failure here
+     * is only reported: it must not replace the upload's own error or skip the 409 and its audit row.
      */
     private function discardUnusedFile(int $berthingRequestId, string $path): void
     {
-        DB::transaction(function () use ($berthingRequestId, $path): void {
-            BerthingRequest::query()->lockForUpdate()->find($berthingRequestId);
+        try {
+            DB::transaction(function () use ($berthingRequestId, $path): void {
+                BerthingRequest::query()->lockForUpdate()->find($berthingRequestId);
 
-            if (! BaplieFile::query()->where('storage_path', $path)->exists()) {
-                Storage::disk('baplie')->delete($path);
-            }
-        });
+                if (! BaplieFile::query()->where('storage_path', $path)->exists()) {
+                    Storage::disk('baplie')->delete($path);
+                }
+            });
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }
