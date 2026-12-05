@@ -1,14 +1,14 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1488-1512 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1490-1514 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-41 · Automatic sync right after saving an event while online
 
 | | |
 | --- | --- |
 | Source | Flutter F4 (suggested) |
 | Owner | Mobile Team |
-| Status | Open |
+| Status | Closed |
 | Closing task | DEC-41 · Sprint 4 |
 | Affects | MB-F4A |
-| Decision | ______ |
+| Decision | Closed (2026-12-04, Mobile Team): Option 1. When the app is online, it starts a sync cycle right after an event is saved in the Outbox. Pending events are also sent when the connection comes back, at app start, and every 30 s while any are left. Built in MB-F4A (mobile commit 44b7693). |
 
 <div dir="rtl">
 

@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-12-04",
+  "syncedAt": "2026-12-05",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -9,7 +9,7 @@
     {
       "path": "backend/atlantech_backend_tasks.md",
       "source": "Documentation/Architecture/atlantech_backend_tasks.md",
-      "sha1": "c7e1915d77456c61cb4fff37146d2c4717bd1b71"
+      "sha1": "3a22842c7d914dfc2a0f2ae6a3d3188130f66878"
     },
     {
       "path": "backend/AtlanTech_Backend_Plan.pdf",
@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "959f05dabbf3f895aecfc88dee1aaacd6deacd21"
+      "sha1": "b1d59e86f4655462f86194ef4d9266424dfbb387"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -59,7 +59,7 @@
     {
       "path": "contracts/sync-events.md",
       "source": "Code Notes/contracts/sync-events.md",
-      "sha1": "2d12806d5541922652136bb9e911ccea5b97a043"
+      "sha1": "a09bd5259fbfe31850defaa91eebb76d9401f32c"
     },
     {
       "path": "contracts/mock-workers.md",
@@ -89,7 +89,7 @@
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "83ebc601b63eaddc6cd171ac107c11d27dcab516"
+      "sha1": "5003bb3d073c7ba6f6a716cadcaa22bc0bfe62cf"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
@@ -179,7 +179,7 @@
     {
       "path": "requirements/Functional Requirements.md",
       "source": "Documentation/Requirements/Functional Requirements.md",
-      "sha1": "b4b637486ccfdfe3895f924057f0f2e9e88f5178"
+      "sha1": "813be158f1f2d88484c9694daa5afd4ec356e3f9"
     },
     {
       "path": "requirements/Non Functional Requirements.md",
@@ -194,7 +194,7 @@
     {
       "path": "uml/UML_Context.md",
       "source": "Documentation/UML_Diagrams/UML_Context.md",
-      "sha1": "ba876a4d67eb5f0b90b8a1b4f2cf91d14b4fe09a"
+      "sha1": "e459adf628b205f3834461f87717a8fe9a5107ac"
     },
     {
       "path": "uml/ATLANTECH_State_Diagrams.md",
@@ -204,12 +204,12 @@
     {
       "path": "uml/ATLANTECH_Sequence_Diagrams.md",
       "source": "Documentation/UML_Diagrams/Sequence_Diagrams/ATLANTECH_Sequence_Diagrams.md",
-      "sha1": "ab66b15c533def893fe7279621e2b4c672f9463a"
+      "sha1": "328904ee8842aadc4ce58802301a28edf94f39c8"
     },
     {
       "path": "uml/ATLANTECH_Activity_Diagrams.md",
       "source": "Documentation/UML_Diagrams/Activity_Diagrams/ATLANTECH_Activity_Diagrams.md",
-      "sha1": "21aa85ca23d84a3fa519b5214ccf88249a29d129"
+      "sha1": "dcf30d463ea32cb5a435141cf74bcf7d4af2830d"
     },
     {
       "path": "uml/ATLANTECH_Use_Case_Diagrams.md",
@@ -224,7 +224,7 @@
     {
       "path": "uml/class/ClassDiagramContext.md",
       "source": "Documentation/UML_Diagrams/Class_Diagrams/ClassDiagramContext.md",
-      "sha1": "08806c6fae97958b769bb3801ec4aa1bfbf99ce4"
+      "sha1": "0685f184abf5d111bf1c4f98fac396831884e13b"
     },
     {
       "path": "uml/class/ATLANTECH_ClassDiagram_1_SaaS.md",
@@ -244,7 +244,7 @@
     {
       "path": "uml/class/ATLANTECH_ClassDiagram_2C_Request_BAPLIE_Part1.md",
       "source": "Documentation/UML_Diagrams/Class_Diagrams/ATLANTECH_ClassDiagram_2C_Request_BAPLIE_Part1.md",
-      "sha1": "25e2ad7dd1fe035d3486e8fb95fc9c6793524966"
+      "sha1": "9feb4654d7a495364c9d66ef7023453e27d6d79a"
     },
     {
       "path": "uml/class/ATLANTECH_ClassDiagram_2D_Part2_Plan_Dispatch.md",
@@ -280,7 +280,7 @@
     {
       "path": "ai/ATLANTECH_AI_BACKEND_DEPENDENCIES.md",
       "source": "Code Notes/ATLANTECH_AI_BACKEND_DEPENDENCIES.md",
-      "sha1": "788ffc7250a86d46dfa2d601ce844755510ee646"
+      "sha1": "cd50dd5bf9a165241f6559bc3402c33b1283e3c2"
     },
     {
       "path": "contracts/db/table-names.md",

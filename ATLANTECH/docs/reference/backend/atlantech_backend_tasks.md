@@ -115,7 +115,7 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | Done | ID | Task | Effort (days) | Depends on | AI link |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | P3-H1 | Upload to the shared volume, SHA-256, duplicate rule on live_hash_key (409), row STAGED / PENDING | 1 | P3-G1 | AIBD-015, AIBD-030 |
-| [ ] | P3-H2 | Auto-match by IMO and ETA within 24 h (422 on zero or several matches) | 0.5 | P3-H1 |  |
+| [ ] | P3-H2 | Auto-match by vessel (IMO, else call sign) and carrier voyage number, DEC-64 (422 on zero or several matches) | 0.5 | P3-H1 |  |
 | [ ] | P3-H3 | Enqueue the C-04 parse job | 0.25 | P3-H1, P3-I1 | AIBD-007 |
 | [ ] | P3-H4 | Diagnostics and parse result API; manifest data hidden from other terminals | 0.5 | P3-H3 | AIBD-024 |
 | [ ] | P3-H5 | Withdraw (409 if a confirmed plan used the file; latest REPLACED becomes ACTIVE) | 0.5 | P3-H1 |  |

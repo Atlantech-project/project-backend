@@ -23,7 +23,7 @@ All contracts are written and approved in **Sprint 1**. Each contract has a task
 | CT-04 | Mobile sign-in and system info | Backend | Mobile | DEC-35 |
 | CT-05 | Web SSE events | Backend | Frontend | DEC-05 |
 | CT-06 | Mobile WebSocket events (Reverb) | Backend | Mobile | — |
-| CT-07 | Mobile sync (Outbox) | Backend | Mobile | DEC-39 · DEC-40 |
+| CT-07 | Mobile sync (Outbox) | Backend | Mobile | DEC-39 · DEC-40 · DEC-63 |
 | CT-08 | AI job envelope | AI (schema) · Backend (sending) | AI workers | DEC-04 |
 | CT-09 | C-01 · Part 1 run | Backend | AI | DEC-14 |
 | CT-10 | C-02 · Part 2 solve | Backend | AI | DEC-15 |
@@ -254,12 +254,12 @@ One private channel per user, `private-user.{user_id}`, with two types: `TASK_UP
 | Between | Mobile ↔ Backend |
 | Owner | Backend Team (endpoints) · Mobile Team (event shape) |
 | Reviewers | Mobile Team · Backend Team |
-| Status | Approved v1.1 · 2026-10-31 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #27 |
+| Status | Proposed v1.2 (DEC-63: event history, 2026-12-05) · Approved v1.1 · 2026-10-31 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #27 |
 | Output | `contracts/sync-events.md`. The paths go into `port-api.yaml` when P5-O1 and P5-O2 build them (CT-02) |
 
 **Full text:** [`sync-events.md`](sync-events.md), which wins over this summary.
 
-`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`.
+`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`. Proposed v1.2: the server keeps every answered event for 12 months, and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days (DEC-63).
 
 ---
 

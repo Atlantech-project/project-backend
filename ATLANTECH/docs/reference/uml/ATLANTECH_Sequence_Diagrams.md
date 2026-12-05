@@ -1190,7 +1190,7 @@ sequenceDiagram
     alt READ_ONLY
         API-->>WEB: 423 LICENSE_READ_ONLY
     else Request left empty
-        API->>DB: Match by IMO in the file and ETA within 24 h among open requests
+        API->>DB: Match by vessel (IMO, else call sign) and carrier voyage in the file among open requests
         alt Zero or several matches
             API-->>WEB: 422 Select the request
         else Exactly one match

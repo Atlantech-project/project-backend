@@ -23,9 +23,9 @@
 | Class | Table | PK | Column count | Notes (lengths, precision, keys, constraints) |
 |---|---|---|---|---|
 | VesselType | `vessel_type` | `id` bigint AI | 3 | `code` varchar(30) UQ; `name` varchar(80). Reference data |
-| Vessel | `vessel` | `id` bigint AI | 11 | `imo_number` char(7) UQ (`chk_vessel_imo`, backend check digit); `name` varchar(120); `loa` decimal(7,2); `beam` decimal(6,2); `max_draft` decimal(5,2); `moulded_depth` decimal(5,2); `call_sign` varchar(10); `flag_state` char(2). Checks `chk_vessel_dims`, `chk_vessel_tonnage` |
+| Vessel | `vessel` | `id` bigint AI | 11 | `imo_number` char(7) UQ (`chk_vessel_imo`, backend check digit); `name` varchar(120); `loa` decimal(7,2); `beam` decimal(6,2); `max_draft` decimal(5,2); `moulded_depth` decimal(5,2); `call_sign` varchar(10) NOT NULL (DEC-64); `flag_state` char(2). Checks `chk_vessel_dims`, `chk_vessel_tonnage` |
 | ExternalSystem | `external_system` | `id` bigint AI | 3 | `code` varchar(30) UQ; `name` varchar(100). Reserved for a later adapter (Master Context 7.4). Reference data |
-| BerthingRequest | `berthing_request` | `id` bigint AI | 20 | `external_reference` varchar(100); `arrival_draft`, `departure_draft` decimal(5,2); `previous_port`, `next_port` char(5) UN/LOCODE; `block_coefficient` decimal(4,3) (0.3 to 1.0). Checks `chk_br_cb`, `chk_br_tonnage`, `chk_br_source`, `chk_br_departure_draft`, `chk_br_ports`. UQ (external_system_id, external_reference), (id, requested_terminal_id), (id, vessel_id). `source` and `status` use custom types `request_source` and `request_status` that PortSync.md never defines (OI-04) |
+| BerthingRequest | `berthing_request` | `id` bigint AI | 20 | `external_reference` varchar(100); `carrier_voyage_number` varchar(17) (DEC-64: required on create, nullable for older rows; unique among a vessel's open requests); `arrival_draft`, `departure_draft` decimal(5,2); `previous_port`, `next_port` char(5) UN/LOCODE; `block_coefficient` decimal(4,3) (0.3 to 1.0). Checks `chk_br_cb`, `chk_br_tonnage`, `chk_br_source`, `chk_br_departure_draft`, `chk_br_ports`. UQ (external_system_id, external_reference), (id, requested_terminal_id), (id, vessel_id). `source` and `status` use custom types `request_source` and `request_status` that PortSync.md never defines (OI-04) |
 | BerthingRequestCargo | `berthing_request_cargo` | (`berthing_request_id`, `cargo_type_id`, `operation`) | 6 | `quantity` decimal(14,2) > 0. Composite FKs (berthing_request_id, terminal_id) and (terminal_id, cargo_type_id). Non-container calls only |
 | BerthingRequestStatusHistory | `berthing_request_status_history` | `id` bigint AI | 7 | `note` varchar(500); check `chk_brsh_change` (from <> to); `from_status` NULL on creation |
 | BaplieFile | `baplie_file` | `id` bigint AI | 15 (13 shown) | Helper `live_hash_key` hidden: UQ (berthing_request_id, live_hash_key) replaces the global UQ; `file_hash_sha256` char(64) (`chk_bf_hash`); `storage_path` varchar(255); `staged_payload` json (commercially sensitive); check `chk_bf_correction`. Helper `active_request_key` hidden (note). `status` uses custom type `baplie_file_status` (OI-04) |
@@ -90,6 +90,7 @@ namespace Vessel_and_Request {
         +RequestSource source
         +bigint external_system_id FK
         +varchar external_reference
+        +varchar carrier_voyage_number
         +bigint submitted_by FK
         +datetime requested_eta
         +decimal arrival_draft
@@ -151,7 +152,7 @@ namespace BAPLIE_Manifest {
         +datetime corrected_at
         +datetime uploaded_at
         +upload(berthingRequestId, file) void
-        +matchRequest(imoNumber, eta) BerthingRequest
+        +matchRequest(imoNumber, callSign, voyageNumbers) BerthingRequest
         +parse() void
         +correctStagedData(corrections) void
         +withdraw() void
@@ -572,7 +573,7 @@ Legend: solid line = FK association (label = FK column, "+" marks a composite FK
 | Vessel.updateParticulars(changes) | Seq 2.8 (edit vessel data, 422, 423); AD-8 N4 |
 | Vessel.validateImoCheckDigit() | PortSync `vessel.imo_number` comment; AD-8 DI (IMO must match the request) |
 | BaplieFile.upload(berthingRequestId, file) | AD-8 A1, D1, A3, D2 (409 duplicate), A5; Seq 2.7; UC U074; FR-BQ-01 to FR-BQ-04 |
-| BaplieFile.matchRequest(imoNumber, eta) | AD-8 DM, AM, N5 (one request, same IMO, ETA within 24 h); Seq 2.7 (422 select the request) |
+| BaplieFile.matchRequest(imoNumber, callSign, voyageNumbers) | AD-8 DM, AM, N5 (one open request, same vessel by IMO or call sign, same carrier voyage); Seq 2.7 (422 select the request); DEC-64 |
 | BaplieFile.parse() | AD-8 A6 to A12, DI, D3, D7, A19, A20; Seq 2.7 (one transaction, earlier ACTIVE REPLACED); UC U075; FR-BQ-05 to FR-BQ-08; Master Context 6.3 B1 |
 | BaplieFile.correctStagedData(corrections) | AD-8 A15, DC, V1, DV, A12; Seq 2.8 (corrected_by, audit); UC U077; FR-BQ-10, FR-BQ-11 |
 | BaplieFile.withdraw() | AD-8 W0, DWR, DW, W3 (409 if a PLAN_CONFIRMED plan used it), W2; Seq 2.8; UC U145; FR-BQ-12 (latest REPLACED file becomes ACTIVE again) |
