@@ -15,6 +15,7 @@ use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Errors\ErrorCode;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -54,17 +55,17 @@ class BaplieUploadService
         $path = $this->storeOnVolume($file, $berthingRequestId, $hash);
 
         try {
-            $outcome = $this->audit->transaction(fn (): BaplieFile|string => $this->record($berthingRequestId, $hash, $path, $actor));
+            $outcome = $this->audit->transaction(fn (): BaplieFile|string => $this->record($file, $berthingRequestId, $hash, $path, $actor));
         } catch (UniqueConstraintViolationException) {
             $outcome = self::DUPLICATE_FILE;
         } catch (Throwable $exception) {
-            $this->discardUnusedFile($path);
+            $this->discardUnusedFile($berthingRequestId, $path);
 
             throw $exception;
         }
 
         if (is_string($outcome)) {
-            $this->discardUnusedFile($path);
+            $this->discardUnusedFile($berthingRequestId, $path);
             $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, 'berthing_requests', $berthingRequestId);
 
             throw new ApiProblemException(ErrorCode::Conflict, __('errors.baplie_files.'.$outcome));
@@ -80,7 +81,7 @@ class BaplieUploadService
      *
      * @throws ValidationException
      */
-    private function record(int $berthingRequestId, string $hash, string $path, User $actor): BaplieFile|string
+    private function record(UploadedFile $file, int $berthingRequestId, string $hash, string $path, User $actor): BaplieFile|string
     {
         $berthingRequest = BerthingRequest::query()->lockForUpdate()->findOrFail($berthingRequestId);
 
@@ -94,6 +95,10 @@ class BaplieUploadService
 
         if ($this->hasFileWaitingForParse($berthingRequest->id)) {
             return self::PARSE_PENDING;
+        }
+
+        if (! Storage::disk('baplie')->exists($path)) {
+            $this->storeOnVolume($file, $berthingRequestId, $hash);
         }
 
         $baplieFile = BaplieFile::query()->create([
@@ -152,12 +157,18 @@ class BaplieUploadService
     }
 
     /**
-     * Deletes the file unless a row (an earlier copy, live or withdrawn) already uses the same path.
+     * Deletes the file unless a row (an earlier copy, live or withdrawn) already uses the same path. Runs under the same
+     * request lock as `record()`, so it cannot remove a file that a parallel upload of the same bytes is about to commit:
+     * that upload either committed first (its row keeps the file) or writes the file again under the lock.
      */
-    private function discardUnusedFile(string $path): void
+    private function discardUnusedFile(int $berthingRequestId, string $path): void
     {
-        if (! BaplieFile::query()->where('storage_path', $path)->exists()) {
-            Storage::disk('baplie')->delete($path);
-        }
+        DB::transaction(function () use ($berthingRequestId, $path): void {
+            BerthingRequest::query()->lockForUpdate()->find($berthingRequestId);
+
+            if (! BaplieFile::query()->where('storage_path', $path)->exists()) {
+                Storage::disk('baplie')->delete($path);
+            }
+        });
     }
 }
