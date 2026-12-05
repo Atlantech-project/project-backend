@@ -247,9 +247,9 @@ it('writes the file again when a failed parallel upload removed it before the lo
 });
 
 it('refuses a closed request with 422 and stores nothing', function (BerthingRequestStatus $status) {
-    $this->berthingRequest->update(['status' => $status]);
+    $closedRequest = BerthingRequest::factory()->create(['status' => $status]);
 
-    $response = baplieUpload()->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
+    $response = baplieUpload($closedRequest->id)->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
 
     expect($response->json('errors.berthing_request_id'))->toBe(['errors.baplie_files.request_closed'])
         ->and(BaplieFile::query()->count())->toBe(0)
