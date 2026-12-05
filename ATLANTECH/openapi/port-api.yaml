@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.22.0'
+  version: '1.23.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -4021,7 +4021,11 @@ paths:
         `parse_status` `PENDING` (and is not `WITHDRAWN`), a new upload is refused with 409 CONFLICT
         (`errors.baplie_files.parse_pending`). A request that is `COMPLETED`, `REJECTED`, `CANCELLED` or `PLAN_CANCELLED`
         is refused with 422 (`errors.baplie_files.request_closed` on `berthing_request_id`). A Bearer request needs an
-        `Idempotency-Key`.
+        `Idempotency-Key`. Without `berthing_request_id` the request is matched from the file: the open requests of the
+        vessel with the file's IMO number (`TDT+20`) whose `requested_eta` is within 24 hours, inclusive, of the file's
+        estimated arrival (`DTM+132`, read as the port's local time). Exactly one links the file; otherwise 422 on
+        `berthing_request_id` with `errors.baplie_files.match_no_imo`, `match_no_eta`, `match_none` or `match_several`,
+        and nothing is stored.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -6648,7 +6652,7 @@ components:
           description: Opaque version token; send it back with every update.
     UploadBaplieFileRequest:
       type: object
-      required: [file, berthing_request_id]
+      required: [file]
       properties:
         file:
           type: string
@@ -6656,6 +6660,7 @@ components:
           description: At most 10 MB; extension `.edi`, `.txt` or `.baplie`.
         berthing_request_id:
           type: integer
+          description: Optional; without it the request is matched from the file.
     CreateBerthingRequestRequest:
       type: object
       required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]

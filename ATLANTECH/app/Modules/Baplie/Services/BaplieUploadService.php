@@ -28,9 +28,10 @@ use Throwable;
 class BaplieUploadService
 {
     /**
-     * Same list as the requests that no longer block a new one in `BerthingRequestService` (H1-Q6).
+     * Same list as the requests that no longer block a new one in `BerthingRequestService` (H1-Q6). The auto-match
+     * (P3-H2) skips them too.
      */
-    private const array CLOSED_REQUEST_STATUSES = [
+    public const array CLOSED_REQUEST_STATUSES = [
         BerthingRequestStatus::Completed,
         BerthingRequestStatus::Rejected,
         BerthingRequestStatus::Cancelled,
