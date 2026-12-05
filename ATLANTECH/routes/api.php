@@ -16,6 +16,7 @@ use App\Modules\Access\Http\Controllers\UserController;
 use App\Modules\Access\Http\Controllers\UserDeviceController;
 use App\Modules\Access\Http\Controllers\UserRoleController;
 use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
+use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
@@ -169,6 +170,7 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
+    Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
         Route::get('users/{user}/devices', [UserDeviceController::class, 'index'])->name('users.devices.index');
