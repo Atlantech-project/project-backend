@@ -13,6 +13,7 @@ use App\Modules\Shared\Models\AuditLog;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
@@ -244,6 +245,27 @@ it('writes the file again when a failed parallel upload removed it before the lo
     $storagePath = BaplieFile::query()->sole()->storage_path;
     Storage::disk('baplie')->assertExists($storagePath);
     expect(Storage::disk('baplie')->get($storagePath))->toBe(BAPLIE_CONTENT);
+});
+
+it('still answers 409 and audits it when the file cleanup fails', function () {
+    Exceptions::fake();
+    BaplieFile::factory()->create([
+        'vessel_id' => $this->berthingRequest->vessel_id,
+        'berthing_request_id' => $this->berthingRequest->id,
+    ]);
+    $requestLocks = 0;
+    DB::listen(function (QueryExecuted $query) use (&$requestLocks): void {
+        if (str_contains($query->sql, 'for update') && str_contains($query->sql, 'berthing_requests') && ++$requestLocks === 2) {
+            throw new RuntimeException('lock wait timeout');
+        }
+    });
+
+    baplieUpload()
+        ->assertStatus(409)
+        ->assertJsonPath('detail', __('errors.baplie_files.parse_pending'));
+
+    expect(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole()->after_state['reason'])->toBe('parse_pending');
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'lock wait timeout');
 });
 
 it('refuses a closed request with 422 and stores nothing', function (BerthingRequestStatus $status) {
