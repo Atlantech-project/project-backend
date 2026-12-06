@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Ready |
+| Status | **Done** (merged in PR #104, 2026-12-06; AI Team approval in PortHub #89) |
 | Phase / package | Phase 3 Berthing and BAPLIE · G/H (prerequisite of P3-H2) |
 | Sprint · feature | Sprint 4 · FT-06 BAPLIE (prerequisite) |
 | Effort (plan) | 1 day |
@@ -110,7 +110,7 @@ DEC-64 changes how a BAPLIE file finds its berthing request: by the vessel (IMO 
 
 | Team | What | Contract / task | Status |
 | --- | --- | --- | --- |
-| AI Team | Review: the worker stops filling `call_sign`, reads the voyage into `staged_payload` | CT-12, CT-15, AI-030 | Proceeds as approved; AI review pending |
+| AI Team | Review: the worker stops filling `call_sign`, reads the voyage into `staged_payload` | CT-12, CT-15, AI-030 | Approved by the AI Team, PortHub #89 (2026-12-06): CT-11 v1.3, CT-12 v1.2, CT-15 v1.2 |
 
 **This task changes something other teams use:**
 
@@ -163,5 +163,6 @@ Contract artefacts in the PortHub PR: OpenAPI (CT-02) · `schema.sql` (CT-17). N
 - 2026-12-06 · Step 8 (C, at the lead's word to finish all steps; awaiting the lead's review): PortHub `feature/DEC-64-contracts` (on `docs/DEC-64-baplie-voyage-match`, PR #85), commit 9c984b6, local only: `schema.sql` regenerated, OpenAPI 1.23.0 published, CT-12 v1.2 (no `call_sign` fill, mismatch WARNING, `staged_payload.vessel.voyage_number` and `loading_voyage_numbers`), CT-15 v1.2, `ai/table-ownership.md` and the DEC grant table. AI review pending.
 - 2026-12-06 · Step 9 (C): handoffs to Menna, Mariam, the AI, Frontend and QA teams finalised (`PUT` for both edits, OpenAPI 1.23.0, the contracts branch); not sent yet, the lead sends them.
 - 2026-12-06 · Full suite after steps 1–7: 1892/1892, Pint clean.
+- 2026-12-06 · Merged: #99, #104 (backend), PortHub #85, #88. AI Team review answered in PortHub #89 (C222 rule, placeholders, `CALL_SIGN_MISMATCH`, example `[]`, CT-11 v1.3, DEC-64 point 5 for D.17A, FR-BQ-05 corrected); Rashwan merged it, so CT-11 v1.3, CT-12 v1.2 and CT-15 v1.2 are Approved. Open: the unused `r_edi` grant on `vessels.flag_state` (raised separately). Status Done.
 
 ## 10. Review

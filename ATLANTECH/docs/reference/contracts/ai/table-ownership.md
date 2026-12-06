@@ -6,14 +6,14 @@
 
 </div>
 
-The output file of **CT-15 · AI result tables and write ownership** (Approved v1.1). One place both teams check before writing to a table.
+The output file of **CT-15 · AI result tables and write ownership** (Approved v1.2). One place both teams check before writing to a table.
 
 | | |
 | --- | --- |
-| Rights (read, INSERT, UPDATE) | Generated from `project-backend/ATLANTECH/database/grants/workers.sql` at `f94a4cc`: exactly what MySQL enforces (DEC-08) |
-| Who creates rows, what the Backend changes | CT-15 v1.1 table |
+| Rights (read, INSERT, UPDATE) | Matches `project-backend/ATLANTECH/database/grants/workers.sql` at `217a633` (develop): exactly what MySQL enforces (DEC-08). There is no generator; every INSERT and UPDATE column list of the role table and section 2 was checked against the grants by a script on 2026-12-06 |
+| Who creates rows, what the Backend changes | CT-15 v1.2 table (DEC-64: `vessels.call_sign` left `r_edi`) |
 | Tables | The 92 port tables of CT-17 (`contracts/db/table-names.md`) |
-| Do not edit by hand | Change the grants (backend PR, `ai-impact`) or CT-15 (contract change), then regenerate this file |
+| Do not edit by hand | Change the grants (backend PR, `ai-impact`) or CT-15 (contract change), then update this file and check it against `workers.sql` |
 
 ## Rules
 
@@ -61,7 +61,7 @@ The AI creates the rows; the Backend changes only what is listed.
 | `part1_runs` | Backend (QUEUED) | UPDATE w_part1: status, outcome, retry_count, entry_window_proposal_id, started_at, finished_at | Old run → REPLACED when it sends a new one; `result_handled_at`; stale RUNNING → FAILED / TIMEOUT (sweeper, DEC-04) | All workers |
 | `solver_runs` | Backend (QUEUED, `solver_version` from `port_settings`) | UPDATE w_part2: status, objective_value, solve_time_ms, solver_version, result_detail, started_at, finished_at | `result_handled_at`; stale RUNNING → FAILED / TIMEOUT (sweeper, DEC-04) | All workers |
 | `terminal_recommendations` | Backend (YARD_PLACEMENT: YARD_REC_REQUESTED; reset on regeneration) | UPDATE w_yard: lifecycle_status, confidence, rationale_template_id, rationale_params, failure_reason | Decision, accept or reject, export; never the AI columns | All workers |
-| `vessels` | Backend | UPDATE w_edi: call_sign, flag_state | Everything except what the AI fills: `call_sign`, `flag_state` only when NULL | All workers |
+| `vessels` | Backend | UPDATE w_edi: flag_state | Everything except what the AI fills: `flag_state` only when NULL; `call_sign` is Backend-only (DEC-64) | All workers |
 | `yard_runs` | Backend (QUEUED; old run → REPLACED) | UPDATE w_yard: status, outcome, error_category, retry_count, result_detail, worker_version, started_at, finished_at | Old run → REPLACED; `result_handled_at`; stale RUNNING → FAILED / TIMEOUT (sweeper, DEC-04) | All workers |
 
 ## 3. Backend-only tables the AI reads
@@ -149,7 +149,7 @@ The Backend writes these; workers have SELECT only.
 | `w_part1` (`r_part1`) | `queue:part1` + Part 1 scheduler | `entry_window_proposals`, `feasible_windows`, `blocked_periods`, `forecast_runs`, `environment_forecast_points`, `tide_prediction_runs`, `tide_prediction_points`, `demand_forecast_slots` | `part1_runs` (status, outcome, retry_count, entry_window_proposal_id, started_at, finished_at) |
 | `w_part2` (`r_part2`) | `queue:part2` | `solver_run_model_versions`, `recommendations`, `recommendation_options`, `recommendation_option_tugs`, `recommendation_rationale_factors` | `solver_runs` (status, objective_value, solve_time_ms, solver_version, result_detail, started_at, finished_at) |
 | `w_yard` (`r_yard`) | `queue:yard` | `yard_placement_items` | `yard_runs` (status, outcome, error_category, retry_count, result_detail, worker_version, started_at, finished_at)<br>`terminal_recommendations` (lifecycle_status, confidence, rationale_template_id, rationale_params, failure_reason) |
-| `w_edi` (`r_edi`) | `queue:edi` | `baplie_parse_issues`, `containers`, `container_manifest_entries` | `baplie_parse_runs` (status, outcome, error_category, retry_count, container_count, result_detail, worker_version, started_at, finished_at)<br>`baplie_files` (parse_status, staged_payload)<br>`vessels` (call_sign, flag_state) |
+| `w_edi` (`r_edi`) | `queue:edi` | `baplie_parse_issues`, `containers`, `container_manifest_entries` | `baplie_parse_runs` (status, outcome, error_category, retry_count, container_count, result_detail, worker_version, started_at, finished_at)<br>`baplie_files` (parse_status, staged_payload)<br>`vessels` (flag_state) |
 | `w_validate` (`r_validate`) | `queue:validate` | — | — |
 | `w_part3` (`r_part3`) | Part 3 scheduler (DEC-31) | `evaluation_metrics`, `drift_measurements` | — |
 
