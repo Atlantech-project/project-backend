@@ -5,10 +5,10 @@
 | --- | --- |
 | Source | CT-07 · FR-MB-02 · FR-EX-06 · Mobile Team request (MB-F4A, MB-P56), 2026-12-04 |
 | Owner | Backend Team |
-| Status | Open |
+| Status | Closed |
 | Closing task | P5-O2 |
 | Affects | CT-07 (v1.2) · CT-17 (new table `sync_event_logs`) · P5-O2 · MB-P56 · FR-MB-02 |
-| Decision | |
+| Decision | Closed (2026-12-06): Option 1, approved by the Backend lead and the Mobile Team (Farouk) on PortHub PR #84. Every event answered by `POST /api/v1/sync/events` is kept 12 months in `sync_event_logs` (one row per `client_event_id`, first result), and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days. Built in P5-O2; detail in CT-07 v1.2 section 5. |
 
 <div dir="rtl">
 
