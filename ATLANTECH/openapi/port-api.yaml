@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.22.0'
+  version: '1.23.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -3614,6 +3614,14 @@ paths:
             type: string
             minLength: 1
             maxLength: 120
+        - name: carrier_voyage_number
+          in: query
+          required: false
+          description: Exact match in any case (DEC-64).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 17
         - name: eta_from
           in: query
           required: false
@@ -3661,7 +3669,10 @@ paths:
         needs at least one cargo line and may not send `loading_container_count`. A request of the same vessel whose
         `requested_eta` is within `berthing_same_call_window_hours` (port setting, default 48) hours, inclusive, of the new one, on any terminal, refuses it with 409 CONFLICT
         (`errors.berthing_requests.vessel_has_open_request` in `detail`) unless that request is `COMPLETED`, `REJECTED`,
-        `CANCELLED` or `PLAN_CANCELLED`. A missing or out-of-range setting is 503. The request starts as `SUBMITTED`. A Bearer request needs an `Idempotency-Key`.
+        `CANCELLED` or `PLAN_CANCELLED`. The same statuses free a `carrier_voyage_number`: another open request of the
+        vessel with the same number (compared in upper case) is 409 CONFLICT `errors.berthing_requests.voyage_taken`
+        (DEC-64; the BAPLIE auto-match keys a call on the vessel and this number). `vessel.call_sign` is required.
+        A missing or out-of-range setting is 503. The request starts as `SUBMITTED`. A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -3735,7 +3746,8 @@ paths:
         Port Authority Staff only (`berthing-requests.manage`), only while the request is `SUBMITTED` or `NEEDS_REVISION`
         (409 afterwards). A field that is not sent keeps its value; a sent `cargo` replaces the list. The vessel is never
         changed: `vessel` and `vessel_id` are 422. The creation rules apply to the result; a new `requested_eta` may not
-        be older than the port setting allows and may not fall in the window of another open request of the vessel (409).
+        be older than the port setting allows and may not fall in the window of another open request of the vessel (409);
+        a new `carrier_voyage_number` may not be held by another open request of the vessel (409 `voyage_taken`, DEC-64).
         409 is also a stale `version`. A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
@@ -4637,8 +4649,9 @@ paths:
       summary: Edit a vessel's particulars
       description: >-
         Port Authority Staff change any particular; a field that is not sent keeps its value. `imo_number` is never edited
-        (422). `call_sign` and `flag_state` are accepted only while empty (the BAPLIE worker fills them too); sending the
-        stored value again changes nothing, any other value is 422 `errors.vessels.already_set`. A `beam` not below `loa`
+        (422). `call_sign` may be corrected but never emptied (DEC-64: required, the BAPLIE match uses it). `flag_state` is
+        accepted only while empty (the BAPLIE worker fills it too); sending the stored value again changes nothing, any
+        other value is 422 `errors.vessels.already_set`. A `beam` not below `loa`
         is 422 `errors.vessels.beam_not_below_loa`. 409 is a stale `version`. A Bearer request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
@@ -6501,8 +6514,8 @@ components:
           description: Metres, above 0.
         call_sign:
           type: string
-          nullable: true
           maxLength: 10
+          description: Radio call sign; required since DEC-64.
         flag_state:
           type: string
           nullable: true
@@ -6514,7 +6527,7 @@ components:
           example: '2026-11-27T10:15:04.123456Z'
     BerthingRequest:
       type: object
-      required: [id, status, source, requested_terminal_id, requested_eta, arrival_draft, departure_draft, previous_port, next_port, block_coefficient, gross_tonnage, deadweight_tonnes, loading_container_count, egmsw_trip_number, submitted_by, created_at, version, vessel, cargo]
+      required: [id, status, source, requested_terminal_id, requested_eta, arrival_draft, departure_draft, previous_port, next_port, block_coefficient, gross_tonnage, deadweight_tonnes, loading_container_count, egmsw_trip_number, carrier_voyage_number, submitted_by, created_at, version, vessel, cargo]
       properties:
         id:
           type: integer
@@ -6552,6 +6565,11 @@ components:
         egmsw_trip_number:
           type: string
           nullable: true
+        carrier_voyage_number:
+          type: string
+          nullable: true
+          maxLength: 17
+          description: The carrier's voyage number, upper case (DEC-64). Null only on requests stored before it was required.
         submitted_by:
           type: integer
           nullable: true
@@ -6658,11 +6676,11 @@ components:
           type: integer
     CreateBerthingRequestRequest:
       type: object
-      required: [vessel, requested_terminal_id, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
+      required: [vessel, requested_terminal_id, carrier_voyage_number, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
       properties:
         vessel:
           type: object
-          required: [imo_number, name, vessel_type_id, loa, beam, max_draft]
+          required: [imo_number, name, vessel_type_id, loa, beam, max_draft, call_sign]
           properties:
             imo_number:
               type: string
@@ -6695,14 +6713,19 @@ components:
               maximum: 999.99
             call_sign:
               type: string
-              nullable: true
               maxLength: 10
+              description: Required (DEC-64).
             flag_state:
               type: string
               nullable: true
               pattern: '^[A-Z]{2}$'
         requested_terminal_id:
           type: integer
+        carrier_voyage_number:
+          type: string
+          maxLength: 17
+          description: The carrier's voyage number (BAPLIE `TDT` 8028 / `RFF+VON`), stored in upper case; one open request per vessel and number (DEC-64).
+          example: '012E'
         requested_eta:
           type: string
           format: date-time
@@ -6763,6 +6786,11 @@ components:
       properties:
         requested_terminal_id:
           type: integer
+        carrier_voyage_number:
+          type: string
+          maxLength: 17
+          description: The carrier's voyage number (BAPLIE `TDT` 8028 / `RFF+VON`), stored in upper case; one open request per vessel and number (DEC-64).
+          example: '012E'
         requested_eta:
           type: string
           format: date-time
@@ -7403,8 +7431,8 @@ components:
           description: Metres, above 0.
         call_sign:
           type: string
-          nullable: true
           maxLength: 10
+          description: May be corrected, never emptied (DEC-64).
         flag_state:
           type: string
           nullable: true

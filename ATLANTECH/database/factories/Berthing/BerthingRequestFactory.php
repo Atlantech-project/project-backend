@@ -29,6 +29,7 @@ class BerthingRequestFactory extends Factory
             'source' => BerthingRequestSource::Manual,
             'external_system_id' => null,
             'external_reference' => null,
+            'carrier_voyage_number' => strtoupper(fake()->bothify('###?##')),
             'submitted_by' => User::factory(),
             'requested_eta' => now(),
             'arrival_draft' => fake()->randomFloat(2, 1, 9),

@@ -25,6 +25,11 @@ class UpdateBerthingRequestRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(BerthingRequestRules::normaliseVoyage($this->all()));
+    }
+
     /**
      * @return array<string, mixed>
      */

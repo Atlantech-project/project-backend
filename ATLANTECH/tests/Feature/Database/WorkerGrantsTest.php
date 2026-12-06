@@ -122,7 +122,7 @@ function dec08Writes(): array
             'update' => [
                 'baplie_parse_runs' => ['status', 'outcome', 'error_category', 'retry_count', 'container_count', 'result_detail', 'worker_version', 'started_at', 'finished_at'],
                 'baplie_files' => ['parse_status', 'staged_payload'],
-                'vessels' => ['call_sign', 'flag_state'],
+                'vessels' => ['flag_state'],
             ],
         ],
         'r_validate' => ['insert' => [], 'update' => []],
@@ -253,7 +253,7 @@ test('a worker with column grants still updates a table that carries the version
     $typeId = DB::table('vessel_types')->insertGetId(['code' => 'T_TOKEN_'.Str::random(8), 'name' => 'Token probe']);
     $vesselId = DB::table('vessels')->insertGetId([
         'imo_number' => (string) random_int(1000000, 9999999), 'name' => 'Token Probe', 'vessel_type_id' => $typeId,
-        'loa' => 100, 'beam' => 20, 'max_draft' => 8,
+        'loa' => 100, 'beam' => 20, 'max_draft' => 8, 'call_sign' => 'SUXX',
         'updated_at' => '2000-01-01 00:00:00.000000',
     ]);
 
@@ -261,7 +261,7 @@ test('a worker with column grants still updates a table that carries the version
         $before = DB::table('vessels')->where('id', $vesselId)->value('updated_at');
 
         asTestWorker('r_edi', function ($worker) use ($vesselId) {
-            expect($worker->table('vessels')->where('id', $vesselId)->update(['call_sign' => 'SUXX']))->toBe(1);
+            expect($worker->table('vessels')->where('id', $vesselId)->update(['flag_state' => 'PA']))->toBe(1);
         });
 
         expect(DB::table('vessels')->where('id', $vesselId)->value('updated_at'))->toBeGreaterThan($before);
@@ -269,6 +269,13 @@ test('a worker with column grants still updates a table that carries the version
         DB::table('vessels')->where('id', $vesselId)->delete();
         DB::table('vessel_types')->where('id', $typeId)->delete();
     }
+})->group('schema');
+
+test('the BAPLIE worker can no longer change a vessel call sign (DEC-64)', function () {
+    asTestWorker('r_edi', function ($worker) {
+        expect(fn () => $worker->table('vessels')->where('id', 0)->update(['call_sign' => 'SUXX']))
+            ->toThrow(QueryException::class, 'denied');
+    });
 })->group('schema');
 
 test('the validation worker has no write rights at all', function () {

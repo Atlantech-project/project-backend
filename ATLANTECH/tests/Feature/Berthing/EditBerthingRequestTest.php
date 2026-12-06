@@ -170,6 +170,23 @@ it('refuses an arrival time inside the window of another open request of the ves
     expect(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->count())->toBe(1);
 });
 
+it('changes the carrier voyage number in upper case unless another open request of the vessel holds it (DEC-64)', function () {
+    editableRequest($this, ['requested_eta' => '2027-03-01 08:00:00', 'carrier_voyage_number' => '012E']);
+    $closed = editableRequest($this, ['requested_eta' => '2027-04-01 08:00:00', 'carrier_voyage_number' => '013E', 'status' => BerthingRequestStatus::Cancelled]);
+
+    editRequest($this, ['carrier_voyage_number' => '012e'])
+        ->assertConflict()
+        ->assertJsonPath('detail', __('errors.berthing_requests.voyage_taken'));
+    editRequest($this, ['carrier_voyage_number' => '013e'])->assertOk()->assertJsonPath('carrier_voyage_number', '013E');
+    editRequest($this, ['carrier_voyage_number' => str_repeat('1', 18)])->assertUnprocessable()->assertJsonStructure(['errors' => ['carrier_voyage_number']]);
+    editRequest($this, ['carrier_voyage_number' => null])->assertUnprocessable()->assertJsonStructure(['errors' => ['carrier_voyage_number']]);
+
+    $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
+
+    expect($row->after_state)->toMatchArray(['status' => 409, 'reason' => 'voyage_taken'])
+        ->and($closed->fresh()->carrier_voyage_number)->toBe('013E');
+});
+
 it('sets, keeps and clears the trip number, which no other request may hold', function () {
     editableRequest($this, ['requested_eta' => '2027-03-01 08:00:00', 'external_system_id' => $this->egmsw->id, 'external_reference' => 'TRIP-1']);
 
