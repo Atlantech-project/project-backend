@@ -559,7 +559,7 @@ The schema describes the **payload only**. `envelope.schema.json` (CT-08) refere
 | Owner | Backend Team (sending) on the AI Team schema |
 | Reviewers | AI Team |
 | Output | `contracts/ai/c03-yard.schema.json` (payload only) |
-| Status | Approved v1.2 · 2026-11-30 (DEC-29 at slot level, DEC-16 edited in place; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-16) |
+| Status | Approved v1.3 · 2026-12-06 (DEC-64, DEC-29 G-01 narrowed: `ONWARD_BAPLIE_ETA` removed from `departure_source`; approved by the AI Team (Rashwan, PortHub #89)) · v1.2 · 2026-11-30 (DEC-29 at slot level, DEC-16 edited in place; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-16) |
 
 The schema describes the **payload only**. `envelope.schema.json` (CT-08) references it with `if job_type = YARD_PLACEMENT`. The job runs on its own queue, **`queue:yard`**, served by a separate worker process (own DB account and grants per DEC-08, own heartbeat).
 
@@ -672,7 +672,7 @@ CREATE TABLE `yard_runs` (
 ```
 
 - **`unplaced[].reason_code`** (closed list for v1): `NO_REEFER_CAPACITY` · `NO_DG_ZONE` · `NO_OOG_ZONE` · `NO_CAPACITY` · `NO_SLOT_OF_LENGTH` · `STACK_HEIGHT_REACHED` (the last two are v1.2). `no_rehandle_count` replaces `preferred_zone_count` (v1.2).
-- **`placements[]`** (optional, v1.2, DEC-29 rule 10): one entry per placed container for evaluation: `manifest_entry_id`, `departure_at` (UTC, null when unknown), `departure_source` (`ONWARD_PLAN` · `ONWARD_REQUEST_ETA` · `ONWARD_BAPLIE_ETA` · `IMPORT_DWELL` · `UNKNOWN`, matching DEC-29 rule 2) and `expected_rehandles`. It stays in `yard_runs.result_detail`, which the Backend never edits, so the history of every run is kept even when `yard_placement_items` is deleted on regeneration. The Backend does not read it and does not return it in list calls.
+- **`placements[]`** (optional, v1.2, DEC-29 rule 10): one entry per placed container for evaluation: `manifest_entry_id`, `departure_at` (UTC, null when unknown), `departure_source` (`ONWARD_PLAN` · `ONWARD_REQUEST_ETA` · `IMPORT_DWELL` · `UNKNOWN`, matching DEC-29 rule 2; v1.3 removed `ONWARD_BAPLIE_ETA`: no BAPLIE carries an onward ETA, DEC-64) and `expected_rehandles`. It stays in `yard_runs.result_detail`, which the Backend never edits, so the history of every run is kept even when `yard_placement_items` is deleted on regeneration. The Backend does not read it and does not return it in list calls.
 - **`failure_reason`:** `{ "error_category": "...", "message": "..." }`, same shape as C-02, non-null only when the run is FAILED. `terminal_recommendations.failure_reason` holds `"<ERROR_CATEGORY>: <message>"` truncated to 500 characters.
 - **`error_category`** for yard: `INVALID_ENVELOPE` · `PRECONDITION_FAILED` · `CONFIGURATION_ERROR` (no container yard, no active slots or no active rationale template) · `DATA_UNAVAILABLE` · `INFEASIBLE` · `TIMEOUT` · `INTERNAL_ERROR`. `SOLVER_ERROR` is not used.
 
@@ -688,7 +688,7 @@ CREATE TABLE `yard_runs` (
 | Owner | Backend Team (sending) on the AI Team schema |
 | Reviewers | AI Team |
 | Output | `contracts/ai/c04-baplie.schema.json` (payload only) |
-| Status | Approved v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-17) |
+| Status | Approved v1.2 · 2026-12-06 (DEC-64: the worker no longer fills `vessels.call_sign`, a different call sign is the WARNING `CALL_SIGN_MISMATCH`; the worker reads `TDT+20` C222 like the Backend matcher; `staged_payload.vessel` carries the voyage numbers; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-17) |
 
 The schema describes the **payload only**, referenced from `envelope.schema.json` with `if job_type = BAPLIE_PARSE`.
 
@@ -775,7 +775,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
 | FAILED · `error_category` | `FAILED` | Technical error. Retried once (DEC-04) | Retry, or contact support |
 
 - **ERROR issues (→ QUARANTINED):** IMO in the file ≠ `vessels.imo_number` of the request · duplicate container number in the file · unknown ISO size type · unknown `imdg_class` · malformed value (weight, UN/LOCODE, temperature outside −40 … 40) · reefer without set temperature.
-- **WARNING issues (→ still PARSED):** wrong container check digit · missing `full_empty` (written NULL) · missing `port_of_discharge` (written NULL) · vessel name differs from `vessels.name` · existing container with a different size type.
+- **WARNING issues (→ still PARSED):** wrong container check digit · missing `full_empty` (written NULL) · missing `port_of_discharge` (written NULL) · vessel name differs from `vessels.name` · call sign differs from `vessels.call_sign` (`CALL_SIGN_MISMATCH`, v1.2) · existing container with a different size type.
 - The Backend blocks customs approval and yard recommendations while any line has a NULL `full_empty` or a NULL `port_of_discharge`.
 - **Supported BAPLIE versions (v1.0):**
 
@@ -794,7 +794,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
   "container_count": 1840,
   "discharged_here_count": 612,
   "issue_counts": { "ERROR": 0, "WARNING": 3 },
-  "vessel_fields_filled": ["call_sign"],
+  "vessel_fields_filled": [],
   "parse_time_ms": 4210,
   "failure_reason": null
 }
@@ -807,7 +807,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
 ```json
 {
   "format_version": "1.0",
-  "vessel": { "imo_number": "9811000", "name": "MSC EXAMPLE", "call_sign": "3FAB7" },
+  "vessel": { "imo_number": "9811000", "name": "MSC EXAMPLE", "call_sign": "3FAB7", "voyage_number": "012E", "loading_voyage_numbers": ["012W"] },
   "lines": [
     {
       "line_no": 1,
@@ -836,7 +836,11 @@ All commit logic for `containers` / `container_manifest_entries` / `vessels` sta
 
 **`containers` rows:** upsert by `container_number` (uppercase, no spaces). New number → insert with `size_type_id`. Existing number → no update; a different size type keeps the stored value and adds a WARNING.
 
-**`vessels` rows:** the worker fills only NULL `call_sign` and `flag_state`; it never overwrites a value. `imo_number` mismatch → ERROR; `name` mismatch → WARNING. Filled columns are listed in `result_detail.vessel_fields_filled`.
+**`vessels` rows:** the worker fills only a NULL `flag_state`; it never overwrites a value. `call_sign` is required and entered by staff (v1.2, DEC-64): the worker never writes it, and a call sign in the file that differs from the stored one → WARNING `CALL_SIGN_MISMATCH`. `imo_number` mismatch → ERROR; `name` mismatch → WARNING. The worker does not read a flag state from the file today, so `vessel_fields_filled` is `[]`.
+
+**Reading the vessel in `TDT+20` (v1.2, DEC-64):** element 8 is C222 (component 0 = 8213 identification, 1 = 1131 code list qualifier, 2 = 3055 agency, 3 = 8212 name). Component 0 is the IMO number only when it is exactly seven digits with a valid IMO check digit, whatever 1131 and 3055 say (`146`, `IMO` or empty in real files). Otherwise it is a call sign only when 1131 is `103` (2.x) or `CALLSIGN` (3.x) and the value, trimmed and upper-cased, is 2 to 10 letters or digits and not a placeholder. Neither → no vessel is read. The IMO is compared (ERROR on mismatch) only when one is read, and the call sign (`CALL_SIGN_MISMATCH`) only when one is read. The Backend matcher (`BaplieHeader`) reads it the same way. Filled columns are listed in `result_detail.vessel_fields_filled`.
+
+**Voyage numbers in `staged_payload.vessel` (v1.2, DEC-64):** `voyage_number` is the discharge voyage of the header `TDT+20` (data element 8028) and `loading_voyage_numbers` the `RFF+VON` values, both as in the file, without the placeholders `UNKNOWN` · `UNK` · `N/A` · `NA` · `NIL` · `NONE` · `TBA` · `TBN` · `TBD` (compared after trimming and upper-casing, the same list as the Backend matcher); `null` and `[]` when absent. `format_version` stays `"1.0"`. They are shown on the quarantine screen. The Backend matches an unselected upload to its berthing request from the file header before it enqueues the parse (vessel + `berthing_requests.carrier_voyage_number`); the worker does not match or re-link a file.
 
 **Performance:** no size classes in this contract. NFR-PERF-2 is removed from the MVP (Leads Council, 2026-10-27).
 
@@ -1029,7 +1033,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | Owner | AI Team (document) · Backend Team (DEC-02) |
 | Reviewers | Backend Team |
 | Output | `contracts/ai/table-ownership.md` |
-| Status | Approved v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
+| Status | Approved v1.2 · 2026-12-06 (DEC-64: `w_edi` keeps UPDATE on `vessels.flag_state` only; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
 
 **Rules:**
 
@@ -1053,7 +1057,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | `baplie_files` | Backend (STAGED, PENDING) | AI: parse result. Backend: ACTIVE / REPLACED / WITHDRAWN, correction columns, edits `staged_payload` on correction | `parse_status`, `staged_payload` |
 | `baplie_parse_runs` | Backend (QUEUED; old run → REPLACED) | AI: its own run | `status`, `outcome`, `error_category`, `retry_count`, `container_count`, `result_detail`, `worker_version`, `started_at`, `finished_at` |
 | `baplie_parse_issues` · `containers` · `container_manifest_entries` | AI | — | — |
-| `vessels` | Backend | AI: fills NULL columns only | `call_sign`, `flag_state` |
+| `vessels` | Backend | AI: fills NULL columns only | `flag_state` (v1.2, DEC-64: `call_sign` is Backend-only) |
 | `evaluation_metrics` · `drift_measurements` | AI (`w_part3`) | Backend: `drift_measurements.notified_at` | — |
 | `result_handled_at` (all run tables) | — | Backend only | — |
 | `terminal_recommendations` (TIMING / STORAGE_ALLOCATION) · `storage_allocation_items` | Nobody (DEC-55, future work) | — | — |

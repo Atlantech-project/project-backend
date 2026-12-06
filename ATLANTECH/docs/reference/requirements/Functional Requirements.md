@@ -216,7 +216,7 @@ See section 14. In short: Part 3 automatic retraining, Non-Container Terminal mo
 
 ### F-BQ-2 Parsing
 
-**FR-BQ-05** · P1 · ✔ The parse job goes to its own Redis queue. The EDI Parser reads the file per UN/EDIFACT BAPLIE D.17A and the SMDG 2019 manual. Unknown segments produce warnings while valid slots still load.
+**FR-BQ-05** · P1 · ✔ The parse job goes to its own Redis queue. The EDI Parser reads SMDG BAPLIE 2.2.1 (UN/EDIFACT D.95B) and 3.1.1 (D.13B), detected from the UNH segment; any other version is rejected (CT-12, DEC-64). Unknown segments produce warnings while valid slots still load.
 
 **FR-BQ-06** · P1 · ✔ If the file's IMO differs from the request's vessel, the file is `QUARANTINED` and blocked.
 
