@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1946-1970 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1948-1972 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-61 · Yard zone type `EMPTY`
 
 | | |

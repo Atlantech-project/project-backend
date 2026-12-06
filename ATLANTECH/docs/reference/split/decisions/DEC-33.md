@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1279-1303 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1281-1305 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-33 · Manual-planning baseline
 
 | | |
