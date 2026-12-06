@@ -510,7 +510,7 @@ Part 2 is the only authority for allocating berth, tug and pilot.
 
 **FR-MB-01** · P1 · ✔ The app shows the user's assigned tasks and works offline from locally cached data.
 
-**FR-MB-02** · P1 · ✔ Every change (status update, acknowledgement) is first written to a local Outbox with an idempotency key. Events are `PENDING`, `SENDING`, `DONE` or `REJECTED`. `DONE` and `REJECTED` events are purged after 30 days.
+**FR-MB-02** · P1 · ✔ Every change (status update, acknowledgement) is first written to a local Outbox with an idempotency key. Events are `PENDING`, `SENDING`, `DONE` or `REJECTED`. `DONE` and `REJECTED` events are purged after 30 days. Events older than 30 days are deleted from the device and can be read from the server by month (CT-07 v1.2, DEC-63).
 
 **FR-MB-03** · P1 · ✔ A sync cycle starts on a connectivity change or a manual sync. It checks real connectivity first (retry with backoff 2 s doubling, maximum 60 s, 5 tries), sends events in order and ends on a send failure.
 
