@@ -711,7 +711,7 @@ flowchart TD
         STOP7@{ shape: fr-circ }
         N1["BAPLIE upload is a new write and is blocked in READ_ONLY. Duplicate = same SHA-256 hash for the same request, earlier copy not WITHDRAWN"]
         N4["Correction, withdraw and vessel edit are blocked in READ_ONLY (423)"]
-        N5["Auto-match needs exactly one request with the same IMO and an ETA within 24 h"]
+        N5["Auto-match needs exactly one open request with the same vessel (IMO, else call sign) and carrier voyage number"]
     end
     subgraph L_EDI["EDI Parser"]
         direction TB

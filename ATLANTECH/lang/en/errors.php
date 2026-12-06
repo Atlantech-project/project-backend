@@ -136,6 +136,7 @@ return [
         'arrival_draft_exceeds_max' => 'The arrival draft cannot be deeper than the maximum draft of the vessel.',
         'eta_too_old' => 'The requested arrival time is too far in the past.',
         'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within :hours hours of this one.',
+        'voyage_taken' => 'This vessel already has an open berthing request with this carrier voyage number.',
         'illegal_transition' => 'This action is not allowed while the berthing request is in its current status.',
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',

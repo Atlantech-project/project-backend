@@ -22,7 +22,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
 
         expect($schema)
             ->toStartWith('-- ATLANTECH port database schema (CT-17 v1.0).')
-            ->toContain('-- Last migration: 2026_11_27_100000_alter_yard_zones_and_yard_blocks_add_updated_at')
+            ->toContain('-- Last migration: 2026_12_06_100000_alter_vessels_and_berthing_requests_for_baplie_match')
             ->toContain('CREATE TABLE `yard_runs`')
             ->toContain('CONSTRAINT `chk_br_ports` CHECK')
             ->toContain('GENERATED ALWAYS AS')

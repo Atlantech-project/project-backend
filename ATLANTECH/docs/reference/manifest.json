@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-12-04",
+  "syncedAt": "2026-12-06",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "959f05dabbf3f895aecfc88dee1aaacd6deacd21"
+      "sha1": "ad3f1716e99a744e7300714dd17bf1856d7e2966"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -59,7 +59,7 @@
     {
       "path": "contracts/sync-events.md",
       "source": "Code Notes/contracts/sync-events.md",
-      "sha1": "2d12806d5541922652136bb9e911ccea5b97a043"
+      "sha1": "7d3adbb0d6d283908dcfd0099f2d5de2c5eb7134"
     },
     {
       "path": "contracts/mock-workers.md",
@@ -89,7 +89,7 @@
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "83ebc601b63eaddc6cd171ac107c11d27dcab516"
+      "sha1": "ab4f9a33c6ca607bbc0d0d6a4a03a76921ad5482"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
@@ -179,7 +179,7 @@
     {
       "path": "requirements/Functional Requirements.md",
       "source": "Documentation/Requirements/Functional Requirements.md",
-      "sha1": "b4b637486ccfdfe3895f924057f0f2e9e88f5178"
+      "sha1": "1e7eb0dcf111871e62e0424348f487f9a8f01835"
     },
     {
       "path": "requirements/Non Functional Requirements.md",
@@ -270,7 +270,7 @@
       "path": "roadmap/roadmap-tasks.json",
       "source": "atlantech-tracker/public/index.html",
       "extract": "roadmap",
-      "sha1": "8b9e3113b93c7cf8aa486603ad4e996d144ed4ab"
+      "sha1": "4c89125f1fcfc111ad4b7118d10f73ed6e8261b3"
     },
     {
       "path": "ai/ATLANTECH_AI_TASKS.md",

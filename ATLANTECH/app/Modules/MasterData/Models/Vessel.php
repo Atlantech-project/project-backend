@@ -13,13 +13,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Block coefficient (Cb), GT and DWT are per call: they live on berthing_request.
- * Columns written by an AI worker are not fillable (CT-15): `call_sign`, `flag_state`.
- * The Backend may still set them only while NULL (CT-15): it writes them explicitly with `forceFill()`.
+ * `call_sign` is required and written only by the Backend (DEC-64). `flag_state` is also written by the BAPLIE worker, so
+ * it is not fillable (CT-15): the Backend sets it only while NULL, explicitly with `forceFill()`.
  * `updated_at` is the version token for the 409 check.
  */
 #[Table(name: 'vessels')]
 #[DateFormat('Y-m-d H:i:s.u')]
-#[Fillable(['imo_number', 'name', 'vessel_type_id', 'loa', 'beam', 'max_draft', 'net_tonnage', 'moulded_depth'])]
+#[Fillable(['imo_number', 'name', 'vessel_type_id', 'loa', 'beam', 'max_draft', 'net_tonnage', 'moulded_depth', 'call_sign'])]
 #[UseFactory(VesselFactory::class)]
 class Vessel extends Model
 {

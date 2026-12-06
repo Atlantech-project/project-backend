@@ -403,7 +403,7 @@ GRANT INSERT ON `containers` TO 'r_edi';
 GRANT INSERT ON `container_manifest_entries` TO 'r_edi';
 GRANT UPDATE (`status`, `outcome`, `error_category`, `retry_count`, `container_count`, `result_detail`, `worker_version`, `started_at`, `finished_at`) ON `baplie_parse_runs` TO 'r_edi';
 GRANT UPDATE (`parse_status`, `staged_payload`) ON `baplie_files` TO 'r_edi';
-GRANT UPDATE (`call_sign`, `flag_state`) ON `vessels` TO 'r_edi';
+GRANT UPDATE (`flag_state`) ON `vessels` TO 'r_edi';
 
 -- ---------------------------------------------------------------- r_validate
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'r_validate';
