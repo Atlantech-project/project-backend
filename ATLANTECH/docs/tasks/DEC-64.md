@@ -153,4 +153,6 @@ Contract artefacts in the PortHub PR: OpenAPI (CT-02) · `schema.sql` (CT-17). N
 
 ## 9. Progress log
 
+- 2026-12-06 · Step 1 (C, approved): migration `2026_12_06_100000_alter_vessels_and_berthing_requests_for_baplie_match` (call sign NOT NULL + `idx_vessel_call_sign`, stops on a NULL call sign; `carrier_voyage_number` + `idx_br_vessel_voyage`), factories fill both, `ContractsSchemaTest` last-migration name. Full suite 1861/1882: the 15 expected failures are API creates and a database rule case that send a vessel without a call sign (steps 3 and 6), plus `VesselApiTest` fill-once (step 3, Q2); `ReferenceDataSeederTest` (vessel_types 7) passes alone, a leftover of the failing runs.
+
 ## 10. Review
