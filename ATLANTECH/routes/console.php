@@ -2,7 +2,11 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// P3-I2. The overlap lock expires after 5 minutes, so a killed sweep does not stop the sweeper for a day.
+Schedule::command('ai:sweep-runs')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();

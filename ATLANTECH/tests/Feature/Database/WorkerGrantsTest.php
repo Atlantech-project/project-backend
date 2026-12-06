@@ -91,6 +91,9 @@ const FRAMEWORK_TABLES = [
     'password_reset_tokens', 'personal_access_tokens', 'sessions',
 ];
 
+/** Backend-only tables outside the CT-17 list, like the framework tables: no worker has a right on them (P3-I2 outbox). */
+const BACKEND_ONLY_TABLES = ['ai_job_dispatches'];
+
 /** Tables a worker reads column by column (DEC-08 "Read grants"). */
 const COLUMN_READS = ['users' => ['id', 'name', 'is_active'], 'license_states' => ['mode', 'read_only_reason']];
 
@@ -170,7 +173,7 @@ function asTestWorker(string $role, Closure $check): void
 test('each role holds exactly its DEC-08 rights and nothing else', function (string $role) {
     $expected = [];
 
-    foreach (array_diff(schemaTables(), UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, array_keys(COLUMN_READS)) as $table) {
+    foreach (array_diff(schemaTables(), UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, BACKEND_ONLY_TABLES, array_keys(COLUMN_READS)) as $table) {
         $expected[$table][] = 'SELECT';
     }
     foreach (COLUMN_READS as $table => $columns) {
@@ -199,7 +202,7 @@ test('each role holds exactly its DEC-08 rights and nothing else', function (str
 test('every table in the schema is either readable by workers or excluded on purpose', function () {
     preg_match_all("/^GRANT SELECT(?: \([^)]*\))? ON `([a-z0-9_]+)` TO 'r_validate';/m", file_get_contents(database_path('grants/workers.sql')), $granted);
 
-    $undecided = array_diff(schemaTables(), $granted[1], UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES);
+    $undecided = array_diff(schemaTables(), $granted[1], UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, BACKEND_ONLY_TABLES);
 
     expect(array_values($undecided))->toBe([], 'a new table needs a grant in workers.sql, or a place on the excluded list (DEC-08)');
 })->group('schema');

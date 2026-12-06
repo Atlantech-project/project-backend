@@ -110,7 +110,9 @@ test('every contract table has a model', function () {
         file_get_contents(base_path('docs/reference/contracts/db/table-names.md')),
         $matches,
     );
-    $modelled = collect(domainModels())->map(fn (string $class) => (new $class)->getTable());
+    // The P3-I2 outbox is a Backend-only table outside the CT-17 list, like the framework tables.
+    $modelled = collect(domainModels())->map(fn (string $class) => (new $class)->getTable())
+        ->reject(fn (string $table): bool => $table === 'ai_job_dispatches');
 
     expect($matches[1])->toHaveCount(92)
         ->and(array_values(array_diff($matches[1], $modelled->all())))->toBe([])

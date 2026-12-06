@@ -33,7 +33,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
         DB::statement("CREATE DATABASE `{$rebuilt}`");
         DB::unprepared("USE `{$rebuilt}`;\n".$structureOnly);
 
-        expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $rebuilt)->count())->toBe(101)
+        expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $rebuilt)->count())->toBe(102)
             ->and(DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $rebuilt)->count())->toBe(133);
     } finally {
         DB::statement("DROP DATABASE IF EXISTS `{$rebuilt}`");
@@ -47,7 +47,7 @@ test('the generator never wipes a database that already exists', function () {
         ->expectsOutputToContain('already exists')
         ->assertFailed();
 
-    expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', 'atlantech_testing')->count())->toBe(101);
+    expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', 'atlantech_testing')->count())->toBe(102);
 })->group('schema');
 
 test('the generator stops when the output folder does not exist', function () {
