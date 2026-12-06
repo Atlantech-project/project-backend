@@ -43,8 +43,8 @@ class BerthingRequestController extends Controller
     ) {}
 
     /**
-     * GET /api/v1/berthing-requests: a page, newest first; filters `status`, `terminal_id`, `vessel_id`, `q`, `eta_from`,
-     * `eta_to`; 401, 403, 422.
+     * GET /api/v1/berthing-requests: a page, newest first; filters `status`, `terminal_id`, `vessel_id`,
+     * `carrier_voyage_number`, `q`, `eta_from`, `eta_to`; 401, 403, 422.
      */
     public function index(BerthingRequestIndexRequest $request): BerthingRequestCollection
     {
@@ -62,6 +62,7 @@ class BerthingRequestController extends Controller
             ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
             ->when(isset($filters['terminal_id']), fn ($query) => $query->where('requested_terminal_id', $filters['terminal_id']))
             ->when(isset($filters['vessel_id']), fn ($query) => $query->where('vessel_id', $filters['vessel_id']))
+            ->when(isset($filters['carrier_voyage_number']), fn ($query) => $query->where('carrier_voyage_number', strtoupper($filters['carrier_voyage_number'])))
             ->when(isset($filters['q']), function ($query) use ($filters) {
                 $text = addcslashes($filters['q'], '\%_');
 

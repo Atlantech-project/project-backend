@@ -31,7 +31,7 @@ use LogicException;
  */
 #[Table(name: 'berthing_requests')]
 #[DateFormat('Y-m-d H:i:s.u')]
-#[Fillable(['vessel_id', 'requested_terminal_id', 'source', 'external_system_id', 'external_reference', 'submitted_by', 'requested_eta', 'arrival_draft', 'departure_draft', 'previous_port', 'next_port', 'draft_source', 'eta_source', 'ports_source', 'block_coefficient', 'gross_tonnage', 'deadweight_tonnes', 'loading_container_count'])]
+#[Fillable(['vessel_id', 'requested_terminal_id', 'source', 'external_system_id', 'external_reference', 'submitted_by', 'requested_eta', 'arrival_draft', 'departure_draft', 'previous_port', 'next_port', 'draft_source', 'eta_source', 'ports_source', 'block_coefficient', 'gross_tonnage', 'deadweight_tonnes', 'loading_container_count', 'carrier_voyage_number'])]
 #[UseFactory(BerthingRequestFactory::class)]
 class BerthingRequest extends Model
 {

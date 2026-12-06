@@ -38,6 +38,7 @@ class BerthingRequestResource extends JsonResource
             'deadweight_tonnes' => (int) $this->deadweight_tonnes,
             'loading_container_count' => $this->loading_container_count,
             'egmsw_trip_number' => $this->external_reference,
+            'carrier_voyage_number' => $this->carrier_voyage_number,
             'submitted_by' => $this->submitted_by === null ? null : (int) $this->submitted_by,
             'created_at' => $this->created_at,
             'version' => VersionToken::of($this->resource),

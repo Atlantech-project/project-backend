@@ -31,6 +31,7 @@ class BerthingRequestIndexRequest extends FormRequest
             'terminal_id' => ['sometimes', 'integer', 'min:1'],
             'vessel_id' => ['sometimes', 'integer', 'min:1'],
             'q' => ['sometimes', 'string', 'min:1', 'max:120'],
+            'carrier_voyage_number' => ['sometimes', 'string', 'min:1', 'max:17'],
             'eta_from' => ['sometimes', ...ZonedDateTime::rules()],
             'eta_to' => ['sometimes', ...ZonedDateTime::rules(), ...($this->has('eta_from') ? ['after_or_equal:eta_from'] : [])],
         ];

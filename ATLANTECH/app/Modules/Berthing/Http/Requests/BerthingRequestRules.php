@@ -32,6 +32,7 @@ final class BerthingRequestRules
         $tonnage = ['required', 'integer', 'min:1', 'max:'.self::MAX_INT];
 
         return [
+            'carrier_voyage_number' => ['required', 'string', 'max:17'],
             'requested_eta' => ['required', ...ZonedDateTime::rules(), 'before:'.self::LATEST_ETA],
             'arrival_draft' => ['required', ...$draft],
             'departure_draft' => ['nullable', ...$draft],
@@ -42,6 +43,22 @@ final class BerthingRequestRules
             'deadweight_tonnes' => $tonnage,
             'loading_container_count' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_INT],
         ];
+    }
+
+    /**
+     * The carrier voyage number is kept upper-case (DEC-64 Q3) so the BAPLIE match and the per-vessel rule compare like
+     * with like. Leading and trailing spaces are already removed by the `TrimStrings` middleware.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function normaliseVoyage(array $input): array
+    {
+        if (isset($input['carrier_voyage_number']) && is_string($input['carrier_voyage_number'])) {
+            return ['carrier_voyage_number' => strtoupper($input['carrier_voyage_number'])];
+        }
+
+        return [];
     }
 
     /**
