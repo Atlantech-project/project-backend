@@ -72,6 +72,7 @@ function requestBody(array $overrides = []): array
             'loa' => 294.10,
             'beam' => 32.20,
             'max_draft' => 13.50,
+            'call_sign' => 'SUNT',
         ],
         'requested_terminal_id' => test()->terminal->id,
         'requested_eta' => '2026-12-05T06:00:00+02:00',

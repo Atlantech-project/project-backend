@@ -39,7 +39,7 @@ function rulesValidRow(string $table): array
             'active_from' => '2026-10-01 08:00:00', 'active_to' => null,
         ],
         'vessels' => [
-            'imo_number' => '9074729', 'name' => 'MSC Probe', 'vessel_type_id' => 1, 'loa' => 300, 'beam' => 48, 'max_draft' => 14,
+            'imo_number' => '9074729', 'name' => 'MSC Probe', 'vessel_type_id' => 1, 'loa' => 300, 'beam' => 48, 'max_draft' => 14, 'call_sign' => 'SUPR',
         ],
         'berths' => ['code' => 'B-01', 'length' => 350, 'water_depth' => 15, 'depth_datum' => 'Chart Datum', 'max_vessel_loa' => 300],
         'storage_facilities' => [

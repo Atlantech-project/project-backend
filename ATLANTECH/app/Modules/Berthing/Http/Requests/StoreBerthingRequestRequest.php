@@ -41,7 +41,7 @@ class StoreBerthingRequestRequest extends FormRequest
             'vessel.max_draft' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
             'vessel.net_tonnage' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'vessel.moulded_depth' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
-            'vessel.call_sign' => ['nullable', 'string', 'max:10'],
+            'vessel.call_sign' => ['required', 'string', 'max:10'],
             'vessel.flag_state' => ['nullable', 'string', 'regex:/\A[A-Z]{2}\z/'],
             'requested_terminal_id' => ['required', 'integer', 'exists:terminals,id'],
             ...BerthingRequestRules::perCall(),
