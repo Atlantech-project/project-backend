@@ -254,12 +254,12 @@ One private channel per user, `private-user.{user_id}`, with two types: `TASK_UP
 | Between | Mobile ↔ Backend |
 | Owner | Backend Team (endpoints) · Mobile Team (event shape) |
 | Reviewers | Mobile Team · Backend Team |
-| Status | Proposed v1.2 (DEC-63: event history, 2026-12-05) · Approved v1.1 · 2026-10-31 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #27 |
+| Status | Approved v1.2 · 2026-12-06 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #84 (DEC-63: event history) · Approved v1.1 · 2026-10-31 by Marwan and Farouk, on PortHub PR #27 |
 | Output | `contracts/sync-events.md`. The paths go into `port-api.yaml` when P5-O1 and P5-O2 build them (CT-02) |
 
 **Full text:** [`sync-events.md`](sync-events.md), which wins over this summary.
 
-`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`. Proposed v1.2: the server keeps every answered event for 12 months, and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days (DEC-63).
+`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`. Since v1.2 the server keeps every answered event for 12 months, and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days (DEC-63).
 
 ---
 

@@ -80,7 +80,7 @@ This file lists every decision that must be closed before implementation, every 
 | DEC-60 | Mobile sign-in from a revoked device | Backend Team | Closed | P1-C3 |
 | DEC-61 | Yard zone type `EMPTY` | Backend Team | Closed | P2-F4 |
 | DEC-62 | Berthing request limits as Backend `port_settings` keys | Backend Team | Closed | P3-G1 |
-| DEC-63 | Server log of mobile sync events and event history by period | Backend Team | Open | P5-O2 |
+| DEC-63 | Server log of mobile sync events and event history by period | Backend Team | Closed | P5-O2 |
 | DEC-64 | BAPLIE auto-match by vessel and carrier voyage | Leads Council | Closed | P3-H2 |
 
 ## Backend–AI integration decisions
@@ -2003,10 +2003,10 @@ Weekday and month are not inputs: the weekday effect is small (Sunday ≈ 7 % lo
 | --- | --- |
 | Source | CT-07 · FR-MB-02 · FR-EX-06 · Mobile Team request (MB-F4A, MB-P56), 2026-12-04 |
 | Owner | Backend Team |
-| Status | Open |
+| Status | Closed |
 | Closing task | P5-O2 |
 | Affects | CT-07 (v1.2) · CT-17 (new table `sync_event_logs`) · P5-O2 · MB-P56 · FR-MB-02 |
-| Decision | |
+| Decision | Closed (2026-12-06): Option 1, approved by the Backend lead and the Mobile Team (Farouk) on PortHub PR #84. Every event answered by `POST /api/v1/sync/events` is kept 12 months in `sync_event_logs` (one row per `client_event_id`, first result), and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days. Built in P5-O2; detail in CT-07 v1.2 section 5. |
 
 <div dir="rtl">
 

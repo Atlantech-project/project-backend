@@ -3,8 +3,8 @@
 | | |
 | --- | --- |
 | Version | v1.2 |
-| Status | Proposed v1.2 (DEC-63) · Approved v1.1 |
-| Approved by | v1.1: Marwan (Backend lead) and Farouk (Mobile Team), 2026-10-31, on PortHub PR #27 |
+| Status | Approved |
+| Approved by | v1.2: Marwan (Backend lead) and Farouk (Mobile Team), 2026-12-06, on PortHub PR #84 (DEC-63) · v1.1: Marwan and Farouk, 2026-10-31, on PortHub PR #27 |
 | Owner | Backend Team (endpoints) · Mobile Team (event shape) |
 | Reviewers | Mobile Team · Backend Team |
 | Built by | P5-O1 · P5-O2 · P5-O3 · P5-O4 · P5-O5 · P5-O8 |
@@ -218,6 +218,6 @@ Ties on `reported_at` are ordered by the server's row order, newest first.
 
 | Version | Date | Change |
 | --- | --- | --- |
-| v1.2 | 2026-12-05 | Proposed (DEC-63): section 5, event history. Every answered event is kept 12 months on the server, and `GET /api/v1/sync/events` returns the caller's own events for a period of at most 31 days. Additive; nothing in v1.1 changes |
+| v1.2 | 2026-12-06 | Approved by the Backend lead and the Mobile Team on PortHub PR #84 (proposed 2026-12-05, DEC-63): section 5, event history. Every answered event is kept 12 months on the server, and `GET /api/v1/sync/events` returns the caller's own events for a period of at most 31 days. Additive; nothing in v1.1 changes |
 | v1.1 | 2026-10-31 | Mobile Team review: acknowledgement across re-sends, `system_label`, the values of `component_type` and `plan_status`, and the limits of `INVALID_EVENT` and 422 (DEC-58) |
 | v1.0 | 2026-10-31 | First version: event rules, results, reason codes, 100 event limit and the shape of `tasks` and `notifications` |
