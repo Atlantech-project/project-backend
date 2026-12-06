@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.23.0'
+  version: '1.24.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -5046,6 +5046,55 @@ paths:
           $ref: '#/components/responses/LicenseReadOnly'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/baplie-files/{baplieFile}/withdraw:
+    post:
+      tags: [BAPLIE]
+      operationId: baplieFilesWithdraw
+      summary: Withdraw a BAPLIE file
+      description: >-
+        Port Authority Staff only (`baplie.manage`), for a file uploaded by mistake (FR-BQ-12). The file becomes
+        `WITHDRAWN`; nothing is deleted. If it was `ACTIVE`, the latest `REPLACED` file of the request becomes `ACTIVE`
+        again. While the request is `PLAN_CONFIRMED`, an `ACTIVE` or `REPLACED` file is 409 CONFLICT
+        (`errors.baplie_files.used_by_plan` in `detail`): cancel the plan first. A file already withdrawn is 422 on
+        `status`. 409 is also a stale `version`. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: baplieFile
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawBaplieFileRequest'
+      responses:
+        '200':
+          description: The withdrawn file with its new `version`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaplieFile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
 components:
   securitySchemes:
     cookieAuth:
@@ -6664,6 +6713,13 @@ components:
         version:
           type: string
           description: Opaque version token; send it back with every update.
+    WithdrawBaplieFileRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: The `version` last read.
     UploadBaplieFileRequest:
       type: object
       required: [file, berthing_request_id]

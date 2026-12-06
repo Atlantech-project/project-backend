@@ -145,5 +145,7 @@ return [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
         'parse_pending' => 'Another BAPLIE file of this berthing request is still waiting for its parse result.',
         'request_closed' => 'A BAPLIE file cannot be uploaded for a closed berthing request.',
+        'already_withdrawn' => 'This file was already withdrawn.',
+        'used_by_plan' => 'A confirmed plan used this file. Cancel the plan first.',
     ],
 ];
