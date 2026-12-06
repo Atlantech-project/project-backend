@@ -14,6 +14,7 @@ use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\Recommendation\Models\Part1Run;
 use App\Modules\Recommendation\Services\Part1RunQueue;
+use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Enums\RunStatus;
 use App\Modules\Shared\Models\AuditLog;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,9 @@ it('commits status, run row and dispatch together and pushes one message after t
         ->and($messages)->toHaveCount(1)
         ->and($messages[0])->toMatchArray(['run_id' => $run->id, 'job_id' => $dispatch->last_job_id, 'triggered_by_user_id' => null])
         ->and($dispatch->send_count)->toBe(1)
-        ->and($dispatch->last_sent_at)->not->toBeNull();
+        ->and($dispatch->last_sent_at)->not->toBeNull()
+        ->and(AuditLog::query()->where('entity_type', 'part1_runs')->where('entity_id', $run->id)->sole())
+        ->action->toBe(AuditLogAction::Create);
 });
 
 it('stores and sends nothing when the transaction rolls back', function () {
@@ -96,8 +99,15 @@ it('marks the older run of the request REPLACED', function () {
 
     $new = DB::transaction(fn () => app(Part1RunQueue::class)->queue($request, Part1RunReason::Recompute, $this->staff));
 
+    $audit = AuditLog::query()->where('entity_type', 'part1_runs')->where('entity_id', $old->id)->sole();
+
     expect($old->fresh()->status)->toBe(RunStatus::Replaced)
-        ->and($new->status)->toBe(RunStatus::Queued);
+        ->and($new->status)->toBe(RunStatus::Queued)
+        ->and($audit->action)->toBe(AuditLogAction::Update)
+        ->and($audit->actor_id)->toBe($this->staff->id)
+        ->and($audit->before_state)->toBe(['status' => 'RUNNING'])
+        ->and($audit->after_state)->toBe(['status' => 'REPLACED'])
+        ->and(AuditLog::query()->where('entity_type', 'part1_runs')->where('entity_id', $new->id)->value('action'))->toBe(AuditLogAction::Create);
 });
 
 it('refuses without an open transaction, and for a job with no run row', function () {

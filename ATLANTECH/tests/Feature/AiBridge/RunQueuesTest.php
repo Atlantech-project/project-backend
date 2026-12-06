@@ -14,7 +14,9 @@ use App\Modules\Recommendation\Enums\SolverRunStatus;
 use App\Modules\Recommendation\Enums\SolverRunTriggerType;
 use App\Modules\Recommendation\Models\SolverRun;
 use App\Modules\Recommendation\Services\SolverRunQueue;
+use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Enums\RunStatus;
+use App\Modules\Shared\Models\AuditLog;
 use App\Modules\Yard\Enums\TerminalRecommendationDecision;
 use App\Modules\Yard\Enums\TerminalRecommendationLifecycleStatus;
 use App\Modules\Yard\Models\TerminalRecommendation;
@@ -46,6 +48,15 @@ function queueSolve(array $triggers): ?SolverRun
     return DB::transaction(fn () => app(SolverRunQueue::class)->queue($triggers, now(), now()->addDays(3)));
 }
 
+/**
+ * @return list<string> The audit actions written for one row, oldest first.
+ */
+function auditActions(string $table, ?int $id): array
+{
+    return AuditLog::query()->where('entity_type', $table)->where('entity_id', $id)->orderBy('id')
+        ->pluck('action')->map(fn (AuditLogAction $action): string => $action->value)->all();
+}
+
 function solverVersionSetting(): void
 {
     PortSetting::query()->updateOrCreate(['setting_key' => 'solver_version'], ['setting_value' => 'cp-sat-9', 'value_type' => 'STRING']);
@@ -61,7 +72,9 @@ it('queues a solve with the configured version, the winning trigger type and the
         ->and($run->trigger_type)->toBe(SolverRunTriggerType::Manual)
         ->and($run->triggered_by)->toBe($this->staff->id)
         ->and($this->fake->published(AiJobType::Part2Solve))->toHaveCount(1)
-        ->and($this->fake->published(AiJobType::Part2Solve)[0]['run_id'])->toBe($run->id);
+        ->and($this->fake->published(AiJobType::Part2Solve)[0]['run_id'])->toBe($run->id)
+        ->and(auditActions('solver_runs', $run->id))->toBe(['CREATE'])
+        ->and(AuditLog::query()->where('entity_type', 'solver_runs')->where('entity_id', $run->id)->value('actor_id'))->toBe($this->staff->id);
 });
 
 it('refuses a second solve while one is QUEUED or RUNNING', function (SolverRunStatus $status) {
@@ -70,7 +83,8 @@ it('refuses a second solve while one is QUEUED or RUNNING', function (SolverRunS
 
     expect(queueSolve([Part2Trigger::newRequest([1])]))->toBeNull()
         ->and(SolverRun::query()->count())->toBe(1)
-        ->and(AiJobDispatch::query()->count())->toBe(0);
+        ->and(AiJobDispatch::query()->count())->toBe(0)
+        ->and(AuditLog::query()->where('entity_type', 'solver_runs')->count())->toBe(0);
     $this->fake->assertNothingPublished();
 })->with([SolverRunStatus::Queued, SolverRunStatus::Running]);
 
@@ -96,7 +110,12 @@ it('queues a yard run for a regeneration: old runs REPLACED, items deleted, the 
         ->and($recommendation->decision)->toBe(TerminalRecommendationDecision::Pending)
         ->and($recommendation->decided_by)->toBeNull()
         ->and($this->fake->published(AiJobType::YardPlacement)[0]['payload'])
-        ->toEqual(['terminal_recommendation_id' => $recommendation->id, 'operational_plan_id' => 311]);
+        ->toEqual(['terminal_recommendation_id' => $recommendation->id, 'operational_plan_id' => 311])
+        ->and(auditActions('yard_runs', $old->id))->toBe(['UPDATE'])
+        ->and(auditActions('yard_runs', $run->id))->toBe(['CREATE'])
+        ->and(auditActions('terminal_recommendations', $recommendation->id))->toBe(['UPDATE'])
+        ->and(AuditLog::query()->where('entity_type', 'yard_placement_items')->sole()->before_state)
+        ->toEqual(['terminal_recommendation_id' => $recommendation->id, 'deleted_items' => 1]);
 });
 
 it('queues a parse run and marks the older run of the file REPLACED', function () {
@@ -109,5 +128,7 @@ it('queues a parse run and marks the older run of the file REPLACED', function (
     expect($old->fresh()->status)->toBe(RunStatus::Replaced)
         ->and($run->status)->toBe(RunStatus::Queued)
         ->and($this->fake->published(AiJobType::BaplieParse)[0])
-        ->toMatchArray(['run_id' => $run->id, 'triggered_by_user_id' => $this->staff->id]);
+        ->toMatchArray(['run_id' => $run->id, 'triggered_by_user_id' => $this->staff->id])
+        ->and(auditActions('baplie_parse_runs', $old->id))->toBe(['UPDATE'])
+        ->and(auditActions('baplie_parse_runs', $run->id))->toBe(['CREATE']);
 });

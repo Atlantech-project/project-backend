@@ -9,13 +9,15 @@ use App\Modules\MasterData\Models\PortSetting;
 use App\Modules\Recommendation\Enums\SolverRunStatus;
 use App\Modules\Recommendation\Enums\SolverRunTriggerType;
 use App\Modules\Recommendation\Models\SolverRun;
+use App\Modules\Shared\Audit\AuditService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
  * Queues a port-wide Part 2 solve, one at a time: no second solve while one is QUEUED or RUNNING (CT-10). Holding and
- * merging the triggers that arrive meanwhile is the caller's job (Phase 4).
+ * merging the triggers that arrive meanwhile is the caller's job (Phase 4). The new run is audited (FR-GL-02), with the
+ * MANUAL user as the actor, or none for an automatic solve.
  */
 class SolverRunQueue
 {
@@ -24,7 +26,7 @@ class SolverRunQueue
      */
     public const string VERSION_SETTING_KEY = 'solver_version';
 
-    public function __construct(private readonly AiRunDispatcher $dispatcher) {}
+    public function __construct(private readonly AiRunDispatcher $dispatcher, private readonly AuditService $audit) {}
 
     /**
      * @param  list<Part2Trigger>  $triggers  In the order they were received.
@@ -60,6 +62,7 @@ class SolverRunQueue
             'queued_at' => now(),
         ]);
         $run->forceFill(['status' => SolverRunStatus::Queued, 'solver_version' => $version->setting_value])->save();
+        $this->audit->recordCreated($run->refresh(), $run->triggered_by);
 
         $this->dispatcher->queue(Part2SolveMessage::make($run->id, $triggers));
 
