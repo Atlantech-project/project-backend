@@ -69,7 +69,7 @@
     {
       "path": "contracts/reference-seed.json",
       "source": "Code Notes/contracts/db/reference-seed.json",
-      "sha1": "2c322a4e91d5d4825c9aa3923f79cc032f0a5be1"
+      "sha1": "b8bd90eeb61eec335067e886631094de4e25f46d"
     },
     {
       "path": "contracts/status-vocabulary.json",

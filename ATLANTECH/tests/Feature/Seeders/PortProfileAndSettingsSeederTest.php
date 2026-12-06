@@ -52,6 +52,17 @@ it('seeds min_app_version as a STRING and reminder_lead_minutes as an INT', func
         ->and($reminder->value_type->value)->toBe('INT');
 });
 
+it('seeds solver_version as a STRING that the solve queue writes on a new run (P3-I2, CT-18 v1.3)', function () {
+    $this->seed(PortSettingsSeeder::class);
+
+    $version = PortSetting::query()->where('setting_key', 'solver_version')->sole();
+
+    expect($version->setting_value)->toBe('unknown')
+        ->and($version->value_type->value)->toBe('STRING')
+        ->and($version->min_value)->toBeNull()
+        ->and($version->max_value)->toBeNull();
+});
+
 it('seeds the two berthing request settings with their limits', function () {
     $this->seed(PortSettingsSeeder::class);
 
@@ -69,7 +80,7 @@ it('adds no rows when it runs twice', function () {
     $this->seed(PortSettingsSeeder::class);
     $this->seed(PortSettingsSeeder::class);
 
-    expect(PortSetting::query()->count())->toBe(4);
+    expect(PortSetting::query()->count())->toBe(5);
 });
 
 it('never touches a value the Port GM changed, but refreshes the description', function () {
