@@ -144,9 +144,5 @@ return [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
         'parse_pending' => 'Another BAPLIE file of this berthing request is still waiting for its parse result.',
         'request_closed' => 'A BAPLIE file cannot be uploaded for a closed berthing request.',
-        'match_no_imo' => 'The vessel IMO number could not be read from the file. Select the berthing request.',
-        'match_no_eta' => 'The file has no estimated arrival time. Select the berthing request.',
-        'match_none' => 'No open berthing request of this vessel arrives within 24 hours of the file. Select the berthing request.',
-        'match_several' => 'More than one open berthing request matches this file. Select the berthing request.',
     ],
 ];

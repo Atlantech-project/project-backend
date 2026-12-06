@@ -3,24 +3,35 @@
 namespace App\Modules\Baplie\Support;
 
 use App\Modules\MasterData\Support\ImoNumber;
-use DateTimeImmutable;
 
 /**
- * The two header values of a BAPLIE file the auto-match needs (P3-H2): the vessel's IMO number (`TDT+20`) and the
- * estimated arrival (`DTM+132`). Nothing else is read; parsing and validating the file is the EDI worker's job.
+ * What the auto-match needs from the header of a BAPLIE file (P3-H2, DEC-64): the vessel and the carrier's voyage. Nothing
+ * else is read; parsing and validating the file is the EDI worker's job.
  *
- * `eta` is the local time written in the file, `Y-m-d H:i`, without a time zone.
+ * - Vessel: `TDT+20`, the transport identification (C222, the eighth element). Any seven-digit number with a valid IMO
+ *   check digit is the IMO number, whatever its code qualifier says (`146` in 2.x, `IMO` in 3.x). Without one, the call
+ *   sign: qualifier `103` in 2.x or `CALLSIGN` in 3.x.
+ * - Voyages: the discharge voyage of the same `TDT` (data element 8028, its third element) and every `RFF+VON` value.
+ *
+ * Values are compared after trimming and upper-casing; an empty value or a placeholder such as `UNKNOWN` is ignored.
  */
 final class BaplieHeader
 {
     /** The header comes first; the stowage that follows is not read. */
     private const int HEADER_BYTES = 65536;
 
-    private const array DATE_FORMATS = ['203' => 'YmdHi', '201' => 'ymdHi'];
+    /** Values a sender writes when it does not know the voyage or the call sign. */
+    private const array PLACEHOLDERS = ['UNKNOWN', 'UNK', 'N/A', 'NA', 'NIL', 'NONE', 'TBA', 'TBN', 'TBD'];
 
+    private const array CALL_SIGN_QUALIFIERS = ['103', 'CALLSIGN'];
+
+    /**
+     * @param  list<string>  $voyages
+     */
     private function __construct(
         public readonly ?string $imoNumber,
-        public readonly ?string $eta,
+        public readonly ?string $callSign,
+        public readonly array $voyages,
     ) {}
 
     public static function read(string $path): self
@@ -35,7 +46,8 @@ final class BaplieHeader
         }
 
         $imoNumber = null;
-        $eta = null;
+        $callSign = null;
+        $voyages = [];
 
         foreach (self::split($content, $terminator, $release) as $segment) {
             $elements = self::split(ltrim($segment), $element, $release);
@@ -46,48 +58,57 @@ final class BaplieHeader
             }
 
             if ($tag === 'TDT' && ($elements[1] ?? '') === '20') {
-                $imoNumber ??= self::imoNumber(self::split($elements[8] ?? '', $component, $release));
+                $parts = self::split($elements[8] ?? '', $component, $release);
+                $imoNumber ??= self::imoNumber($parts);
+                $callSign ??= self::callSign($parts);
+                $voyages[] = self::clean($elements[2] ?? '');
             }
 
-            if ($tag === 'DTM') {
-                $eta ??= self::estimatedArrival(self::split($elements[1] ?? '', $component, $release));
+            if ($tag === 'RFF') {
+                $reference = self::split($elements[1] ?? '', $component, $release);
+
+                if (strtoupper(trim($reference[0] ?? '')) === 'VON') {
+                    $voyages[] = self::clean($reference[1] ?? '');
+                }
             }
         }
 
-        return new self($imoNumber, $eta);
+        return new self($imoNumber, $callSign, array_values(array_unique(array_filter($voyages))));
     }
 
     /**
-     * The transport identification: the number, its code list (empty or `146` for IMO; `103` is a call sign), …
-     *
-     * @param  list<string>  $parts
+     * @param  list<string>  $parts  Identification, code qualifier, code list agency, name.
      */
     private static function imoNumber(array $parts): ?string
     {
-        $number = $parts[0] ?? '';
+        $number = trim($parts[0] ?? '');
 
-        if (! in_array($parts[1] ?? '', ['', '146'], true) || ! ImoNumber::isValid($number)) {
-            return null;
-        }
-
-        return $number;
+        return ImoNumber::isValid($number) ? $number : null;
     }
 
     /**
-     * @param  list<string>  $parts  Qualifier, value, format.
+     * @param  list<string>  $parts
      */
-    private static function estimatedArrival(array $parts): ?string
+    private static function callSign(array $parts): ?string
     {
-        $format = self::DATE_FORMATS[$parts[2] ?? ''] ?? null;
-
-        if (($parts[0] ?? '') !== '132' || $format === null) {
+        if (! in_array(strtoupper(trim($parts[1] ?? '')), self::CALL_SIGN_QUALIFIERS, true)) {
             return null;
         }
 
-        $date = DateTimeImmutable::createFromFormat('!'.$format, $parts[1] ?? '');
+        $callSign = self::clean($parts[0] ?? '');
 
-        // Rejects an impossible date that PHP would roll over, such as month 13.
-        return $date !== false && $date->format($format) === $parts[1] ? $date->format('Y-m-d H:i') : null;
+        // `vessels.call_sign` is VARCHAR(10).
+        return $callSign !== null && preg_match('/\A[A-Z0-9]{2,10}\z/', $callSign) === 1 ? $callSign : null;
+    }
+
+    /**
+     * Trimmed and upper-cased; null for an empty value or a placeholder.
+     */
+    private static function clean(string $value): ?string
+    {
+        $value = strtoupper(trim($value));
+
+        return $value === '' || in_array($value, self::PLACEHOLDERS, true) ? null : $value;
     }
 
     /**
