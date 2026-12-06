@@ -99,6 +99,17 @@ it('filters by status, terminal, vessel, text and arrival window, alone and toge
         ->and(listedIds("?terminal_id={$this->north->id}&vessel_id={$this->aurora->id}&status=SUBMITTED", $this))->toBe([$a->id]);
 });
 
+it('filters by carrier voyage number, exact and in any case (DEC-64)', function () {
+    $a = listedRequest($this->north, $this->aurora, '2027-01-10 08:00:00', '2026-11-01 10:00:00', ['carrier_voyage_number' => '012E']);
+    listedRequest($this->north, $this->trader, '2027-01-12 08:00:00', '2026-11-02 10:00:00', ['carrier_voyage_number' => '012EX']);
+
+    $this->actingAs($this->staff, 'web');
+
+    expect(listedIds('?carrier_voyage_number=012e', $this))->toBe([$a->id])
+        ->and(listedIds('?carrier_voyage_number=012', $this))->toBe([])
+        ->and($this->getJson('/api/v1/berthing-requests')->json('data.1.carrier_voyage_number'))->toBe('012E');
+});
+
 it('takes the search text literally', function () {
     listedRequest($this->north, $this->aurora, '2027-01-10 08:00:00', '2026-11-01 10:00:00');
 
@@ -118,6 +129,7 @@ it('refuses invalid filters with 422', function (string $query, string $field) {
     'vessel zero' => ['?vessel_id=0', 'vessel_id'],
     'empty text' => ['?q=', 'q'],
     'long text' => ['?q='.str_repeat('a', 121), 'q'],
+    'long voyage number' => ['?carrier_voyage_number='.str_repeat('1', 18), 'carrier_voyage_number'],
     'date without timezone' => ['?eta_from=2027-01-10T08:00:00', 'eta_from'],
     'not a date' => ['?eta_to=tomorrow', 'eta_to'],
     'window backwards' => ['?eta_from=2027-01-10T08:00:00Z&eta_to=2027-01-09T08:00:00Z', 'eta_to'],

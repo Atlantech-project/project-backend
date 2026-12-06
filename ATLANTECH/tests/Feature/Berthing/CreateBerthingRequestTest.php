@@ -57,13 +57,16 @@ afterEach(function () {
 });
 
 /**
- * A complete body for a new container vessel; `$overrides` use dot paths.
+ * A complete body for a new container vessel; `$overrides` use dot paths. Each body has its own carrier voyage number,
+ * so two bodies are two calls unless a test sends the same number (DEC-64).
  *
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
  */
 function requestBody(array $overrides = []): array
 {
+    static $voyage = 0;
+
     $body = [
         'vessel' => [
             'imo_number' => NEW_IMO,
@@ -75,6 +78,7 @@ function requestBody(array $overrides = []): array
             'call_sign' => 'SUNT',
         ],
         'requested_terminal_id' => test()->terminal->id,
+        'carrier_voyage_number' => sprintf('%03dE', ++$voyage),
         'requested_eta' => '2026-12-05T06:00:00+02:00',
         'arrival_draft' => 12.40,
         'block_coefficient' => 0.680,
@@ -198,7 +202,49 @@ it('refuses invalid input with 422 on the field and stores nothing', function (a
     'zero quantity' => [['cargo' => [['cargo_type_id' => 1, 'operation' => 'LOAD', 'quantity' => 0, 'quantity_unit' => 'TONNES']]], 'cargo.0.quantity'],
     'unknown operation' => [['cargo' => [['cargo_type_id' => 1, 'operation' => 'MOVE', 'quantity' => 1, 'quantity_unit' => 'TONNES']]], 'cargo.0.operation'],
     'arrival deeper than the new vessel' => [['arrival_draft' => 13.51], 'arrival_draft', 'errors.berthing_requests.arrival_draft_exceeds_max'],
+    'no call sign (DEC-64)' => [['vessel.call_sign' => null], 'vessel.call_sign'],
+    'call sign of 11 characters' => [['vessel.call_sign' => str_repeat('A', 11)], 'vessel.call_sign'],
+    'no carrier voyage number (DEC-64)' => [['carrier_voyage_number' => null], 'carrier_voyage_number'],
+    'carrier voyage number of 18 characters' => [['carrier_voyage_number' => str_repeat('1', 18)], 'carrier_voyage_number'],
 ]);
+
+it('stores the carrier voyage number trimmed and in upper case', function () {
+    createRequest(requestBody(['carrier_voyage_number' => '  012e ']))
+        ->assertCreated()
+        ->assertJsonPath('carrier_voyage_number', '012E');
+
+    expect(BerthingRequest::query()->sole()->carrier_voyage_number)->toBe('012E');
+});
+
+it('refuses a second open request of the vessel with the same voyage number with 409, audited as REJECTED_ATTEMPT (DEC-64)', function () {
+    createRequest(requestBody(['carrier_voyage_number' => '012E', 'requested_eta' => '2026-12-05T06:00:00Z']))->assertCreated();
+    $vessel = Vessel::query()->sole();
+    $before = storedRows();
+
+    createRequest(requestBody(['carrier_voyage_number' => '012e', 'requested_eta' => '2026-12-20T06:00:00Z']))
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'CONFLICT')
+        ->assertJsonPath('detail', __('errors.berthing_requests.voyage_taken'));
+
+    $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
+
+    expect(storedRows())->toBe([...$before, 'audit' => $before['audit'] + 1])
+        ->and($row->entity_type)->toBe('vessels')
+        ->and($row->entity_id)->toBe($vessel->id)
+        ->and($row->after_state)->toMatchArray(['status' => 409, 'reason' => 'voyage_taken']);
+});
+
+it('frees the voyage number once the earlier request is closed, and never blocks another vessel', function () {
+    createRequest(requestBody(['carrier_voyage_number' => '012E', 'requested_eta' => '2026-12-05T06:00:00Z']))->assertCreated();
+
+    createRequest(requestBody(['carrier_voyage_number' => '012E', 'vessel.imo_number' => '9176187', 'vessel.call_sign' => 'SUOT']))->assertCreated();
+
+    BerthingRequest::query()->whereHas('vessel', fn ($query) => $query->where('imo_number', NEW_IMO))->toBase()->update(['status' => BerthingRequestStatus::Cancelled->value]);
+
+    createRequest(requestBody(['carrier_voyage_number' => '012E', 'requested_eta' => '2026-12-20T06:00:00Z']))->assertCreated();
+
+    expect(BerthingRequest::query()->where('carrier_voyage_number', '012E')->count())->toBe(3);
+});
 
 it('refuses two lines with the same cargo type and operation', function () {
     createRequest(requestBody(['cargo' => [grainLine(), grainLine()]]))
