@@ -208,7 +208,7 @@ See section 14. In short: Part 3 automatic retraining, Non-Container Terminal mo
 
 **FR-BQ-01** · P1 · ✔ Port Authority Staff upload a BAPLIE file against a berthing request. The file is stored on the dedicated volume with its SHA-256 hash.
 
-**FR-BQ-02** · P1 · ✔ If no request is selected, the system auto-matches by the file's IMO and an ETA within 24 hours. Exactly one match links it. Zero or several matches return 422 and staff select the request.
+**FR-BQ-02** · P1 · ✔ If no request is selected, the system auto-matches among open requests by the vessel (the file's IMO number, or its call sign when the file has no IMO) and the carrier voyage number (the `TDT` voyage or an `RFF+VON` value). The ETA is not used (DEC-64). Exactly one match links it. Zero or several matches return 422 and staff select the request.
 
 **FR-BQ-03** · P1 · ✔ The same file (same hash) for the same request returns 409, unless the earlier copy is `WITHDRAWN`. The same file for another request is allowed.
 
