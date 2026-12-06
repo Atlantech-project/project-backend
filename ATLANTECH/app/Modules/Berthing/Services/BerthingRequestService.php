@@ -45,7 +45,7 @@ class BerthingRequestService
 
     private const array PER_CALL_ATTRIBUTES = [
         'requested_terminal_id', 'arrival_draft', 'departure_draft', 'previous_port', 'next_port', 'block_coefficient',
-        'gross_tonnage', 'deadweight_tonnes', 'loading_container_count',
+        'gross_tonnage', 'deadweight_tonnes', 'loading_container_count', 'carrier_voyage_number',
     ];
 
     private const array CARGO_ATTRIBUTES = ['cargo_type_id', 'operation', 'quantity', 'quantity_unit'];
@@ -66,7 +66,8 @@ class BerthingRequestService
      * @param  string  $route  Method and path of the request, for the audit row of a refusal.
      *
      * @throws ValidationException 422 for a rule that depends on the vessel or the terminal.
-     * @throws ApiProblemException 409 CONFLICT when the vessel already has an open request for this call.
+     * @throws ApiProblemException 409 CONFLICT when the vessel already has an open request for this call or with this
+     *                             carrier voyage number (DEC-64).
      */
     public function create(array $data, User $actor, string $route): BerthingRequest
     {
@@ -75,20 +76,27 @@ class BerthingRequestService
         // Read once, before the transaction, so the check and the refusal message use the same number.
         $windowHours = $this->settings->sameCallWindowHours();
 
-        $outcome = $this->vessels->transactionWithVessel($data['vessel'], $actor->id, function (Vessel $vessel) use ($data, $actor, $eta, $cargo, $windowHours): BerthingRequest|int {
+        $vesselId = null;
+
+        $outcome = $this->vessels->transactionWithVessel($data['vessel'], $actor->id, function (Vessel $vessel) use ($data, $actor, $eta, $cargo, $windowHours, &$vesselId): BerthingRequest|string {
+            $vesselId = $vessel->id;
             $this->assertFitsVesselAndTerminal($data, $cargo, $vessel);
 
             if ($this->hasOpenRequestForSameCall($vessel->id, $eta, $windowHours)) {
-                return $vessel->id;
+                return 'vessel_has_open_request';
+            }
+
+            if ($this->hasOpenRequestWithVoyage($vessel->id, $data['carrier_voyage_number'])) {
+                return 'voyage_taken';
             }
 
             return $this->store($data, $cargo, $eta, $vessel, $actor);
         });
 
-        if (is_int($outcome)) {
-            $this->audit->rejectedAttempt($route, ErrorCode::Conflict, 'vessel_has_open_request', $actor->id, $actor->username, 'vessels', $outcome);
+        if (is_string($outcome)) {
+            $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, 'vessels', $vesselId);
 
-            throw new ApiProblemException(ErrorCode::Conflict, __('errors.berthing_requests.vessel_has_open_request', ['hours' => $windowHours]));
+            throw new ApiProblemException(ErrorCode::Conflict, __('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]));
         }
 
         return $outcome;
@@ -102,7 +110,8 @@ class BerthingRequestService
      * @param  array<string, mixed>  $data  The validated fields of `UpdateBerthingRequestRequest`, without `version`.
      *
      * @throws ValidationException 422 for a rule that depends on the vessel or the terminal.
-     * @throws ApiProblemException 409 VERSION_CONFLICT, or CONFLICT after approval or for another open request.
+     * @throws ApiProblemException 409 VERSION_CONFLICT, or CONFLICT after approval, for another open request
+     *                             or for an open request with the same carrier voyage number (DEC-64).
      */
     public function update(BerthingRequest $request, array $data, string $version, User $actor, string $route): BerthingRequest
     {
@@ -140,6 +149,10 @@ class BerthingRequestService
 
             if ($locked->isDirty('requested_eta') && $this->hasOpenRequestForSameCall($vessel->id, $locked->requested_eta->toImmutable(), $windowHours, $locked->id)) {
                 return 'vessel_has_open_request';
+            }
+
+            if ($locked->isDirty('carrier_voyage_number') && $this->hasOpenRequestWithVoyage($vessel->id, $locked->carrier_voyage_number, $locked->id)) {
+                return 'voyage_taken';
             }
 
             $cargoChanged = $oldCargo !== $newCargo;
@@ -285,6 +298,20 @@ class BerthingRequestService
             ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
             ->whereNotIn('status', self::NON_BLOCKING_STATUSES)
             ->whereBetween('requested_eta', [$eta->subHours($windowHours), $eta->addHours($windowHours)])
+            ->exists();
+    }
+
+    /**
+     * The BAPLIE match keys a call on the vessel and the carrier voyage number (DEC-64), so two open requests of one
+     * vessel cannot share a voyage number. A closed request frees it. Checked under the vessel lock.
+     */
+    private function hasOpenRequestWithVoyage(int $vesselId, string $voyageNumber, ?int $exceptId = null): bool
+    {
+        return BerthingRequest::query()
+            ->where('vessel_id', $vesselId)
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
+            ->whereNotIn('status', self::NON_BLOCKING_STATUSES)
+            ->where('carrier_voyage_number', $voyageNumber)
             ->exists();
     }
 
