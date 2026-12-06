@@ -5,6 +5,7 @@ namespace App\Modules\Baplie\Services;
 use App\Modules\Access\Models\User;
 use App\Modules\AiBridge\Enums\BaplieParseSource;
 use App\Modules\AiBridge\Messages\BaplieParseMessage;
+use App\Modules\AiBridge\Models\AiJobDispatch;
 use App\Modules\AiBridge\Services\AiRunDispatcher;
 use App\Modules\Baplie\Enums\BaplieParseRunSource;
 use App\Modules\Baplie\Models\BaplieFile;
@@ -16,14 +17,42 @@ use LogicException;
 
 /**
  * Queues a parse of a stored BAPLIE file (CT-12): an older parse run of the file is REPLACED, the new one is QUEUED and
- * its C-04 job is sent after commit. Every row it writes is audited (FR-GL-02). For a re-parse: the upload creates its
- * own run (P3-H1), and P3-H3 sends that one with `AiRunDispatcher` (review conflict, P3-I2).
+ * its C-04 job is sent after commit. Every row it writes is audited (FR-GL-02).
+ *
+ * Two entry points: `queueUploaded()` sends the run an upload already created (P3-H1 inserts and audits it in the upload
+ * transaction, CT-12); `queue()` creates a new run for a re-parse, such as a BAPLIE correction (STAGED_PAYLOAD).
  */
 class BaplieParseQueue
 {
     public function __construct(private readonly AiRunDispatcher $dispatcher, private readonly AuditService $audit) {}
 
     /**
+     * For P3-H3: call it in the upload transaction, after P3-H1 created the run. It writes no run row and no audit row
+     * (the upload wrote both); it only stores the C-04 job, which is pushed after commit.
+     *
+     * @throws LogicException Without an open transaction, or for a run that is not QUEUED (CT-08 §5 rule 3).
+     */
+    public function queueUploaded(BaplieParseRun $run): AiJobDispatch
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('The upload run is queued in the upload transaction.');
+        }
+
+        if ($run->status !== RunStatus::Queued || $run->triggered_by === null) {
+            throw new LogicException('Only a QUEUED parse run with the uploading user is sent.');
+        }
+
+        return $this->dispatcher->queue(BaplieParseMessage::make(
+            $run->id,
+            $run->baplie_file_id,
+            BaplieParseSource::from($run->source->value),
+            $run->triggered_by,
+        ));
+    }
+
+    /**
+     * A new parse run of a stored file, replacing any older one.
+     *
      * @param  User  $actor  The uploader for `FILE`, the correcting user for `STAGED_PAYLOAD` (CT-08 §3).
      *
      * @throws LogicException Without an open transaction.

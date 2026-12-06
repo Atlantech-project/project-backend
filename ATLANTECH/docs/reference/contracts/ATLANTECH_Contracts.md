@@ -1181,7 +1181,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 | Owner | AI Team (`seed-spec.json`) · Backend Team (`reference-seed.json`, seeders) |
 | Reviewers | Backend Team · AI Team (codes it depends on) |
 | Output | `contracts/ai/seed-spec.json` · `contracts/db/reference-seed.json` |
-| Status | Approved v1.2 · 2026-12-04 (DEC-61 yard zone type `EMPTY`; DEC-62 two berthing `port_settings` keys; approved by the Backend lead, AI Team review pending) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR. [`ai/seed-spec.json`](ai/seed-spec.json) `spec_version` 1.0 published 2026-12-04 as a partial delivery (AI-009); what is still missing is listed in §7 |
+| Status | Approved v1.3 · 2026-12-06 (P3-I2: Backend key `solver_version`; a Backend floor of 60 s on `run_stale_after_seconds`; approved by the Backend lead, AI Team informed in project-backend PR #105) · Approved v1.2 · 2026-12-04 (DEC-61 yard zone type `EMPTY`; DEC-62 two berthing `port_settings` keys; approved by the Backend lead, AI Team review pending) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR. [`ai/seed-spec.json`](ai/seed-spec.json) `spec_version` 1.0 published 2026-12-04 as a partial delivery (AI-009); what is still missing is listed in §7 |
 
 **1. Scope.**
 
@@ -1222,7 +1222,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 
 - `min` / `max` are optional and omitted for `STRING`, `JSON` and `BOOL`. They are stored in `port_settings.min_value` and `max_value` (added by P1-B6).
 - A `CHAMPION` row must carry `deployed_at` (schema check).
-- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes`, `min_app_version`, `berthing_same_call_window_hours` (INT, 48, min 1, max 168) and `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72). The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
+- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes`, `min_app_version`, `berthing_same_call_window_hours` (INT, 48, min 1, max 168), `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72) and `solver_version` (STRING, `"unknown"`: written on each new `solver_runs` row by the Backend, overwritten by the worker, DEC-02). The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
 - `ml_model_versions` is seeded because `solver_run_model_versions` needs an existing version and `w_part3` cannot insert versions in the MVP (DEC-08). A model with no CHAMPION at go-live has no row; the worker uses the CT-10 fallback.
 
 **3. Seeding rules (Backend).**
@@ -1252,7 +1252,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 | `objective_weight_waiting_time` | DECIMAL | 1.0 | 0 | 10 | DEC-23 |
 | `objective_weight_resource` | DECIMAL | 1.0 | 0 | 10 | DEC-23 (`RESOURCE_COST`) |
 | `part1_max_retries` | INT | 3 | 0 | 10 | DEC-04 |
-| `run_stale_after_seconds` | INT | ⟨AI⟩ | | | Longest run × (`part1_max_retries` + 1) + margin; replaces `part1_run_timeout_seconds` |
+| `run_stale_after_seconds` | INT | ⟨AI⟩ | | | Longest run × (`part1_max_retries` + 1) + margin; replaces `part1_run_timeout_seconds`. Until it is seeded, or when it is below 60, the Backend sweeper uses its own 1800 s (v1.3, P3-I2) |
 | `validation_timeout_seconds` | INT | 15 | 5 | 60 | CT-13 |
 | `validation_result_ttl_seconds` | INT | 600 | 60 | 3600 | CT-13 · greater than the timeout |
 | `part3_evaluation_cron` | STRING | ⟨AI⟩ | — | — | DEC-31 · 5-field cron in UTC |

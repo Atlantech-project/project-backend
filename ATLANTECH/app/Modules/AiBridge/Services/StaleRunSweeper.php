@@ -18,6 +18,11 @@ class StaleRunSweeper
 {
     private const string LIMIT_SETTING_KEY = 'run_stale_after_seconds';
 
+    /**
+     * A port setting below this is ignored, so a wrong value cannot fail every RUNNING run at once (CT-18 v1.3).
+     */
+    private const int MIN_LIMIT_SECONDS = 60;
+
     public function __construct(private readonly AuditService $audit) {}
 
     /**
@@ -63,14 +68,29 @@ class StaleRunSweeper
     }
 
     /**
-     * The AI Team's port setting when it exists, the Backend fallback until then (Q9). Read with the query builder:
-     * the bridge uses only the shared kernel.
+     * The AI Team's port setting when it exists and is at least 60 s, the Backend fallback otherwise (Q9, CT-18 v1.3).
+     * Read with the query builder: the bridge uses only the shared kernel.
      */
     private function limitSeconds(): int
     {
+        $fallback = (int) config('ai.run_stale_after_seconds');
         $setting = DB::table('port_settings')->where('setting_key', self::LIMIT_SETTING_KEY)->value('setting_value');
 
-        return (int) ($setting ?? config('ai.run_stale_after_seconds'));
+        if ($setting === null) {
+            return $fallback;
+        }
+
+        if ((int) $setting < self::MIN_LIMIT_SECONDS) {
+            Log::warning('The run_stale_after_seconds port setting is below the minimum; the fallback is used.', [
+                'setting' => $setting,
+                'minimum' => self::MIN_LIMIT_SECONDS,
+                'fallback' => $fallback,
+            ]);
+
+            return $fallback;
+        }
+
+        return (int) $setting;
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Modules\Shared\Models\AuditLog;
 use App\Modules\Yard\Models\YardRun;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
 /*
@@ -167,6 +168,16 @@ it('takes the stale limit from the port setting when it exists', function () {
 
     expect(app(StaleRunSweeper::class)->sweep())->toBe(1)
         ->and($run->fresh()->status)->toBe(RunStatus::Failed);
+});
+
+it('ignores a stale limit below 60 seconds and uses the fallback', function () {
+    Log::spy();
+    PortSetting::query()->updateOrCreate(['setting_key' => 'run_stale_after_seconds'], ['setting_value' => '0', 'value_type' => 'INT']);
+    $run = Part1Run::factory()->create(['status' => 'RUNNING', 'started_at' => now()->subMinutes(5)]);
+
+    expect(app(StaleRunSweeper::class)->sweep())->toBe(0)
+        ->and($run->fresh()->status)->toBe(RunStatus::Running);
+    Log::shouldHaveReceived('warning')->once();
 });
 
 it('runs as ai:sweep-runs, scheduled every thirty seconds without overlapping', function () {

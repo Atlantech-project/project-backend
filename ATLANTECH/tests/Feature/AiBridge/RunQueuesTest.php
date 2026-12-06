@@ -118,6 +118,31 @@ it('queues a yard run for a regeneration: old runs REPLACED, items deleted, the 
         ->toEqual(['terminal_recommendation_id' => $recommendation->id, 'deleted_items' => 1]);
 });
 
+it('sends the run an upload created, without a new run or audit row', function () {
+    DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+    $file = BaplieFile::factory()->create();
+    $uploaded = BaplieParseRun::factory()->create(['baplie_file_id' => $file->id, 'triggered_by' => $this->staff->id]);
+    $audits = AuditLog::query()->count();
+
+    $dispatch = DB::transaction(fn () => app(BaplieParseQueue::class)->queueUploaded($uploaded));
+
+    expect($dispatch->run_id)->toBe($uploaded->id)
+        ->and(BaplieParseRun::query()->where('baplie_file_id', $file->id)->count())->toBe(1)
+        ->and($uploaded->fresh()->status)->toBe(RunStatus::Queued)
+        ->and(AuditLog::query()->count())->toBe($audits)
+        ->and($this->fake->published(AiJobType::BaplieParse)[0])
+        ->toMatchArray(['run_id' => $uploaded->id, 'triggered_by_user_id' => $this->staff->id]);
+});
+
+it('refuses to send an upload run that is no longer QUEUED', function () {
+    DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+    $run = BaplieParseRun::factory()->create(['baplie_file_id' => BaplieFile::factory(), 'triggered_by' => $this->staff->id, 'status' => RunStatus::Replaced]);
+
+    expect(fn () => DB::transaction(fn () => app(BaplieParseQueue::class)->queueUploaded($run)))
+        ->toThrow(LogicException::class, 'Only a QUEUED parse run');
+    $this->fake->assertNothingPublished();
+});
+
 it('queues a parse run and marks the older run of the file REPLACED', function () {
     DB::statement('SET FOREIGN_KEY_CHECKS = 0');
     $file = BaplieFile::factory()->create();
