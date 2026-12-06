@@ -3,6 +3,7 @@
 use App\Modules\AiBridge\Enums\Part1RunReason;
 use App\Modules\AiBridge\Enums\RunJobType;
 use App\Modules\AiBridge\Models\AiJobDispatch;
+use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\AiBridge\Services\QueuedRunResender;
 use App\Modules\AiBridge\Services\StaleRunSweeper;
 use App\Modules\Baplie\Models\BaplieParseRun;
@@ -91,6 +92,31 @@ it('does not send again while the job is young or still in the queue', function 
 
     expect(app(QueuedRunResender::class)->resend())->toBe(0)
         ->and(Redis::connection('ai')->llen('queue:part1'))->toBe(1);
+});
+
+it('sends nothing when another sweep takes the dispatch first', function () {
+    $fake = AiJobPublisher::fake();
+    $run = Part1Run::factory()->create();
+    $dispatch = AiJobDispatch::factory()->create([
+        'run_id' => $run->id,
+        'payload' => ['berthing_request_id' => $run->berthing_request_id, 'reason' => 'CUSTOMS_APPROVAL'],
+        'last_envelope' => '{"lost":true}',
+        'last_sent_at' => now()->subSeconds(31),
+        'send_count' => 1,
+    ]);
+
+    // Between this sweep's candidate query and its claim, another sweep claims the same dispatch.
+    $redis = Mockery::mock();
+    $redis->shouldReceive('lpos')->once()->andReturnUsing(function () use ($dispatch): bool {
+        DB::table('ai_job_dispatches')->where('id', $dispatch->id)->update(['last_sent_at' => now()]);
+
+        return false;
+    });
+    Redis::shouldReceive('connection')->with('ai')->andReturn($redis);
+
+    expect(app(QueuedRunResender::class)->resend())->toBe(0)
+        ->and($dispatch->fresh()->send_count)->toBe(1);
+    $fake->assertNothingPublished();
 });
 
 it('does not send again for a run that is no longer QUEUED, or an abandoned dispatch', function (RunStatus $status) {
