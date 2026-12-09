@@ -22,7 +22,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
 
         expect($schema)
             ->toStartWith('-- ATLANTECH port database schema (CT-17 v1.0).')
-            ->toContain('-- Last migration: 2026_12_06_100000_alter_vessels_and_berthing_requests_for_baplie_match')
+            ->toContain('-- Last migration: 2026_12_09_100000_alter_ml_model_versions_add_artifact_sha256')
             ->toContain('CREATE TABLE `yard_runs`')
             ->toContain('CONSTRAINT `chk_br_ports` CHECK')
             ->toContain('GENERATED ALWAYS AS')
@@ -34,7 +34,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
         DB::unprepared("USE `{$rebuilt}`;\n".$structureOnly);
 
         expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $rebuilt)->count())->toBe(102)
-            ->and(DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $rebuilt)->count())->toBe(133);
+            ->and(DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $rebuilt)->count())->toBe(134);
     } finally {
         DB::statement("DROP DATABASE IF EXISTS `{$rebuilt}`");
         DB::purge('mysql');

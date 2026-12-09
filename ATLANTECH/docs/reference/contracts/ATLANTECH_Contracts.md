@@ -31,7 +31,7 @@ All contracts are written and approved in **Sprint 1**. Each contract has a task
 | CT-12 | C-04 · BAPLIE parse | Backend | AI | DEC-17 |
 | CT-13 | C-05 · Validation (`queue:validate`) | AI | Backend | DEC-03 · DEC-18 |
 | CT-14 | C-06 · Completion message | AI | Backend | DEC-01 · DEC-19 |
-| CT-15 | AI result tables and write ownership | AI | Backend | DEC-02 |
+| CT-15 | AI result tables and write ownership | AI | Backend | DEC-02 · DEC-65 |
 | CT-16 | Worker health over Redis | AI | Backend | DEC-10 |
 | CT-17 | Database schema (migrations) | Backend | AI | DEC-08 |
 | CT-18 | AI seed data and `port_settings` keys | AI | Backend | DEC-12 · DEC-23 |
@@ -1033,7 +1033,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | Owner | AI Team (document) · Backend Team (DEC-02) |
 | Reviewers | Backend Team |
 | Output | `contracts/ai/table-ownership.md` |
-| Status | Approved v1.2 · 2026-12-06 (DEC-64: `w_edi` keeps UPDATE on `vessels.flag_state` only; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
+| Status | Approved v1.3 · 2026-12-09 (DEC-65: `w_part3` inserts CHALLENGER rows in `ml_model_versions`; the Backend promotes; requested by the AI Team (Rashwan, AI-070)) · Approved v1.2 · 2026-12-06 (DEC-64: `w_edi` keeps UPDATE on `vessels.flag_state` only; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
 
 **Rules:**
 
@@ -1059,6 +1059,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | `baplie_parse_issues` · `containers` · `container_manifest_entries` | AI | — | — |
 | `vessels` | Backend | AI: fills NULL columns only | `flag_state` (v1.2, DEC-64: `call_sign` is Backend-only) |
 | `evaluation_metrics` · `drift_measurements` | AI (`w_part3`) | Backend: `drift_measurements.notified_at` | — |
+| `ml_model_versions` | AI (`w_part3`): a new trained version, `CHALLENGER`, with `artifact_sha256` (DEC-65) | Backend only: promotion to `CHAMPION` and the old CHAMPION to `ARCHIVED`, in one transaction after a human review | — |
 | `result_handled_at` (all run tables) | — | Backend only | — |
 | `terminal_recommendations` (TIMING / STORAGE_ALLOCATION) · `storage_allocation_items` | Nobody (DEC-55, future work) | — | — |
 | `berthing_requests` (+ history) · `operational_plans` · `plan_components` · `recommendation_overrides` · `audit_logs` · `notification_logs` | Backend only | — | — |
