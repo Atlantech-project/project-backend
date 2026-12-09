@@ -27,6 +27,8 @@ class MockWorker
         Writers\Part1Writer::class,
         Writers\Part2Writer::class,
         Writers\EdiWriter::class,
+        Writers\YardWriter::class,
+        Writers\ValidationWriter::class,
     ];
 
     /**

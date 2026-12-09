@@ -168,9 +168,12 @@ class EdiWriter extends AbstractRunWriter
         return MockOutcome::done('REJECTED', ['baplie_file_id' => $fileId]);
     }
 
+    /**
+     * Read from the run row, not the payload: a message that failed validation has no usable payload.
+     */
     private function fileId(MockJob $job): int
     {
-        return (int) $job->payload['baplie_file_id'];
+        return (int) $this->db()->table('baplie_parse_runs')->where('id', $job->runId)->value('baplie_file_id');
     }
 
     private function setParseStatus(MockJob $job, string $status): void
