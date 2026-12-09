@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Access\Enums\Role;
 use App\Modules\AiBridge\Enums\AiJobType;
 use App\Modules\AiBridge\Messages\Part2Trigger;
 use App\Modules\AiBridge\Mock\CompletionSender;
@@ -29,7 +30,7 @@ beforeEach(function () {
     DB::beginTransaction();
     $this->publisher = AiJobPublisher::fake();
     $this->completions = CompletionSender::fake();
-    $this->staff = makeUserWithRole(App\Modules\Access\Enums\Role::PortStaff);
+    $this->staff = makeUserWithRole(Role::PortStaff);
     $this->terminal = Terminal::factory()->create();
     $berth = Berth::factory()->create(['status' => 'ACTIVE']);
     DB::table('berth_terminals')->insert(['berth_id' => $berth->id, 'terminal_id' => $this->terminal->id]);

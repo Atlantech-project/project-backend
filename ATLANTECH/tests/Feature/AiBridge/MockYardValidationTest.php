@@ -14,6 +14,7 @@ use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Yard\Models\TerminalRecommendation;
 use App\Modules\Yard\Services\YardRunQueue;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /*
  * P3-I6: the yard mock (`queue:yard`, CT-19 §3, CT-11) and the validation mock (`queue:validate`, CT-13). Foreign keys are
@@ -155,7 +156,7 @@ function playValidation(string $vesselName, string $type = 'OVERRIDE', array $pa
     $message = [
         'contract_version' => '1.0',
         'job_type' => 'VALIDATION',
-        'job_id' => (string) Illuminate\Support\Str::uuid(),
+        'job_id' => (string) Str::uuid(),
         'run_id' => null,
         'enqueued_at' => '2026-12-09T10:00:00Z',
         'triggered_by_user_id' => test()->staff->id,

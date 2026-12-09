@@ -4,12 +4,15 @@ use App\Modules\Access\Enums\Role;
 use App\Modules\AiBridge\Enums\AiJobType;
 use App\Modules\AiBridge\Enums\Part1RunReason;
 use App\Modules\AiBridge\Mock\CompletionSender;
+use App\Modules\AiBridge\Mock\MockConnection;
 use App\Modules\AiBridge\Mock\MockJob;
 use App\Modules\AiBridge\Mock\MockOutcome;
 use App\Modules\AiBridge\Mock\MockWorker;
 use App\Modules\AiBridge\Mock\MockWorkResult;
+use App\Modules\AiBridge\Mock\ScenarioResolver;
 use App\Modules\AiBridge\Mock\Writers\Part1Writer;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
+use App\Modules\AiBridge\Publishing\EnvelopeValidator;
 use App\Modules\AiBridge\Testing\FakeAiJobPublisher;
 use App\Modules\AiBridge\Testing\FakeCompletionSender;
 use App\Modules\Berthing\Enums\BerthingRequestStatus as S;
@@ -46,7 +49,7 @@ afterEach(function () {
  *
  * @return array{0: BerthingRequest, 1: int, 2: array<string, mixed>}
  */
-function queuedPart1Run(string $vesselName = 'MSC Aurora', array $payload = []): array
+function mockQueuedPart1Run(string $vesselName = 'MSC Aurora', array $payload = []): array
 {
     $request = BerthingRequest::factory()->create([
         'status' => S::CustomsApproved,
@@ -62,22 +65,22 @@ function queuedPart1Run(string $vesselName = 'MSC Aurora', array $payload = []):
     return [$request, $run->id, [...$message, 'payload' => [...$message['payload'], ...$payload]]];
 }
 
-function playPart1(array $message): MockWorkResult
+function mockPlayPart1(array $message): MockWorkResult
 {
     return app(MockWorker::class)->process('queue:part1', json_encode($message));
 }
 
-function part1RunRow(int $id): object
+function mockPart1RunRow(int $id): object
 {
     return DB::table('part1_runs')->where('id', $id)->first();
 }
 
 it('claims a queued run, writes its result and sends one C-06 that matches the schema', function () {
-    [$request, $runId, $message] = queuedPart1Run();
+    [$request, $runId, $message] = mockQueuedPart1Run();
 
-    expect(playPart1($message))->toBe(MockWorkResult::Sent);
+    expect(mockPlayPart1($message))->toBe(MockWorkResult::Sent);
 
-    $run = part1RunRow($runId);
+    $run = mockPart1RunRow($runId);
     $sent = $this->completions->sent();
 
     expect($run->status)->toBe('DONE')
@@ -99,29 +102,29 @@ it('claims a queued run, writes its result and sends one C-06 that matches the s
 });
 
 it('ignores a delivery of a run that is no longer queued and sends nothing', function (string $status) {
-    [, $runId, $message] = queuedPart1Run();
+    [, $runId, $message] = mockQueuedPart1Run();
     DB::table('part1_runs')->where('id', $runId)->update(['status' => $status]);
 
-    expect(playPart1($message))->toBe(MockWorkResult::Ignored);
+    expect(mockPlayPart1($message))->toBe(MockWorkResult::Ignored);
 
     $this->completions->assertNothingSent();
-    expect(part1RunRow($runId)->status)->toBe($status)
+    expect(mockPart1RunRow($runId)->status)->toBe($status)
         ->and(DB::table('entry_window_proposals')->count())->toBe(0);
 })->with(['REPLACED', 'RUNNING', 'DONE', 'FAILED']);
 
 it('handles a duplicate delivery once', function () {
-    [, , $message] = queuedPart1Run();
+    [, , $message] = mockQueuedPart1Run();
 
-    expect(playPart1($message))->toBe(MockWorkResult::Sent)
-        ->and(playPart1($message))->toBe(MockWorkResult::Ignored)
+    expect(mockPlayPart1($message))->toBe(MockWorkResult::Sent)
+        ->and(mockPlayPart1($message))->toBe(MockWorkResult::Ignored)
         ->and($this->completions->sent())->toHaveCount(1)
         ->and(DB::table('entry_window_proposals')->count())->toBe(1);
 });
 
 it('rolls everything back and sends nothing when the run stopped being RUNNING while it worked', function () {
-    [, , $message] = queuedPart1Run();
+    [, , $message] = mockQueuedPart1Run();
 
-    $sweeper = new class(app(App\Modules\AiBridge\Mock\MockConnection::class)) extends Part1Writer
+    $sweeper = new class(app(MockConnection::class)) extends Part1Writer
     {
         public function write(MockJob $job, string $scenario): ?MockOutcome
         {
@@ -133,10 +136,10 @@ it('rolls everything back and sends nothing when the run stopped being RUNNING w
     };
 
     $worker = new MockWorker(
-        app(App\Modules\AiBridge\Publishing\EnvelopeValidator::class),
-        app(App\Modules\AiBridge\Mock\ScenarioResolver::class),
+        app(EnvelopeValidator::class),
+        app(ScenarioResolver::class),
         $this->completions,
-        app(App\Modules\AiBridge\Mock\MockConnection::class),
+        app(MockConnection::class),
         [$sweeper],
     );
 
@@ -150,21 +153,21 @@ it('rolls everything back and sends nothing when the run stopped being RUNNING w
 });
 
 it('finishes the run FAILED / INVALID_ENVELOPE when the message is invalid but the run can be read', function () {
-    [, $runId, $message] = queuedPart1Run();
+    [, $runId, $message] = mockQueuedPart1Run();
     unset($message['payload']['reason']);
 
-    expect(playPart1($message))->toBe(MockWorkResult::Sent);
+    expect(mockPlayPart1($message))->toBe(MockWorkResult::Sent);
 
-    expect(part1RunRow($runId)->status)->toBe('FAILED')
+    expect(mockPart1RunRow($runId)->status)->toBe('FAILED')
         ->and($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'outcome' => null, 'error_category' => 'INVALID_ENVELOPE', 'run_id' => $runId]);
 });
 
 it('answers FAILED / INVALID_ENVELOPE when the job type does not match the queue', function () {
-    [, $runId, $message] = queuedPart1Run();
+    [, $runId, $message] = mockQueuedPart1Run();
 
     expect(app(MockWorker::class)->process('queue:part1', json_encode([...$message, 'job_type' => 'PART2_SOLVE'])))->toBe(MockWorkResult::Sent)
         ->and($this->completions->sent()[0]['error_category'])->toBe('INVALID_ENVELOPE')
-        ->and(part1RunRow($runId)->status)->toBe('FAILED');
+        ->and(mockPart1RunRow($runId)->status)->toBe('FAILED');
 });
 
 it('logs and drops a message it cannot identify', function (string $raw) {
@@ -182,22 +185,22 @@ it('drops a message for a queue it does not serve', function () {
 });
 
 it('finishes the run FAILED / INTERNAL_ERROR and rolls back its rows when the writer throws', function () {
-    [, $runId, $message] = queuedPart1Run();
+    [, $runId, $message] = mockQueuedPart1Run();
     DB::table('tide_constituent_sets')->delete();
 
-    expect(playPart1($message))->toBe(MockWorkResult::Sent);
+    expect(mockPlayPart1($message))->toBe(MockWorkResult::Sent);
 
-    expect(part1RunRow($runId)->status)->toBe('FAILED')
+    expect(mockPart1RunRow($runId)->status)->toBe('FAILED')
         ->and($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'error_category' => 'INTERNAL_ERROR', 'entry_window_proposal_id' => null])
         ->and(DB::table('forecast_runs')->count())->toBe(0);
 });
 
 it('writes no audit row, status history or request transition', function () {
-    [$request, , $message] = queuedPart1Run();
+    [$request, , $message] = mockQueuedPart1Run();
     $audits = AuditLog::query()->count();
     $histories = DB::table('berthing_request_status_histories')->count();
 
-    playPart1($message);
+    mockPlayPart1($message);
 
     expect(AuditLog::query()->count())->toBe($audits)
         ->and(DB::table('berthing_request_status_histories')->count())->toBe($histories)
@@ -219,16 +222,16 @@ it('keeps the fake sender in the container for the tests above', function () {
 });
 
 it('plays WINDOWS_FOUND with a proposal, windows after the requested arrival and a blocked period', function () {
-    [$request, $runId, $message] = queuedPart1Run();
+    [$request, $runId, $message] = mockQueuedPart1Run();
 
-    playPart1($message);
+    mockPlayPart1($message);
 
     $proposal = DB::table('entry_window_proposals')->sole();
     $windows = DB::table('feasible_windows')->where('proposal_id', $proposal->id)->orderBy('window_start')->get();
 
     expect($proposal->berthing_request_id)->toBe($request->id)
         ->and($proposal->status)->toBe('PROPOSED')
-        ->and(part1RunRow($runId)->entry_window_proposal_id)->toBe($proposal->id)
+        ->and(mockPart1RunRow($runId)->entry_window_proposal_id)->toBe($proposal->id)
         ->and($windows)->toHaveCount(3)
         ->and($windows[0]->window_start)->toBe('2027-03-10 08:00:00')
         ->and(DB::table('blocked_periods')->where('proposal_id', $proposal->id)->count())->toBe(1)
@@ -237,11 +240,11 @@ it('plays WINDOWS_FOUND with a proposal, windows after the requested arrival and
 });
 
 it('gives the same windows for the same request every time', function () {
-    [, , $first] = queuedPart1Run();
-    [, , $second] = queuedPart1Run();
+    [, , $first] = mockQueuedPart1Run();
+    [, , $second] = mockQueuedPart1Run();
 
-    playPart1($first);
-    playPart1($second);
+    mockPlayPart1($first);
+    mockPlayPart1($second);
 
     $starts = DB::table('feasible_windows')->orderBy('id')->pluck('window_start')->all();
 
@@ -249,39 +252,39 @@ it('gives the same windows for the same request every time', function () {
 });
 
 it('plays NO_FEASIBLE_WINDOW with an empty proposal and the blocked periods linked from the run (DEC-07)', function () {
-    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:NO_FEASIBLE_WINDOW]');
+    [, $runId, $message] = mockQueuedPart1Run('MSC Aurora [MOCK:NO_FEASIBLE_WINDOW]');
 
-    playPart1($message);
+    mockPlayPart1($message);
 
     $proposal = DB::table('entry_window_proposals')->sole();
 
-    expect(part1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => $proposal->id])
+    expect(mockPart1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => $proposal->id])
         ->and(DB::table('feasible_windows')->count())->toBe(0)
         ->and(DB::table('blocked_periods')->where('proposal_id', $proposal->id)->count())->toBe(1)
         ->and($this->completions->sent()[0])->toMatchArray(['outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => $proposal->id]);
 });
 
 it('plays ENV_DATA_UNAVAILABLE with a run and no proposal', function () {
-    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:ENV_DATA_UNAVAILABLE]');
+    [, $runId, $message] = mockQueuedPart1Run('MSC Aurora [MOCK:ENV_DATA_UNAVAILABLE]');
 
-    playPart1($message);
+    mockPlayPart1($message);
 
-    expect(part1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'ENV_DATA_UNAVAILABLE', 'entry_window_proposal_id' => null])
+    expect(mockPart1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'ENV_DATA_UNAVAILABLE', 'entry_window_proposal_id' => null])
         ->and(DB::table('entry_window_proposals')->count())->toBe(0)
         ->and($this->completions->sent()[0])->toMatchArray(['status' => 'DONE', 'outcome' => 'ENV_DATA_UNAVAILABLE', 'entry_window_proposal_id' => null]);
 });
 
 it('plays FAILED as a failed run with INTERNAL_ERROR', function () {
-    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:FAILED]');
+    [, $runId, $message] = mockQueuedPart1Run('MSC Aurora [MOCK:FAILED]');
 
-    playPart1($message);
+    mockPlayPart1($message);
 
-    expect(part1RunRow($runId))->toMatchArray(['status' => 'FAILED', 'outcome' => null])
+    expect(mockPart1RunRow($runId))->toMatchArray(['status' => 'FAILED', 'outcome' => null])
         ->and($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'outcome' => null, 'error_category' => 'INTERNAL_ERROR']);
 });
 
 it('uses the manual forecast run of a MANUAL_DATA job instead of making one', function () {
-    [$request, , $message] = queuedPart1Run();
+    [$request, , $message] = mockQueuedPart1Run();
     $manual = DB::table('forecast_runs')->insertGetId([
         'source' => 'MANUAL', 'pull_type' => 'MANUAL', 'provider_rank' => 'MANUAL', 'berthing_request_id' => $request->id,
         'submitted_by' => $this->staff->id, 'status' => 'SUCCESS', 'pulled_at' => now(),
@@ -289,7 +292,7 @@ it('uses the manual forecast run of a MANUAL_DATA job instead of making one', fu
     ]);
     $message['payload'] = [...$message['payload'], 'reason' => 'MANUAL_DATA', 'manual_forecast_run_id' => $manual];
 
-    playPart1($message);
+    mockPlayPart1($message);
 
     expect(DB::table('forecast_runs')->count())->toBe(1)
         ->and(DB::table('entry_window_proposals')->sole()->forecast_run_id)->toBe($manual);
