@@ -4,7 +4,10 @@ namespace App\Modules\AiBridge;
 
 use App\Modules\AiBridge\Console\CreateWorkerAccounts;
 use App\Modules\AiBridge\Console\GenerateContractsSchema;
+use App\Modules\AiBridge\Console\RunMockWorker;
 use App\Modules\AiBridge\Console\SweepAiRuns;
+use App\Modules\AiBridge\Mock\MockWorker;
+use App\Modules\AiBridge\Mock\Writers\MockResultWriter;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\AiBridge\Publishing\EnvelopeValidator;
 use Illuminate\Support\ServiceProvider;
@@ -18,12 +21,19 @@ class AiBridgeServiceProvider extends ServiceProvider
     {
         $this->app->singleton(EnvelopeValidator::class);
         $this->app->singleton(AiJobPublisher::class);
+        $this->app->bind(MockWorker::class, fn ($app): MockWorker => new MockWorker(
+            $app->make(EnvelopeValidator::class),
+            $app->make(\App\Modules\AiBridge\Mock\ScenarioResolver::class),
+            $app->make(\App\Modules\AiBridge\Mock\CompletionSender::class),
+            $app->make(\App\Modules\AiBridge\Mock\MockConnection::class),
+            array_map(fn (string $writer): MockResultWriter => $app->make($writer), MockWorker::WRITERS),
+        ));
     }
 
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, SweepAiRuns::class]);
+            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, SweepAiRuns::class, RunMockWorker::class]);
         }
     }
 }
