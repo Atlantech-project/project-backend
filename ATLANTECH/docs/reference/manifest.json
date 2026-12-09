@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "32e7344b2aa47e519768214a4b699596269d67d6"
+      "sha1": "9c6346d2acd7dda6992d99df3d980c127ec1d9d6"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -89,7 +89,7 @@
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "7fdbc59e95b890df6afe13f7d2add8648acfc230"
+      "sha1": "e5ad1d42c3db757ff79f97bddaa3ce0926d2837a"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
@@ -290,7 +290,7 @@
     {
       "path": "contracts/ai/table-ownership.md",
       "source": "Code Notes/contracts/ai/table-ownership.md",
-      "sha1": "494d13513bea2014303084639f3f2193fb7280ce"
+      "sha1": "78a507ec32e7087b3e6392810ce2e9c1273db1a1"
     },
     {
       "path": "contracts/ai/envelope.schema.json",

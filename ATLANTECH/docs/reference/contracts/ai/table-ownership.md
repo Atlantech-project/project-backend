@@ -38,7 +38,7 @@ The AI creates the rows; the Backend changes only what is listed.
 | `containers` | AI (new container numbers only, DEC-08) | INSERT: w_edi | Nothing | All workers |
 | `demand_forecast_slots` | AI | INSERT: w_part1 | Nothing | All workers |
 | `drift_measurements` | AI (`w_part3`) | INSERT: w_part3 | `notified_at` only | All workers |
-| `ml_model_versions` | AI (`w_part3`): new versions as CHALLENGER (DEC-65) | INSERT: w_part3 | Promotion to CHAMPION and ARCHIVED (`status`, `deployed_at`, `retired_at`), after a human review | All workers |
+| `ml_model_versions` | AI (`w_part3`): new versions as CHALLENGER (DEC-65) | INSERT (all columns except `status`, `deployed_at`, `retired_at`, `champion_key`): w_part3 | Promotion to CHAMPION and ARCHIVED (`status`, `deployed_at`, `retired_at`), after a human review | All workers |
 | `entry_window_proposals` | AI (PROPOSED) | INSERT: w_part1 | CONFIRMED, REJECTED, REPLACED (on C-06) and the confirm / reject columns | All workers |
 | `environment_forecast_points` | AI (SCHEDULED, ON_DEMAND) · Backend (MANUAL) | INSERT: w_part1 | Its own MANUAL rows only | All workers |
 | `evaluation_metrics` | AI (`w_part3`) | INSERT: w_part3 | Nothing | All workers |
@@ -151,7 +151,7 @@ The Backend writes these; workers have SELECT only.
 | `w_yard` (`r_yard`) | `queue:yard` | `yard_placement_items` | `yard_runs` (status, outcome, error_category, retry_count, result_detail, worker_version, started_at, finished_at)<br>`terminal_recommendations` (lifecycle_status, confidence, rationale_template_id, rationale_params, failure_reason) |
 | `w_edi` (`r_edi`) | `queue:edi` | `baplie_parse_issues`, `containers`, `container_manifest_entries` | `baplie_parse_runs` (status, outcome, error_category, retry_count, container_count, result_detail, worker_version, started_at, finished_at)<br>`baplie_files` (parse_status, staged_payload)<br>`vessels` (flag_state) |
 | `w_validate` (`r_validate`) | `queue:validate` | — | — |
-| `w_part3` (`r_part3`) | Part 3 scheduler (DEC-31) | `evaluation_metrics`, `drift_measurements`, `ml_model_versions` | — |
+| `w_part3` (`r_part3`) | Part 3 scheduler (DEC-31) | `evaluation_metrics`, `drift_measurements`, `ml_model_versions` (columns: ml_model_id, version_no, hyperparameters, training_window_start, training_window_end, training_row_count, artifact_path, artifact_sha256, trained_at) | — |
 
 All six read every table in sections 1 to 3; none reads section 4.
 
@@ -168,4 +168,4 @@ All six read every table in sections 1 to 3; none reads section 4.
 | --- | --- |
 | 2026-10-28 | First published version, generated from `workers.sql` and CT-15 v1.1. `w_edi` gets UPDATE on `baplie_parse_runs.retry_count` so the grants match CT-15 (DEC-08 grants were missing it) |
 | 2026-10-28 | P1-B3: `w_yard` gets UPDATE on `yard_runs.retry_count` (CT-11 column; CT-08 "where granted"; DEC-04 one yard retry). Goes beyond CT-15 v1.1 `:1080` and the DEC-08 matrix `:289`: **needs AI Team approval** with a CT-15 / DEC-08 update before merge |
-| 2026-12-09 | DEC-65 (CT-15 v1.3): `w_part3` gets INSERT on `ml_model_versions` (CHALLENGER rows, with the new `artifact_sha256` column). The Backend promotes and archives. `retraining_runs` stays not granted |
+| 2026-12-09 | DEC-65 (CT-15 v1.3): `w_part3` gets a column-level INSERT on `ml_model_versions` without `status`, `deployed_at` and `retired_at`, so every row it adds is a CHALLENGER (with the new `artifact_sha256` column). The Backend promotes and archives. `retraining_runs` stays not granted |

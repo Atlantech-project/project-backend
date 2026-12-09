@@ -588,4 +588,5 @@ GRANT SELECT (`id`, `name`, `is_active`) ON `users` TO 'r_part3';
 GRANT SELECT (`mode`, `read_only_reason`) ON `license_states` TO 'r_part3';
 GRANT INSERT ON `evaluation_metrics` TO 'r_part3';
 GRANT INSERT ON `drift_measurements` TO 'r_part3';
-GRANT INSERT ON `ml_model_versions` TO 'r_part3';
+-- DEC-65: column-level INSERT, so a new version always takes the default status CHALLENGER; only the Backend promotes.
+GRANT INSERT (`ml_model_id`, `version_no`, `hyperparameters`, `training_window_start`, `training_window_end`, `training_row_count`, `artifact_path`, `artifact_sha256`, `trained_at`) ON `ml_model_versions` TO 'r_part3';

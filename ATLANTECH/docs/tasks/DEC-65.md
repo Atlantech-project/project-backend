@@ -16,7 +16,7 @@ The Part 3 worker must be able to register a newly trained model version. Promot
 
 **Done when:**
 
-- [x] `r_part3` holds INSERT on `ml_model_versions` and no UPDATE there; `retraining_runs` stays without worker writes.
+- [x] `r_part3` holds a column-level INSERT on `ml_model_versions` (no `status`, `deployed_at`, `retired_at`, so every row is a CHALLENGER) and no UPDATE there; `retraining_runs` stays without worker writes.
 - [x] `ml_model_versions.artifact_sha256` CHAR(64) NULL exists after `artifact_path`, with `chk_mlv_sha256` (lower-case hex, 64 characters, or NULL).
 - [x] Tests: the DEC-08 matrix of `WorkerGrantsTest`, a Part 3 test (cannot promote, cannot write `retraining_runs`), the broken-row case of `chk_mlv_sha256`, 134 named CHECK constraints, `schema.sql` header and count.
 - [x] DEC-65 recorded Closed; DEC-08 grants matrix, CT-15 v1.3 and `ai/table-ownership.md` updated (PortHub PR, then `docs/reference` sync in this PR).
@@ -39,7 +39,7 @@ The Part 3 worker must be able to register a newly trained model version. Promot
 | # | Step | Mode | State |
 | --- | --- | --- | --- |
 | 1 | Migration `2026_12_09_100000_alter_ml_model_versions_add_artifact_sha256` | A | Done |
-| 2 | `workers.sql`: `GRANT INSERT ON ml_model_versions TO 'r_part3'` | A | Done |
+| 2 | `workers.sql`: column-level `GRANT INSERT (…) ON ml_model_versions TO 'r_part3'`, without `status`, `deployed_at`, `retired_at` | A | Done |
 | 3 | `MlModelVersion` fillable gets `artifact_sha256` | A | Done |
 | 4 | Tests (grants, rules, schema) | A | Done |
 | 5 | PortHub: DEC-65, DEC-08, CT-15 v1.3, table-ownership, `schema.sql` | C | Done (PR) |
@@ -54,3 +54,4 @@ The Part 3 worker must be able to register a newly trained model version. Promot
 ## 5. Progress log
 
 - 2026-12-09: migration, grant, model and tests. `tests/Feature/Database` 121 tests, `ContractsSchemaTest` 3/3 after the pinned migration and count were updated, `AiSeedSpecSeederTest` 3/3, Pint clean. Full suite not run here.
+- 2026-12-09: security review of the pushed branch: a table-level INSERT let `w_part3` insert a row already CHAMPION (or with `deployed_at` / `retired_at`), skipping the human review. The grant is now column-level; `WorkerGrantsTest` checks the columns and that a CHAMPION insert is denied. `WorkerGrantsTest` and `ContractsSchemaTest` 21/21, Pint clean.

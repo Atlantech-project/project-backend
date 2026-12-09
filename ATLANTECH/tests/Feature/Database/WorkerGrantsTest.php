@@ -99,9 +99,10 @@ const COLUMN_READS = ['users' => ['id', 'name', 'is_active'], 'license_states' =
 
 /**
  * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads);
- * INSERT on `ml_model_versions` for `r_part3` by DEC-65 (the Backend promotes, so no UPDATE there).
+ * column-level INSERT on `ml_model_versions` for `r_part3` by DEC-65: no `status`, `deployed_at` or `retired_at`, so a new
+ * version is always a CHALLENGER and only the Backend promotes.
  *
- * @return array<string, array{insert: list<string>, update: array<string, list<string>>}>
+ * @return array<string, array{insert: list<string>, insert_columns?: array<string, list<string>>, update: array<string, list<string>>}>
  */
 function dec08Writes(): array
 {
@@ -130,7 +131,11 @@ function dec08Writes(): array
             ],
         ],
         'r_validate' => ['insert' => [], 'update' => []],
-        'r_part3' => ['insert' => ['evaluation_metrics', 'drift_measurements', 'ml_model_versions'], 'update' => []],
+        'r_part3' => [
+            'insert' => ['evaluation_metrics', 'drift_measurements'],
+            'insert_columns' => ['ml_model_versions' => ['ml_model_id', 'version_no', 'hyperparameters', 'training_window_start', 'training_window_end', 'training_row_count', 'artifact_path', 'artifact_sha256', 'trained_at']],
+            'update' => [],
+        ],
     ];
 }
 
@@ -184,6 +189,11 @@ test('each role holds exactly its DEC-08 rights and nothing else', function (str
     }
     foreach (dec08Writes()[$role]['insert'] as $table) {
         $expected[$table][] = 'INSERT';
+    }
+    foreach (dec08Writes()[$role]['insert_columns'] ?? [] as $table => $columns) {
+        foreach ($columns as $column) {
+            $expected[$table][] = "INSERT({$column})";
+        }
     }
     foreach (dec08Writes()[$role]['update'] as $table => $columns) {
         foreach ($columns as $column) {
@@ -285,6 +295,11 @@ test('the BAPLIE worker can no longer change a vessel call sign (DEC-64)', funct
 test('the Part 3 worker registers a model version but cannot promote one (DEC-65)', function () {
     asTestWorker('r_part3', function ($worker) {
         expect(fn () => $worker->table('ml_model_versions')->where('id', 0)->update(['status' => 'CHAMPION']))
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('ml_model_versions')->insert([
+                'ml_model_id' => 0, 'version_no' => 1, 'status' => 'CHAMPION', 'deployed_at' => '2026-12-09 10:00:00',
+                'artifact_path' => 'models/x', 'trained_at' => '2026-12-09 09:00:00',
+            ]))
             ->toThrow(QueryException::class, 'denied')
             ->and(fn () => $worker->table('retraining_runs')->insert(['ml_model_id' => 0]))
             ->toThrow(QueryException::class, 'denied');

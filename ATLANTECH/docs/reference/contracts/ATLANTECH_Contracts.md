@@ -1059,7 +1059,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | `baplie_parse_issues` · `containers` · `container_manifest_entries` | AI | — | — |
 | `vessels` | Backend | AI: fills NULL columns only | `flag_state` (v1.2, DEC-64: `call_sign` is Backend-only) |
 | `evaluation_metrics` · `drift_measurements` | AI (`w_part3`) | Backend: `drift_measurements.notified_at` | — |
-| `ml_model_versions` | AI (`w_part3`): a new trained version, `CHALLENGER`, with `artifact_sha256` (DEC-65) | Backend only: promotion to `CHAMPION` and the old CHAMPION to `ARCHIVED`, in one transaction after a human review | — |
+| `ml_model_versions` | AI (`w_part3`): a new trained version, always `CHALLENGER` (column-level INSERT without `status`, `deployed_at`, `retired_at`), with `artifact_sha256` (DEC-65) | Backend only: promotion to `CHAMPION` and the old CHAMPION to `ARCHIVED`, in one transaction after a human review | — |
 | `result_handled_at` (all run tables) | — | Backend only | — |
 | `terminal_recommendations` (TIMING / STORAGE_ALLOCATION) · `storage_allocation_items` | Nobody (DEC-55, future work) | — | — |
 | `berthing_requests` (+ history) · `operational_plans` · `plan_components` · `recommendation_overrides` · `audit_logs` · `notification_logs` | Backend only | — | — |
