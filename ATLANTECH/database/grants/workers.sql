@@ -588,3 +588,4 @@ GRANT SELECT (`id`, `name`, `is_active`) ON `users` TO 'r_part3';
 GRANT SELECT (`mode`, `read_only_reason`) ON `license_states` TO 'r_part3';
 GRANT INSERT ON `evaluation_metrics` TO 'r_part3';
 GRANT INSERT ON `drift_measurements` TO 'r_part3';
+GRANT INSERT ON `ml_model_versions` TO 'r_part3';

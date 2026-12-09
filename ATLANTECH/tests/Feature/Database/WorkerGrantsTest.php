@@ -98,7 +98,8 @@ const BACKEND_ONLY_TABLES = ['ai_job_dispatches'];
 const COLUMN_READS = ['users' => ['id', 'name', 'is_active'], 'license_states' => ['mode', 'read_only_reason']];
 
 /**
- * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads).
+ * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads);
+ * INSERT on `ml_model_versions` for `r_part3` by DEC-65 (the Backend promotes, so no UPDATE there).
  *
  * @return array<string, array{insert: list<string>, update: array<string, list<string>>}>
  */
@@ -129,7 +130,7 @@ function dec08Writes(): array
             ],
         ],
         'r_validate' => ['insert' => [], 'update' => []],
-        'r_part3' => ['insert' => ['evaluation_metrics', 'drift_measurements'], 'update' => []],
+        'r_part3' => ['insert' => ['evaluation_metrics', 'drift_measurements', 'ml_model_versions'], 'update' => []],
     ];
 }
 
@@ -277,6 +278,15 @@ test('a worker with column grants still updates a table that carries the version
 test('the BAPLIE worker can no longer change a vessel call sign (DEC-64)', function () {
     asTestWorker('r_edi', function ($worker) {
         expect(fn () => $worker->table('vessels')->where('id', 0)->update(['call_sign' => 'SUXX']))
+            ->toThrow(QueryException::class, 'denied');
+    });
+})->group('schema');
+
+test('the Part 3 worker registers a model version but cannot promote one (DEC-65)', function () {
+    asTestWorker('r_part3', function ($worker) {
+        expect(fn () => $worker->table('ml_model_versions')->where('id', 0)->update(['status' => 'CHAMPION']))
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('retraining_runs')->insert(['ml_model_id' => 0]))
             ->toThrow(QueryException::class, 'denied');
     });
 })->group('schema');
