@@ -217,3 +217,80 @@ it('refuses an unknown queue', function () {
 it('keeps the fake sender in the container for the tests above', function () {
     expect(app(CompletionSender::class))->toBeInstanceOf(FakeCompletionSender::class);
 });
+
+it('plays WINDOWS_FOUND with a proposal, windows after the requested arrival and a blocked period', function () {
+    [$request, $runId, $message] = queuedPart1Run();
+
+    playPart1($message);
+
+    $proposal = DB::table('entry_window_proposals')->sole();
+    $windows = DB::table('feasible_windows')->where('proposal_id', $proposal->id)->orderBy('window_start')->get();
+
+    expect($proposal->berthing_request_id)->toBe($request->id)
+        ->and($proposal->status)->toBe('PROPOSED')
+        ->and(part1RunRow($runId)->entry_window_proposal_id)->toBe($proposal->id)
+        ->and($windows)->toHaveCount(3)
+        ->and($windows[0]->window_start)->toBe('2027-03-10 08:00:00')
+        ->and(DB::table('blocked_periods')->where('proposal_id', $proposal->id)->count())->toBe(1)
+        ->and(DB::table('forecast_runs')->sole()->berthing_request_id)->toBe($request->id)
+        ->and(DB::table('tide_prediction_runs')->count())->toBe(1);
+});
+
+it('gives the same windows for the same request every time', function () {
+    [, , $first] = queuedPart1Run();
+    [, , $second] = queuedPart1Run();
+
+    playPart1($first);
+    playPart1($second);
+
+    $starts = DB::table('feasible_windows')->orderBy('id')->pluck('window_start')->all();
+
+    expect(array_slice($starts, 0, 3))->toBe(array_slice($starts, 3, 3));
+});
+
+it('plays NO_FEASIBLE_WINDOW with an empty proposal and the blocked periods linked from the run (DEC-07)', function () {
+    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:NO_FEASIBLE_WINDOW]');
+
+    playPart1($message);
+
+    $proposal = DB::table('entry_window_proposals')->sole();
+
+    expect(part1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => $proposal->id])
+        ->and(DB::table('feasible_windows')->count())->toBe(0)
+        ->and(DB::table('blocked_periods')->where('proposal_id', $proposal->id)->count())->toBe(1)
+        ->and($this->completions->sent()[0])->toMatchArray(['outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => $proposal->id]);
+});
+
+it('plays ENV_DATA_UNAVAILABLE with a run and no proposal', function () {
+    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:ENV_DATA_UNAVAILABLE]');
+
+    playPart1($message);
+
+    expect(part1RunRow($runId))->toMatchArray(['status' => 'DONE', 'outcome' => 'ENV_DATA_UNAVAILABLE', 'entry_window_proposal_id' => null])
+        ->and(DB::table('entry_window_proposals')->count())->toBe(0)
+        ->and($this->completions->sent()[0])->toMatchArray(['status' => 'DONE', 'outcome' => 'ENV_DATA_UNAVAILABLE', 'entry_window_proposal_id' => null]);
+});
+
+it('plays FAILED as a failed run with INTERNAL_ERROR', function () {
+    [, $runId, $message] = queuedPart1Run('MSC Aurora [MOCK:FAILED]');
+
+    playPart1($message);
+
+    expect(part1RunRow($runId))->toMatchArray(['status' => 'FAILED', 'outcome' => null])
+        ->and($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'outcome' => null, 'error_category' => 'INTERNAL_ERROR']);
+});
+
+it('uses the manual forecast run of a MANUAL_DATA job instead of making one', function () {
+    [$request, , $message] = queuedPart1Run();
+    $manual = DB::table('forecast_runs')->insertGetId([
+        'source' => 'MANUAL', 'pull_type' => 'MANUAL', 'provider_rank' => 'MANUAL', 'berthing_request_id' => $request->id,
+        'submitted_by' => $this->staff->id, 'status' => 'SUCCESS', 'pulled_at' => now(),
+        'wind_speed_unit' => 'KNOTS', 'current_speed_unit' => 'KNOTS', 'visibility_unit' => 'NAUTICAL_MILES',
+    ]);
+    $message['payload'] = [...$message['payload'], 'reason' => 'MANUAL_DATA', 'manual_forecast_run_id' => $manual];
+
+    playPart1($message);
+
+    expect(DB::table('forecast_runs')->count())->toBe(1)
+        ->and(DB::table('entry_window_proposals')->sole()->forecast_run_id)->toBe($manual);
+});
