@@ -26,6 +26,7 @@ class MockWorker
     public const WRITERS = [
         Writers\Part1Writer::class,
         Writers\Part2Writer::class,
+        Writers\EdiWriter::class,
     ];
 
     /**
