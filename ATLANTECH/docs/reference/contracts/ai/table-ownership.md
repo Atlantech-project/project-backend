@@ -38,7 +38,7 @@ The AI creates the rows; the Backend changes only what is listed.
 | `containers` | AI (new container numbers only, DEC-08) | INSERT: w_edi | Nothing | All workers |
 | `demand_forecast_slots` | AI | INSERT: w_part1 | Nothing | All workers |
 | `drift_measurements` | AI (`w_part3`) | INSERT: w_part3 | `notified_at` only | All workers |
-| `ml_model_versions` | AI (`w_part3`): new versions as CHALLENGER (DEC-65) | INSERT (all columns except `status`, `deployed_at`, `retired_at`, `champion_key`): w_part3 | Promotion to CHAMPION and ARCHIVED (`status`, `deployed_at`, `retired_at`), after a human review | All workers |
+| `ml_model_versions` | AI (`w_part3`): new versions as CHALLENGER (DEC-65) | INSERT: w_part3 (every column except `status`, `deployed_at`, `retired_at`, `champion_key`) | Promotion to CHAMPION and ARCHIVED (`status`, `deployed_at`, `retired_at`), after a human review | All workers |
 | `entry_window_proposals` | AI (PROPOSED) | INSERT: w_part1 | CONFIRMED, REJECTED, REPLACED (on C-06) and the confirm / reject columns | All workers |
 | `environment_forecast_points` | AI (SCHEDULED, ON_DEMAND) · Backend (MANUAL) | INSERT: w_part1 | Its own MANUAL rows only | All workers |
 | `evaluation_metrics` | AI (`w_part3`) | INSERT: w_part3 | Nothing | All workers |

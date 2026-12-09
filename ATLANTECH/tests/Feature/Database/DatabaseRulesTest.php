@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * The database itself refuses rows that break the design's rules (P1-B4).
- * A sample of each kind of CHECK is broken on purpose; the name guard keeps all 133 in place.
+ * A sample of each kind of CHECK is broken on purpose; the name guard keeps all 134 in place.
  * Foreign-key checks are off and every test is rolled back, as in SchemaConstraintsTest.
  */
 
