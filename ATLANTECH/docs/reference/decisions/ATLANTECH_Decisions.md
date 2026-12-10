@@ -1,6 +1,6 @@
 # ATLANTECH — Decisions, Conflicts and Open Points
 
-This file lists every decision that must be closed before implementation, every conflict between the source documents, and every open point. Each item has a fixed ID from `DEC-01` to `DEC-64`.
+This file lists every decision that must be closed before implementation, every conflict between the source documents, and every open point. Each item has a fixed ID from `DEC-01` to `DEC-65`.
 
 - **Closing task:** has the same ID as the item and belongs to the owner team. It sits in the sprint where the first task that needs the decision starts, and is closed at that sprint's FRR or earlier.
 - **Status:** `Open` needs a decision by its closing sprint. `Closed` is already settled and kept for reference.
@@ -82,6 +82,7 @@ This file lists every decision that must be closed before implementation, every 
 | DEC-62 | Berthing request limits as Backend `port_settings` keys | Backend Team | Closed | P3-G1 |
 | DEC-63 | Server log of mobile sync events and event history by period | Backend Team | Closed | P5-O2 |
 | DEC-64 | BAPLIE auto-match by vessel and carrier voyage | Leads Council | Closed | P3-H2 |
+| DEC-65 | Part 3 model registry: `w_part3` registers versions, the Backend promotes | Backend Team | Closed | DEC-65 |
 
 ## Backend–AI integration decisions
 
@@ -304,7 +305,7 @@ This file lists every decision that must be closed before implementation, every 
 | `w_yard` | `queue:yard` | `yard_placement_items` | `yard_runs` (`status`, `outcome`, `error_category`, `result_detail`, `worker_version`, `started_at`, `finished_at`) · `terminal_recommendations` (`lifecycle_status`, `confidence`, `rationale_template_id`, `rationale_params`, `failure_reason`) |
 | `w_edi` | `queue:edi` (parse and BAPLIE correction) | `baplie_parse_issues` · `containers` (new numbers only) · `container_manifest_entries` | `baplie_parse_runs` (`status`, `outcome`, `error_category`, `retry_count`, `container_count`, `result_detail`, `worker_version`, `started_at`, `finished_at`) · `baplie_files` (`parse_status`, `staged_payload`) · `vessels` (`flag_state`, only when NULL; `call_sign` removed by DEC-64) |
 | `w_validate` | `queue:validate` (override and yard-adjustment validation) | — | — |
-| `w_part3` | Part 3 scheduler (host per DEC-31) | `evaluation_metrics` · `drift_measurements` | — |
+| `w_part3` | Part 3 scheduler (host per DEC-31) | `evaluation_metrics` · `drift_measurements` · `ml_model_versions` (column-level, no `status`, `deployed_at`, `retired_at`: CHALLENGER rows only, DEC-65) | — |
 
 **Update 2026-10-28:** `retry_count` added to `w_edi` on `baplie_parse_runs` so the grants match CT-15 v1.1, which lists it among the AI columns (backend `feature/CT-15-edi-retry-count`). The full matrix, generated from the grants script, is `contracts/ai/table-ownership.md` (CT-15 output).
 
@@ -318,7 +319,7 @@ This file lists every decision that must be closed before implementation, every 
 - Every `audit_logs` entry, on C-06.
 - Marking stale RUNNING runs as FAILED (sweeper, P3-I2).
 
-**Not in the grants now:** `terminal_recommendations` TIMING / STORAGE_ALLOCATION and `storage_allocation_items` (out of MVP, DEC-55); Part 3 retraining tables (`ml_model_versions`, `retraining_runs`) until retraining is built. Both are added through CT-17.
+**Not in the grants now:** `terminal_recommendations` TIMING / STORAGE_ALLOCATION and `storage_allocation_items` (out of MVP, DEC-55); `retraining_runs` until retraining is built (`ml_model_versions` INSERT was granted to `w_part3` by DEC-65; promotion stays with the Backend). Both are added through CT-17.
 
 **Worker health:** each worker writes a Redis key `worker:{name}:heartbeat` (timestamp, version, queue depth; TTL 60 s). No DB grant is needed.
 
@@ -2050,6 +2051,32 @@ Weekday and month are not inputs: the weekday effect is small (Sunday ≈ 7 % lo
 3. Vessel + voyage, then ETA as a tie-breaker, then the vessel's only open request.
 
 **Recommendation.** Option 1: the voyage is required in `TDT` and present in every sample, the ETA is optional and often empty, and terminal systems key a vessel call on vessel + voyage. Option 3 adds steps that only help when a vessel has two open requests with one voyage, which (2) forbids.
+
+### DEC-65 · Part 3 model registry: `w_part3` registers versions, the Backend promotes
+
+| | |
+| --- | --- |
+| Source | AI Team request on AI-070 (Rashwan, 2026-12-09): INT-B6, INT-B7 · DEC-08 · CT-15 · CT-17 |
+| Owner | Backend Team |
+| Status | Closed |
+| Closing task | DEC-65 (backend) |
+| Affects | DEC-08 (grants) · CT-15 (v1.3) · CT-17 (`ml_model_versions.artifact_sha256`) · AI-070 · AI-101 · AI-103 · AI-105 · AIBD-027 · FR-LM-06 |
+| Decision | Closed (2026-12-09): Option B, as the AI Team recommended. (1) `w_part3` gets a column-level INSERT on `ml_model_versions` (`ml_model_id`, `version_no`, `hyperparameters`, `training_window_start`, `training_window_end`, `training_row_count`, `artifact_path`, `artifact_sha256`, `trained_at`) and registers a new trained version, which always takes the default status `CHALLENGER`. It cannot set `status`, `deployed_at` or `retired_at` and gets no UPDATE there, so it cannot insert or make a CHAMPION. (2) The Backend promotes a version to `CHAMPION` and archives the previous one (`ARCHIVED`, `retired_at`) in one transaction, after a human review. This is built with the retraining review (AIBD-027, FR-LM-06, post-MVP); until then the CHAMPION comes from the seed. (3) New nullable column `ml_model_versions.artifact_sha256` CHAR(64), lower-case hex (`chk_mlv_sha256`), written by the worker on INSERT. (4) Phase 1 rule-based methods get no version rows; the Backend does not rely on them. `retraining_runs` stays out of the worker grants until retraining is built. |
+
+<div dir="rtl">
+
+**القصة.** فريق الـ AI خلّص تحميل الموديل الشغّال (CHAMPION) في AI-070. لكن بعد إعادة التدريب، مفيش طريقة يسجّلوا بيها نسخة جديدة، لأن `w_part3` ملوش أي صلاحية كتابة على `ml_model_versions` (DEC-08 أجّلها لحد ما إعادة التدريب تتبني). وكمان محتاجين نحدد مين اللي يرقّي النسخة لـ CHAMPION.
+
+</div>
+
+**Topic.** Retraining (AI-101, AI-103, AI-105) must record new model versions, and someone must promote one to CHAMPION. DEC-08 left Part 3 retraining tables out of the worker grants until retraining is built. Promotion must archive the old CHAMPION and set the new one in one transaction (`champion_key` is unique per model; `chk_mlv_champion_deployed` needs `deployed_at`).
+
+**Options:**
+
+1. Option A: `w_part3` inserts and promotes (INSERT plus UPDATE on `status`, `deployed_at`, `retired_at`). Needs a written exception to DEC-08, and the human review must be enforced in the worker.
+2. Option B: `w_part3` inserts CHALLENGER rows only; the Backend promotes after a human review. Fits DEC-08 ("workers insert new rows; the Backend retires old ones").
+
+**Recommendation.** Option B (AI Team and Backend), plus the optional `artifact_sha256` column so the artefact hash lives in the database instead of a sidecar file only.
 
 ## AI task decisions
 

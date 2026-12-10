@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 566-590 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 567-591 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-18 · C-05 · Validation
 
 | | |

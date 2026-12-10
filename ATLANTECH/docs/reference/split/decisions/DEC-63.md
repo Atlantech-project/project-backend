@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 2000-2025 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 2001-2026 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-63 · Server log of mobile sync events and event history by period
 
 | | |
