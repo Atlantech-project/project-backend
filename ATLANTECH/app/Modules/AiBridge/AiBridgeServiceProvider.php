@@ -5,6 +5,7 @@ namespace App\Modules\AiBridge;
 use App\Modules\AiBridge\Completion\CompletionHandlers;
 use App\Modules\AiBridge\Completion\CompletionValidator;
 use App\Modules\AiBridge\Completion\ValidationCompletionHandler;
+use App\Modules\AiBridge\Console\ConsumeAiResults;
 use App\Modules\AiBridge\Console\CreateWorkerAccounts;
 use App\Modules\AiBridge\Console\GenerateContractsSchema;
 use App\Modules\AiBridge\Console\PollAiResults;
@@ -32,7 +33,7 @@ class AiBridgeServiceProvider extends ServiceProvider
         $this->app->make(CompletionHandlers::class)->register(CompletionJobType::Validation, ValidationCompletionHandler::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, PollAiResults::class, SweepAiRuns::class]);
+            $this->commands([ConsumeAiResults::class, CreateWorkerAccounts::class, GenerateContractsSchema::class, PollAiResults::class, SweepAiRuns::class]);
         }
     }
 }
