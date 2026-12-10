@@ -2,9 +2,14 @@
 
 namespace App\Modules\AiBridge;
 
+use App\Modules\AiBridge\Completion\CompletionHandlers;
+use App\Modules\AiBridge\Completion\CompletionValidator;
+use App\Modules\AiBridge\Completion\ValidationCompletionHandler;
 use App\Modules\AiBridge\Console\CreateWorkerAccounts;
 use App\Modules\AiBridge\Console\GenerateContractsSchema;
+use App\Modules\AiBridge\Console\PollAiResults;
 use App\Modules\AiBridge\Console\SweepAiRuns;
+use App\Modules\AiBridge\Enums\CompletionJobType;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\AiBridge\Publishing\EnvelopeValidator;
 use Illuminate\Support\ServiceProvider;
@@ -18,12 +23,16 @@ class AiBridgeServiceProvider extends ServiceProvider
     {
         $this->app->singleton(EnvelopeValidator::class);
         $this->app->singleton(AiJobPublisher::class);
+        $this->app->singleton(CompletionValidator::class);
+        $this->app->singleton(CompletionHandlers::class);
     }
 
     public function boot(): void
     {
+        $this->app->make(CompletionHandlers::class)->register(CompletionJobType::Validation, ValidationCompletionHandler::class);
+
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, SweepAiRuns::class]);
+            $this->commands([CreateWorkerAccounts::class, GenerateContractsSchema::class, PollAiResults::class, SweepAiRuns::class]);
         }
     }
 }

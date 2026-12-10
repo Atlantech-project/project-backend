@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // P3-I2. The overlap lock expires after 5 minutes, so a killed sweep does not stop the sweeper for a day.
 Schedule::command('ai:sweep-runs')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();
+
+// P3-I3. The completion poller: finished runs and drift rows whose C-06 never arrived (CT-14).
+Schedule::command('ai:poll-results')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();
