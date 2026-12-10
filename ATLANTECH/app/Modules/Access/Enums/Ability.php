@@ -14,6 +14,9 @@ enum Ability: string
     // Port picture (Office User)
     case PortStateRead = 'port-state.read';
 
+    // Live updates on the dashboard (CT-05 `GET /api/v1/events`, P3-I4)
+    case EventsRead = 'events.read';
+
     // Admin area
     case UsersManage = 'users.manage';
     case DevicesManage = 'devices.manage';

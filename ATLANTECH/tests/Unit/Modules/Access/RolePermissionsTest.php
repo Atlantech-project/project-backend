@@ -16,6 +16,7 @@ function expectedRoleMatrix(): array
 
     return [
         'port-state.read' => $office,
+        'events.read' => $office,
         'users.manage' => ['PORT_GM'],
         'devices.manage' => ['PORT_GM'],
         'audit.read' => ['PORT_GM'],
@@ -49,7 +50,7 @@ function expectedRoleMatrix(): array
 
 it('lists every ability in the expected table and nothing else', function () {
     expect(array_keys(expectedRoleMatrix()))->toEqualCanonicalizing(array_map(fn (Ability $a) => $a->value, Ability::cases()))
-        ->and(Ability::cases())->toHaveCount(29)
+        ->and(Ability::cases())->toHaveCount(30)
         ->and(Role::cases())->toHaveCount(12);
 });
 
@@ -82,7 +83,7 @@ it('grants every ability to at least one role', function () {
 });
 
 it('gives the marine safety officer the port picture and the safety limits, port-wide (FR-MD-14, Q7 reversed)', function () {
-    expect(RolePermissions::abilitiesFor(Role::MarineSafetyOfficer))->toBe([Ability::PortStateRead, Ability::SafetyConstraintsManage])
+    expect(RolePermissions::abilitiesFor(Role::MarineSafetyOfficer))->toBe([Ability::PortStateRead, Ability::EventsRead, Ability::SafetyConstraintsManage])
         ->and(Role::MarineSafetyOfficer->isTerminalScoped())->toBeFalse()
         ->and(Role::MarineSafetyOfficer->isFieldRole())->toBeFalse();
 });
