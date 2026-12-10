@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Generated, never written: `champion_key`.
  */
 #[Table(name: 'ml_model_versions', timestamps: false)]
-#[Fillable(['ml_model_id', 'version_no', 'status', 'hyperparameters', 'training_window_start', 'training_window_end', 'training_row_count', 'artifact_path', 'trained_at', 'deployed_at', 'retired_at'])]
+#[Fillable(['ml_model_id', 'version_no', 'status', 'hyperparameters', 'training_window_start', 'training_window_end', 'training_row_count', 'artifact_path', 'artifact_sha256', 'trained_at', 'deployed_at', 'retired_at'])]
 #[UseFactory(MlModelVersionFactory::class)]
 class MlModelVersion extends Model
 {

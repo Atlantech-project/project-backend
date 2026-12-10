@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 986-1038 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 987-1039 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-28 · Definition of moves
 
 | | |

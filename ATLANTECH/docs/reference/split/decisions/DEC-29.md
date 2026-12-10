@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1040-1116 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1041-1117 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-29 · Yard recommendation method, objective and confidence
 
 | | |
