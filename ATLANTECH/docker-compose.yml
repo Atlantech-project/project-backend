@@ -1,6 +1,6 @@
 # Daily development (PHP runs in Herd):    docker compose up -d                  -> mysql, redis
-# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, scheduler, nginx on http://localhost:8000
-# In daily development run the scheduler yourself: php artisan schedule:work
+# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, scheduler, ai-consumer, nginx on http://localhost:8000
+# In daily development run the scheduler and the AI completion consumer yourself: php artisan schedule:work · php artisan ai:consume-results
 # Database browser when needed:            docker compose --profile tools up -d  -> + phpMyAdmin on http://localhost:8080
 # Published ports listen on 127.0.0.1 only: MySQL (empty root password) and Redis (no password) are for this machine.
 # A shared dev server or deployment (DEC-47, P6-R6) must set real passwords before exposing anything.
@@ -60,6 +60,25 @@ services:
         pull_policy: never
         restart: unless-stopped
         command: ["php", "artisan", "schedule:work"]
+        env_file:
+            - path: .env
+              required: false
+        environment:
+            DB_HOST: mysql
+            REDIS_HOST: redis
+        depends_on:
+            mysql: { condition: service_healthy }
+            redis: { condition: service_healthy }
+            app: { condition: service_started }
+
+    # The AI completion consumer (P3-I3): BLPOP on queue:ai-results. It exits after an hour (--max-time) and Docker starts a
+    # fresh one; the production supervisor is P6-R6. Same image as app.
+    ai-consumer:
+        profiles: [server]
+        image: atlantech-app:local
+        pull_policy: never
+        restart: unless-stopped
+        command: ["php", "artisan", "ai:consume-results", "--max-time=3600"]
         env_file:
             - path: .env
               required: false

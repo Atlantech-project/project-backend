@@ -17,6 +17,14 @@ php artisan schedule:work
 
 The Docker `server` profile starts it as the `scheduler` service.
 
+Run the AI completion consumer (P3-I3) in another terminal; it reads the workers' completion messages from `queue:ai-results`. Without it, results still arrive through the poller (`ai:poll-results`, scheduled above), but up to 35 s late:
+
+```bash
+php artisan ai:consume-results
+```
+
+The Docker `server` profile starts it as the `ai-consumer` service.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
