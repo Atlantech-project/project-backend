@@ -43,6 +43,25 @@ final readonly class SseAudience
     }
 
     /**
+     * True when the viewer may receive the event: the user it is addressed to, or a receiver role that reaches its terminal.
+     * A terminal-scoped viewer gets an event of another terminal never; a port-wide viewer gets every terminal (CT-05 §4).
+     */
+    public function allows(SseViewer $viewer): bool
+    {
+        if ($this->userId !== null) {
+            return $this->userId === $viewer->userId;
+        }
+
+        if ($viewer->role === null || ! in_array($viewer->role, $this->roles, true)) {
+            return false;
+        }
+
+        return $this->terminalId === null
+            || ! $viewer->terminalScoped
+            || in_array($this->terminalId, $viewer->terminalIds, true);
+    }
+
+    /**
      * @return array{roles: list<string>, terminal_id: int|null, user_id: int|null}
      */
     public function toArray(): array
