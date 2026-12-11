@@ -9,6 +9,7 @@ use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Shared\Models\AuditLog;
 use App\Modules\Shared\Support\ManifestCompletenessCheck;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Validation\ValidationException;
 
 /*
@@ -44,7 +45,7 @@ function manifestLine(BerthingRequest $request, BaplieFileStatus $fileStatus, ar
     ]);
 }
 
-function gate(BerthingRequest $request): void
+function assertManifestGate(BerthingRequest $request): void
 {
     app(ManifestCompletenessCheck::class)->assertComplete($request->id);
 }
@@ -54,20 +55,20 @@ test('the container resolves the gate to the BAPLIE implementation', function ()
 });
 
 test('a request with no ACTIVE file passes', function () {
-    expect(fn () => gate($this->request))->not->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->not->toThrow(ValidationException::class);
 });
 
 test('an ACTIVE file whose lines are all complete passes', function () {
     manifestLine($this->request, BaplieFileStatus::Active);
 
-    expect(fn () => gate($this->request))->not->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->not->toThrow(ValidationException::class);
 });
 
 test('a line without full_empty refuses with the manifest message', function () {
     manifestLine($this->request, BaplieFileStatus::Active, ['full_empty' => null]);
 
     try {
-        gate($this->request);
+        assertManifestGate($this->request);
         $this->fail('The gate should have refused.');
     } catch (ValidationException $exception) {
         expect($exception->errors())->toBe(['manifest' => ['errors.berthing_requests.manifest_incomplete']]);
@@ -77,7 +78,7 @@ test('a line without full_empty refuses with the manifest message', function () 
 test('a line without port_of_discharge refuses', function () {
     manifestLine($this->request, BaplieFileStatus::Active, ['port_of_discharge' => null]);
 
-    expect(fn () => gate($this->request))->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->toThrow(ValidationException::class);
 });
 
 test('one incomplete line among complete ones refuses', function () {
@@ -86,13 +87,13 @@ test('one incomplete line among complete ones refuses', function () {
         'baplie_file_id' => $line->baplie_file_id, 'full_empty' => ContainerManifestEntryFullEmpty::Empty, 'port_of_discharge' => null,
     ]);
 
-    expect(fn () => gate($this->request))->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->toThrow(ValidationException::class);
 });
 
 test('incomplete lines of files that are not ACTIVE do not count', function (BaplieFileStatus $status) {
     manifestLine($this->request, $status, ['full_empty' => null, 'port_of_discharge' => null]);
 
-    expect(fn () => gate($this->request))->not->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->not->toThrow(ValidationException::class);
 })->with([
     'staged' => BaplieFileStatus::Staged,
     'replaced' => BaplieFileStatus::Replaced,
@@ -102,13 +103,17 @@ test('incomplete lines of files that are not ACTIVE do not count', function (Bap
 test('incomplete lines of another request do not count', function () {
     manifestLine(BerthingRequest::factory()->create(), BaplieFileStatus::Active, ['full_empty' => null]);
 
-    expect(fn () => gate($this->request))->not->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->not->toThrow(ValidationException::class);
 });
 
 test('the gate writes no audit row', function () {
     manifestLine($this->request, BaplieFileStatus::Active, ['full_empty' => null]);
     $before = AuditLog::query()->count();
 
-    expect(fn () => gate($this->request))->toThrow(ValidationException::class);
+    expect(fn () => assertManifestGate($this->request))->toThrow(ValidationException::class);
     expect(AuditLog::query()->count())->toBe($before);
+});
+
+test('the refusal key has a translation', function () {
+    expect(Lang::has('errors.berthing_requests.manifest_incomplete'))->toBeTrue();
 });
