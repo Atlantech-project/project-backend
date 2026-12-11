@@ -17,6 +17,7 @@ use App\Modules\Access\Http\Controllers\UserDeviceController;
 use App\Modules\Access\Http\Controllers\UserRoleController;
 use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
 use App\Modules\Baplie\Http\Controllers\BaplieFileController;
+use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
@@ -175,6 +176,10 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
+    Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
+    Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');
+    Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
+    Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
     Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
