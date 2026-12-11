@@ -140,6 +140,7 @@ return [
         'illegal_transition' => 'This action is not allowed while the berthing request is in its current status.',
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
+        'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
     ],
     'baplie_files' => [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
