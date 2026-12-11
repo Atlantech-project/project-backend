@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.26.0'
+  version: '1.27.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -3881,6 +3881,59 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/customs-approval:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsCustomsApproval
+      summary: Record customs approval and start the entry-window calculation
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `PRELIMINARY_APPROVED` to `CUSTOMS_APPROVED` (FR-EW-01, FR-EW-02): in the same transaction a Part 1 run is created `QUEUED`, and its C-01 job is sent to the AI after the commit. The answer is 202; the result arrives by SSE (`REQUEST_STATUS_CHANGED` now, then `ENTRY_WINDOW_READY` or `RUN_FAILED`).
+        422 on `manifest` (`errors.berthing_requests.manifest_incomplete`) while a line of the request's ACTIVE BAPLIE file has no full or empty status or no port of discharge; a request with no ACTIVE file passes. Any other status is 409 CONFLICT, and a stale `version` is 409 VERSION_CONFLICT.
+        A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestVersion'
+      responses:
+        '202':
+          description: The request with its new `version` and its `status_history`, and the queued Part 1 run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomsApprovalAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '409 CONFLICT (`errors.berthing_requests.illegal_transition`) when the request is not `PRELIMINARY_APPROVED`, or 409 VERSION_CONFLICT for a stale `version`.'
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/return:
     post:
       tags: [Berthing]
@@ -6814,6 +6867,25 @@ components:
         version:
           type: string
           example: '2026-11-27T10:15:04.123456Z'
+    CustomsApprovalAccepted:
+      description: The answer to customs approval (P3-I7).
+      allOf:
+        - $ref: '#/components/schemas/BerthingRequest'
+        - type: object
+          required: [part1_run]
+          properties:
+            part1_run:
+              type: object
+              required: [id, status, queued_at]
+              properties:
+                id:
+                  type: integer
+                  description: '`part1_runs.id`; P4-J1 reads its result.'
+                status:
+                  type: string
+                  enum: [QUEUED]
+                queued_at:
+                  $ref: '#/components/schemas/DateTime'
     BerthingRequest:
       type: object
       required: [id, status, source, requested_terminal_id, requested_eta, arrival_draft, departure_draft, previous_port, next_port, block_coefficient, gross_tonnage, deadweight_tonnes, loading_container_count, egmsw_trip_number, carrier_voyage_number, submitted_by, created_at, version, vessel, cargo]
