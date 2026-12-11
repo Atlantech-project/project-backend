@@ -9,6 +9,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A BAPLIE file (P3-H1, P-31). `storage_path` (internal) and `staged_payload` (commercially sensitive) are never sent.
+ * `uploader`, `vessel`, `latest_parse_run` and `issue_counts` (P3-H4) are present when loaded: the list and the single file
+ * load them, the upload and the withdraw do not.
  *
  * @mixin BaplieFile
  */
@@ -30,6 +32,24 @@ class BaplieFileResource extends JsonResource
             'uploaded_by' => (int) $this->uploaded_by,
             'uploaded_at' => $this->uploaded_at,
             'version' => VersionToken::of($this->resource),
+            'uploader' => $this->whenLoaded('uploadedBy', fn (): array => ['id' => $this->uploadedBy->id, 'name' => $this->uploadedBy->name]),
+            'vessel' => $this->whenLoaded('vessel', fn (): array => [
+                'id' => $this->vessel->id,
+                'imo_number' => $this->vessel->imo_number,
+                'name' => $this->vessel->name,
+            ]),
+            'latest_parse_run' => $this->whenLoaded('latestParseRun', fn (): ?array => $this->latestParseRun === null ? null : [
+                'status' => $this->latestParseRun->status,
+                'outcome' => $this->latestParseRun->outcome,
+                'error_category' => $this->latestParseRun->error_category,
+                'container_count' => $this->latestParseRun->container_count,
+                'queued_at' => $this->latestParseRun->queued_at,
+                'finished_at' => $this->latestParseRun->finished_at,
+            ]),
+            'issue_counts' => $this->when(array_key_exists('error_issues_count', $this->resource->getAttributes()), fn (): array => [
+                'error' => (int) $this->error_issues_count,
+                'warning' => (int) $this->warning_issues_count,
+            ]),
         ];
     }
 }

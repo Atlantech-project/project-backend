@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Exactly one ACTIVE file per request (active_request_key). Replacing a revision: old ACTIVE -> REPLACED, new -> ACTIVE, in one transaction. Mistaken upload -> WITHDRAWN.
@@ -111,5 +112,15 @@ class BaplieFile extends Model
     public function baplieParseRuns(): HasMany
     {
         return $this->hasMany(BaplieParseRun::class, 'baplie_file_id');
+    }
+
+    /**
+     * The newest run of the file (the highest id): what P-31 shows as the parse state (P3-H4).
+     *
+     * @return HasOne<BaplieParseRun, $this>
+     */
+    public function latestParseRun(): HasOne
+    {
+        return $this->hasOne(BaplieParseRun::class, 'baplie_file_id')->latestOfMany();
     }
 }
