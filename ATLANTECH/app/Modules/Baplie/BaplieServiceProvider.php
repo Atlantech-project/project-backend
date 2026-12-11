@@ -9,6 +9,8 @@ use App\Modules\Baplie\Completion\BaplieParseCompletionHandler;
 use App\Modules\Baplie\Events\BaplieParseFinished;
 use App\Modules\Baplie\Listeners\PublishBaplieParsed;
 use App\Modules\Baplie\Listeners\PublishBaplieRunFailed;
+use App\Modules\Baplie\Services\ActiveManifestCompleteness;
+use App\Modules\Shared\Support\ManifestCompletenessCheck;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +19,11 @@ use Illuminate\Support\ServiceProvider;
  */
 class BaplieServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(ManifestCompletenessCheck::class, ActiveManifestCompleteness::class);
+    }
+
     public function boot(): void
     {
         $this->app->make(CompletionHandlers::class)->register(CompletionJobType::BaplieParse, BaplieParseCompletionHandler::class);
