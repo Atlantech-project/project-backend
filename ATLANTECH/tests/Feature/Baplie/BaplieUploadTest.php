@@ -1,7 +1,11 @@
 <?php
 
 use App\Modules\Access\Enums\Role;
+use App\Modules\AiBridge\Enums\AiJobType;
+use App\Modules\AiBridge\Models\AiJobDispatch;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
+use App\Modules\AiBridge\Publishing\EnvelopeValidator;
+use App\Modules\AiBridge\Testing\FakeAiJobPublisher;
 use App\Modules\Baplie\Enums\BaplieFileParseStatus;
 use App\Modules\Baplie\Enums\BaplieFileStatus;
 use App\Modules\Baplie\Models\BaplieFile;
@@ -20,7 +24,7 @@ use Illuminate\Testing\TestResponse;
 /*
  * P3-H1 `POST /baplie-files` (FR-BQ-01, FR-BQ-03, CT-12): the file on the `baplie` volume, the STAGED / PENDING row and its
  * QUEUED parse run in one transaction, the duplicate rule on `live_hash_key`, one parse at a time per request, and no
- * orphan file after a refusal. Rolled back after each test.
+ * orphan file after a refusal. P3-H3: one C-04 job per accepted upload, sent after the commit. Rolled back after each test.
  */
 
 const BAPLIE_CONTENT = "UNB+UNOA:2+SENDER+RECEIVER+261201:0800+1'\nUNH+1+BAPLIE:D:95B:UN:SMDG22'";
@@ -28,6 +32,7 @@ const UPLOAD_NOW = '2026-12-01T08:00:00Z';
 
 beforeEach(function () {
     useSchemaDatabase();
+    useTestingTransactionManager();
     DB::beginTransaction();
     config(['sanctum.stateful' => ['localhost:5173']]);
     $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/', 'Accept' => 'application/json']);
@@ -108,10 +113,54 @@ it('creates a QUEUED parse run with source FILE and audits both rows', function 
         ->toBe(['baplie_files', 'baplie_parse_runs']);
 });
 
-it('sends no AI job (the C-04 job is P3-H3)', function () {
+it('sends one BAPLIE_PARSE job for the new parse run', function () {
     baplieUpload()->assertCreated();
 
-    $this->publisher->assertNothingPublished();
+    $baplieFile = BaplieFile::query()->sole();
+    $parseRun = BaplieParseRun::query()->sole();
+    $messages = $this->publisher->published(AiJobType::BaplieParse);
+
+    expect($messages)->toHaveCount(1)
+        ->and($messages[0]['run_id'])->toBe($parseRun->id)
+        ->and($messages[0]['triggered_by_user_id'])->toBe($this->staff->id)
+        ->and($messages[0]['payload'])->toEqual(['baplie_file_id' => $baplieFile->id, 'source' => 'FILE'])
+        ->and(AiJobDispatch::query()->sole()->send_count)->toBe(1);
+});
+
+it('sends the job only after the upload has committed', function () {
+    $publisher = new class(app(EnvelopeValidator::class)) extends FakeAiJobPublisher
+    {
+        public ?int $transactionLevelAtPush = null;
+
+        protected function push(string $queue, string $message): void
+        {
+            $this->transactionLevelAtPush = DB::transactionLevel();
+        }
+    };
+    app()->instance(AiJobPublisher::class, $publisher);
+
+    baplieUpload()->assertCreated();
+
+    // Level 1 is the test's own transaction: the upload's transaction is already closed.
+    expect($publisher->transactionLevelAtPush)->toBe(1);
+});
+
+it('still answers 201 and keeps the job for the sweeper when it cannot be sent', function () {
+    app()->instance(AiJobPublisher::class, new class(app(EnvelopeValidator::class)) extends FakeAiJobPublisher
+    {
+        protected function push(string $queue, string $message): void
+        {
+            throw new RuntimeException('Redis is down');
+        }
+    });
+
+    baplieUpload()->assertCreated();
+
+    expect(BaplieParseRun::query()->sole()->status->value)->toBe('QUEUED');
+    Storage::disk('baplie')->assertExists(BaplieFile::query()->sole()->storage_path);
+    $dispatch = AiJobDispatch::query()->sole();
+    expect($dispatch->send_count)->toBe(0)
+        ->and($dispatch->last_error)->toBe('Redis is down');
 });
 
 it('refuses the same file for the same request with 409, audited, and keeps the earlier file', function () {
@@ -131,6 +180,7 @@ it('refuses the same file for the same request with 409, audited, and keeps the 
         ->and($rejected->entity_id)->toBe($this->berthingRequest->id)
         ->and($rejected->after_state['reason'])->toBe('duplicate_file');
     Storage::disk('baplie')->assertExists($earlier->storage_path);
+    $this->publisher->assertNothingPublished();
 });
 
 it('reports a duplicate of the pending file as a duplicate', function () {
@@ -167,6 +217,7 @@ it('refuses a new file while another file of the request waits for its parse wit
 
     expect(BaplieFile::query()->count())->toBe(1)
         ->and(Storage::disk('baplie')->allFiles())->toBe([]);
+    $this->publisher->assertNothingPublished();
 });
 
 it('does not count a withdrawn pending file as waiting for its parse', function () {
@@ -197,6 +248,7 @@ it('maps a unique-index race on the live hash to the same 409', function () {
         ->assertJsonPath('detail', __('errors.baplie_files.duplicate_file'));
 
     expect(Storage::disk('baplie')->allFiles())->toBe([]);
+    $this->publisher->assertNothingPublished();
 });
 
 it('deletes the stored file when the transaction fails', function () {
@@ -207,6 +259,7 @@ it('deletes the stored file when the transaction fails', function () {
     expect(fn () => baplieUpload())->toThrow(RuntimeException::class, 'database down')
         ->and(BaplieFile::query()->count())->toBe(0)
         ->and(Storage::disk('baplie')->allFiles())->toBe([]);
+    $this->publisher->assertNothingPublished();
 });
 
 it('keeps a file that an earlier withdrawn copy still uses when the upload is refused as parse pending', function () {
@@ -276,6 +329,7 @@ it('refuses a closed request with 422 and stores nothing', function (BerthingReq
     expect($response->json('errors.berthing_request_id'))->toBe(['errors.baplie_files.request_closed'])
         ->and(BaplieFile::query()->count())->toBe(0)
         ->and(Storage::disk('baplie')->allFiles())->toBe([]);
+    $this->publisher->assertNothingPublished();
 })->with([
     'completed' => [BerthingRequestStatus::Completed],
     'rejected' => [BerthingRequestStatus::Rejected],

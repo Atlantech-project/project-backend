@@ -23,7 +23,7 @@ use Throwable;
 /**
  * Uploading a BAPLIE file (P3-H1, FR-BQ-01, FR-BQ-03, CT-12): the file goes on the `baplie` volume at
  * `{berthing_request_id}/{sha256}.{ext}`, then the `baplie_files` row (STAGED, PENDING), its QUEUED parse run and their
- * audit rows are stored in one transaction, or none of them. The C-04 job is sent after commit by P3-H3.
+ * audit rows are stored in one transaction, or none of them. The C-04 job is stored with them and pushed after the commit (P3-H3).
  */
 class BaplieUploadService
 {
@@ -37,11 +37,14 @@ class BaplieUploadService
         BerthingRequestStatus::PlanCancelled,
     ];
 
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly BaplieParseQueue $parseQueue,
+    ) {}
+
     private const string DUPLICATE_FILE = 'duplicate_file';
 
     private const string PARSE_PENDING = 'parse_pending';
-
-    public function __construct(private readonly AuditService $audit) {}
 
     /**
      * @param  string  $route  Method and path of the request, for the audit row of a refusal.
@@ -119,6 +122,8 @@ class BaplieUploadService
 
         $this->audit->recordCreated($baplieFile->refresh(), $actor->id);
         $this->audit->recordCreated($parseRun->refresh(), $actor->id);
+
+        $this->parseQueue->queueUploaded($parseRun);
 
         return $baplieFile;
     }
