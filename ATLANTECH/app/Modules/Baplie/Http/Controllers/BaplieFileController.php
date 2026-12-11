@@ -14,6 +14,7 @@ use App\Modules\Baplie\Http\Resources\BaplieParseIssueCollection;
 use App\Modules\Baplie\Models\BaplieFile;
 use App\Modules\Baplie\Services\BaplieUploadService;
 use App\Modules\Baplie\Services\BaplieWithdrawService;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 
@@ -23,6 +24,9 @@ use Illuminate\Http\JsonResponse;
  */
 class BaplieFileController extends Controller
 {
+    /** What P-31 shows of a file besides its own columns (P3-H4). */
+    private const array DETAIL_RELATIONS = ['uploadedBy', 'vessel', 'latestParseRun'];
+
     public function __construct(
         private readonly BaplieUploadService $uploads,
         private readonly BaplieWithdrawService $withdrawals,
@@ -53,7 +57,7 @@ class BaplieFileController extends Controller
      */
     public function show(BaplieFile $baplieFile): BaplieFileResource
     {
-        return new BaplieFileResource($this->withDetail(BaplieFile::query())->findOrFail($baplieFile->id));
+        return new BaplieFileResource($baplieFile->load(self::DETAIL_RELATIONS)->loadCount(self::issueCounts()));
     }
 
     /**
@@ -93,12 +97,20 @@ class BaplieFileController extends Controller
      */
     private function withDetail(Builder $query): Builder
     {
-        return $query
-            ->with(['uploadedBy', 'vessel', 'latestParseRun'])
-            ->withCount([
-                'baplieParseIssues as error_issues_count' => fn ($issues) => $issues->where('severity', BaplieParseIssueSeverity::Error),
-                'baplieParseIssues as warning_issues_count' => fn ($issues) => $issues->where('severity', BaplieParseIssueSeverity::Warning),
-            ]);
+        return $query->with(self::DETAIL_RELATIONS)->withCount(self::issueCounts());
+    }
+
+    /**
+     * The number of errors and warnings of a file, read by `issue_counts` in the resource.
+     *
+     * @return array<string, Closure>
+     */
+    private static function issueCounts(): array
+    {
+        return [
+            'baplieParseIssues as error_issues_count' => fn ($issues) => $issues->where('severity', BaplieParseIssueSeverity::Error),
+            'baplieParseIssues as warning_issues_count' => fn ($issues) => $issues->where('severity', BaplieParseIssueSeverity::Warning),
+        ];
     }
 
     /**
