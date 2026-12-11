@@ -47,8 +47,10 @@ class CustomsApproval
             Vessel::query()->sharedLock()->findOrFail($request->vessel_id);
             $locked = VersionToken::lockAndAssert($request, $version);
 
-            // The edge before the gate: a request in another status gets 409 whatever its manifest.
-            if (! $locked->status->canMoveTo(BerthingRequestStatus::CustomsApproved)) {
+            // From PRELIMINARY_APPROVED only (FR-EW-01): `canMoveTo()` would also let ENTRY_WINDOW_CONFIRMED through, which
+            // is the reopen edge (P4-J4, with a reason and REOPEN). Checked before the gate: another status gets 409 whatever
+            // its manifest.
+            if ($locked->status !== BerthingRequestStatus::PreliminaryApproved) {
                 return null;
             }
 
