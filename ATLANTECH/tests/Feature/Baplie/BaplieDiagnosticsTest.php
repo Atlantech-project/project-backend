@@ -373,6 +373,16 @@ describe('GET /berthing-requests/{id}/containers', function () {
         $this->actingAs(makeUserWithRole(Role::TerminalSupervisor), 'web')->getJson($url)->assertForbidden();
     });
 
+    it('refuses the supervisor of the owning terminal, who has no port-state.read', function () {
+        lineOf(activeFile(), [], 'MSCU1234565');
+
+        $response = $this->actingAs(terminalUserOf($this->berthingRequest, Role::TerminalSupervisor), 'web')
+            ->getJson("/api/v1/berthing-requests/{$this->berthingRequest->id}/containers")
+            ->assertForbidden();
+
+        expect($response->getContent())->not->toContain('MSCU1234565');
+    });
+
     it('answers 401, 404 and 422', function () {
         $url = "/api/v1/berthing-requests/{$this->berthingRequest->id}/containers";
 
