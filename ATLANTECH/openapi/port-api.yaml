@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.25.0'
+  version: '1.26.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -4066,6 +4066,65 @@ paths:
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/baplie-files:
+    get:
+      tags: [BAPLIE]
+      operationId: baplieFilesList
+      summary: List BAPLIE files with their parse state
+      description: >-
+        Port Authority Staff only (ability `baplie.manage`; a terminal user is 403). Files newest upload first, withdrawn
+        ones too, each with its uploader, vessel, latest parse run and the number of errors and warnings (P-31, FR-BQ-09).
+        Filters, all optional and combined: `berthing_request_id`, `vessel_id`, `status`, `parse_status`. A bad value is 422.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: berthing_request_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: vessel_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [STAGED, ACTIVE, REPLACED, WITHDRAWN]
+        - name: parse_status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, PARSED, FAILED, QUARANTINED]
+      responses:
+        '200':
+          description: A page of files.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BaplieFile'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
     post:
       tags: [BAPLIE]
       operationId: baplieFilesUpload
@@ -5092,6 +5151,141 @@ paths:
           $ref: '#/components/responses/LicenseReadOnly'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/baplie-files/{baplieFile}:
+    get:
+      tags: [BAPLIE]
+      operationId: baplieFilesShow
+      summary: Read one BAPLIE file
+      description: >-
+        Port Authority Staff only (`baplie.manage`). The same item as the list: uploader, vessel, latest parse run and issue
+        counts. The staged payload is never returned.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: baplieFile
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaplieFile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/baplie-files/{baplieFile}/issues:
+    get:
+      tags: [BAPLIE]
+      operationId: baplieFilesIssues
+      summary: List the parse issues of a BAPLIE file
+      description: >-
+        Port Authority Staff only (`baplie.manage`). The errors and warnings the parser found (P-31, FR-BQ-10), errors
+        first. `message` is the parser's English text, shown as it is. Filter `severity`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: baplieFile
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ERROR, WARNING]
+      responses:
+        '200':
+          description: A page of issues.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BaplieParseIssue'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/berthing-requests/{berthingRequest}/containers:
+    get:
+      tags: [BAPLIE]
+      operationId: berthingRequestContainers
+      summary: List the containers of a request's active BAPLIE file
+      description: >-
+        The manifest lines of the request's `ACTIVE` file by bay, row and tier (P-33); none yet is an empty page. The
+        manifest is commercially sensitive (NFR-SEC-7, AIBD-024): only Port Authority Staff and the terminal the request is
+        for may read it, every other role and any other terminal is 403 and gets no data. `full_empty=MISSING` returns the
+        incomplete lines: no full/empty or no port of discharge (CT-12). `q` is the start of the container number.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: full_empty
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [FULL, EMPTY, MISSING]
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 11
+      responses:
+        '200':
+          description: A page of manifest lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManifestContainer'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/baplie-files/{baplieFile}/withdraw:
     post:
       tags: [BAPLIE]
@@ -6759,6 +6953,157 @@ components:
         version:
           type: string
           description: Opaque version token; send it back with every update.
+        uploader:
+          type: object
+          description: Present on the list and the single file, not on the upload and the withdraw.
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        vessel:
+          type: object
+          description: Present on the list and the single file.
+          required: [id, imo_number, name]
+          properties:
+            id:
+              type: integer
+            imo_number:
+              type: string
+            name:
+              type: string
+        latest_parse_run:
+          type: object
+          nullable: true
+          description: The newest parse run; null before any run. Present on the list and the single file.
+          required: [status, outcome, error_category, container_count, queued_at, finished_at]
+          properties:
+            status:
+              type: string
+              enum: [QUEUED, RUNNING, DONE, FAILED, REPLACED]
+            outcome:
+              type: string
+              nullable: true
+              enum: [PARSED, QUARANTINED, REJECTED]
+            error_category:
+              type: string
+              nullable: true
+              enum: [INVALID_ENVELOPE, PRECONDITION_FAILED, DATA_UNAVAILABLE, CONFIGURATION_ERROR, TIMEOUT, INTERNAL_ERROR]
+            container_count:
+              type: integer
+              nullable: true
+            queued_at:
+              $ref: '#/components/schemas/DateTime'
+            finished_at:
+              type: string
+              format: date-time
+              nullable: true
+        issue_counts:
+          type: object
+          description: Present on the list and the single file.
+          required: [error, warning]
+          properties:
+            error:
+              type: integer
+            warning:
+              type: integer
+    BaplieParseIssue:
+      type: object
+      required: [id, severity, segment_ref, message]
+      properties:
+        id:
+          type: integer
+        severity:
+          type: string
+          enum: [ERROR, WARNING]
+        segment_ref:
+          type: string
+          nullable: true
+        message:
+          type: string
+          description: The parser's English text, shown as it is.
+    ManifestContainer:
+      type: object
+      description: One manifest line. Commercially sensitive.
+      required: [id, baplie_file_id, container_number, size_type, full_empty, weight_kg, imdg_class, reefer_set_temperature, stowage, port_of_load, port_of_discharge, oog]
+      properties:
+        id:
+          type: integer
+        baplie_file_id:
+          type: integer
+        container_number:
+          type: string
+        size_type:
+          type: object
+          required: [code, length_ft, is_high_cube, type_group, is_reefer, teu_factor]
+          properties:
+            code:
+              type: string
+            length_ft:
+              type: integer
+            is_high_cube:
+              type: boolean
+            type_group:
+              type: string
+              enum: [GENERAL, REEFER, TANK, OPEN_TOP, FLAT_RACK, VENTILATED, BULK]
+            is_reefer:
+              type: boolean
+            teu_factor:
+              type: number
+        full_empty:
+          type: string
+          nullable: true
+          enum: [FULL, EMPTY]
+        weight_kg:
+          type: integer
+          nullable: true
+        imdg_class:
+          type: string
+          nullable: true
+        reefer_set_temperature:
+          type: number
+          nullable: true
+        stowage:
+          type: object
+          required: [bay, row, tier]
+          properties:
+            bay:
+              type: integer
+              nullable: true
+            row:
+              type: integer
+              nullable: true
+            tier:
+              type: integer
+              nullable: true
+        port_of_load:
+          type: string
+          nullable: true
+        port_of_discharge:
+          type: string
+          nullable: true
+        oog:
+          type: object
+          nullable: true
+          description: The overhangs in cm; null when the line has none.
+          required: [front_cm, back_cm, right_cm, left_cm, height_cm]
+          properties:
+            front_cm:
+              type: integer
+              nullable: true
+            back_cm:
+              type: integer
+              nullable: true
+            right_cm:
+              type: integer
+              nullable: true
+            left_cm:
+              type: integer
+              nullable: true
+            height_cm:
+              type: integer
+              nullable: true
     WithdrawBaplieFileRequest:
       type: object
       required: [version]
