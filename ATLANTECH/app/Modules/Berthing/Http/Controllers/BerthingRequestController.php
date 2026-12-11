@@ -32,8 +32,8 @@ class BerthingRequestController extends Controller
     /** What a listed or shown request carries: the P-34 columns and the P-36 summary. */
     private const array RELATIONS = ['vessel.vesselType', 'berthingRequestCargos', 'requestedTerminal', 'submittedBy'];
 
-    /** One request also carries its timeline (P-36; lead, P3-G3 Q2). */
-    private const array DETAIL_RELATIONS = [...self::RELATIONS, 'berthingRequestStatusHistories.changedBy'];
+    /** One request also carries its timeline (P-36; lead, P3-G3 Q2). Customs approval answers with it too (P3-I7). */
+    public const array DETAIL_RELATIONS = [...self::RELATIONS, 'berthingRequestStatusHistories.changedBy'];
 
     public function __construct(
         private readonly BerthingRequestService $berthingRequests,
