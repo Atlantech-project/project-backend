@@ -2,6 +2,7 @@
 
 use App\Modules\Access\Enums\Role;
 use App\Modules\AiBridge\Enums\AiJobType;
+use App\Modules\AiBridge\Models\AiJobDispatch;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\AiBridge\Publishing\EnvelopeValidator;
 use App\Modules\AiBridge\Testing\FakeAiJobPublisher;
@@ -122,7 +123,8 @@ it('sends one BAPLIE_PARSE job for the new parse run', function () {
     expect($messages)->toHaveCount(1)
         ->and($messages[0]['run_id'])->toBe($parseRun->id)
         ->and($messages[0]['triggered_by_user_id'])->toBe($this->staff->id)
-        ->and($messages[0]['payload'])->toBe(['baplie_file_id' => $baplieFile->id, 'source' => 'FILE']);
+        ->and($messages[0]['payload'])->toEqual(['baplie_file_id' => $baplieFile->id, 'source' => 'FILE'])
+        ->and(AiJobDispatch::query()->sole()->send_count)->toBe(1);
 });
 
 it('sends the job only after the upload has committed', function () {
@@ -143,8 +145,7 @@ it('sends the job only after the upload has committed', function () {
     expect($publisher->transactionLevelAtPush)->toBe(1);
 });
 
-it('still answers 201 and keeps the QUEUED run when the job cannot be sent', function () {
-    Exceptions::fake();
+it('still answers 201 and keeps the job for the sweeper when it cannot be sent', function () {
     app()->instance(AiJobPublisher::class, new class(app(EnvelopeValidator::class)) extends FakeAiJobPublisher
     {
         protected function push(string $queue, string $message): void
@@ -157,7 +158,9 @@ it('still answers 201 and keeps the QUEUED run when the job cannot be sent', fun
 
     expect(BaplieParseRun::query()->sole()->status->value)->toBe('QUEUED');
     Storage::disk('baplie')->assertExists(BaplieFile::query()->sole()->storage_path);
-    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Redis is down');
+    $dispatch = AiJobDispatch::query()->sole();
+    expect($dispatch->send_count)->toBe(0)
+        ->and($dispatch->last_error)->toBe('Redis is down');
 });
 
 it('refuses the same file for the same request with 409, audited, and keeps the earlier file', function () {

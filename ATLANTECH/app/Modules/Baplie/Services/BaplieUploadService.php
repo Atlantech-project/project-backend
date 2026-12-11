@@ -3,9 +3,6 @@
 namespace App\Modules\Baplie\Services;
 
 use App\Modules\Access\Models\User;
-use App\Modules\AiBridge\Enums\BaplieParseSource;
-use App\Modules\AiBridge\Messages\BaplieParseMessage;
-use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\Baplie\Enums\BaplieFileParseStatus;
 use App\Modules\Baplie\Enums\BaplieFileStatus;
 use App\Modules\Baplie\Enums\BaplieParseRunSource;
@@ -26,7 +23,7 @@ use Throwable;
 /**
  * Uploading a BAPLIE file (P3-H1, FR-BQ-01, FR-BQ-03, CT-12): the file goes on the `baplie` volume at
  * `{berthing_request_id}/{sha256}.{ext}`, then the `baplie_files` row (STAGED, PENDING), its QUEUED parse run and their
- * audit rows are stored in one transaction, or none of them. After the commit the C-04 parse job is sent once (P3-H3).
+ * audit rows are stored in one transaction, or none of them. The C-04 job is stored with them and pushed after the commit (P3-H3).
  */
 class BaplieUploadService
 {
@@ -42,7 +39,7 @@ class BaplieUploadService
 
     public function __construct(
         private readonly AuditService $audit,
-        private readonly AiJobPublisher $publisher,
+        private readonly BaplieParseQueue $parseQueue,
     ) {}
 
     private const string DUPLICATE_FILE = 'duplicate_file';
@@ -126,22 +123,9 @@ class BaplieUploadService
         $this->audit->recordCreated($baplieFile->refresh(), $actor->id);
         $this->audit->recordCreated($parseRun->refresh(), $actor->id);
 
-        DB::afterCommit(fn () => $this->sendParseJob($parseRun, $actor));
+        $this->parseQueue->queueUploaded($parseRun);
 
         return $baplieFile;
-    }
-
-    /**
-     * Asks the EDI parser to read the file (CT-12). Runs after the commit, so a failure is only reported: the upload
-     * is already stored, and its run stays QUEUED for the re-queue sweeper (P3-I2).
-     */
-    private function sendParseJob(BaplieParseRun $parseRun, User $actor): void
-    {
-        try {
-            $this->publisher->publish(BaplieParseMessage::make($parseRun->id, $parseRun->baplie_file_id, BaplieParseSource::File, $actor->id));
-        } catch (Throwable $exception) {
-            report($exception);
-        }
     }
 
     /**
