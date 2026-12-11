@@ -130,7 +130,7 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | [ ] | P3-I1 | Job publisher: JSON envelope v1 pushed with RPUSH on an unprefixed Redis connection; builders for C-01 to C-05 | 1 |  | AIBD-001 to 007 |
 | [ ] | P3-I2 | Run row first: the run row is created in the same transaction as the status change; push after commit; sweeper re-enqueues old QUEUED rows | 1 | P3-I1 | AIBD-012 to 015 |
 | [ ] | P3-I3 | Completion consumer: supervised artisan command on queue:ai-results, one handler per job type; poller safety net; stale RUNNING runs shown as failed with retry | 1.5 | P3-I1 | AIBD-010, AIBD-039 |
-| [ ] | P3-I4 | SSE endpoint for the dashboard, events filtered by role and terminal, within 5 s of commit | 1.5 |  | Blocked: D-06 |
+| [ ] | P3-I4 | SSE endpoint for the dashboard, events filtered by role and terminal, within 5 s of commit | 1.5 | DEC-05 |  |
 | [ ] | P3-I5 | Grants script: one database account per worker; audit_log INSERT and SELECT only | 0.5 |  | AIBD-028 |
 | [ ] | P3-I6 | Mock workers: consume each queue, write contract-shaped rows including failure outcomes, send completion messages | 1.5 | P3-I1 | Replaced in Phase 6 |
 | [ ] | P3-I7 | Customs approval: CUSTOMS_APPROVED, part1_run QUEUED, C-01, answer 202 | 0.5 | P3-G2, P3-I2, P3-H8 | AIBD-001 |

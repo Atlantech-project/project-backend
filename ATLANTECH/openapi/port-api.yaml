@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.24.0'
+  version: '1.25.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -43,6 +43,8 @@ tags:
     description: BAPLIE files uploaded by Port Authority Staff and parsed by the EDI worker (FR-BQ-01 to FR-BQ-04, CT-12).
   - name: Users
     description: User administration, roles and devices for the Port Admin (FR-AC-09 to FR-AC-13).
+  - name: Realtime
+    description: The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05).
 paths:
   /api/v1/auth/login:
     post:
@@ -417,6 +419,50 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/events:
+    get:
+      tags: [Realtime]
+      operationId: eventsStream
+      summary: Live update stream for the dashboard
+      description: >-
+        A Server-Sent Events stream (CT-05) for the web office roles (ability `events.read`). Each event says only that
+        something changed (`entity`, `id`, `at` and the fields CT-05 §5 lists); the client fetches the details over REST.
+        Events are filtered by role and, for terminal-scoped users, by terminal, and arrive within 5 s of the commit. The
+        server sends `retry: 3000`, a `: ping` comment every 15 s when idle, and closes the stream after 10 minutes; the
+        browser reconnects with `Last-Event-ID` and gets the missed events of the last hour, or one `RESYNC` when they cannot
+        be replayed. A refusal happens before the stream opens. A read, so it is allowed in every licence mode.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The `id` of the last event the client received. Opaque; sent by `EventSource` on reconnect.
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: The event stream. See CT-05 for the event names and their `data`.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                retry: 3000
+
+                id: 1762077734000-1
+                event: RECOMMENDATION_READY
+                data: {"entity":"berthing_request","id":1550,"recommendation_id":880,"status":"RECOMMENDATION_GENERATED","at":"2026-11-02T10:02:14.123456Z"}
+
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: 403 ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED or FORBIDDEN (no `events.read`, for example the field roles).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/users:
     get:
       tags: [Users]
