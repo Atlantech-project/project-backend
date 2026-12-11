@@ -2,6 +2,7 @@
 
 namespace App\Modules\Baplie\Models;
 
+use App\Modules\Baplie\Enums\BaplieFileStatus;
 use App\Modules\Baplie\Enums\ContainerManifestEntryFullEmpty;
 use App\Modules\MasterData\Models\Container;
 use App\Modules\MasterData\Models\ImdgClass;
@@ -9,6 +10,7 @@ use Database\Factories\Baplie\ContainerManifestEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +36,31 @@ class ContainerManifestEntry extends Model
             'full_empty' => ContainerManifestEntryFullEmpty::class,
             'reefer_set_temperature' => 'decimal:2',
         ];
+    }
+
+    /**
+     * The lines of the ACTIVE file of one request: what P-33 shows and what the manifest gate reads (P3-H4, P3-H8).
+     *
+     * @param  Builder<ContainerManifestEntry>  $query
+     * @return Builder<ContainerManifestEntry>
+     */
+    public function scopeOfActiveFileOf(Builder $query, int $berthingRequestId): Builder
+    {
+        return $query->whereHas('baplieFile', fn (Builder $file) => $file
+            ->where('berthing_request_id', $berthingRequestId)
+            ->where('status', BaplieFileStatus::Active));
+    }
+
+    /**
+     * A line is incomplete when full/empty or the port of discharge is missing; customs approval and yard
+     * recommendations wait for it (CT-12). The `MISSING` filter of P-33 and the gate of P3-H8 both use this scope.
+     *
+     * @param  Builder<ContainerManifestEntry>  $query
+     * @return Builder<ContainerManifestEntry>
+     */
+    public function scopeIncomplete(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $line) => $line->whereNull('full_empty')->orWhereNull('port_of_discharge'));
     }
 
     /**
