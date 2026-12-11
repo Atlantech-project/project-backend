@@ -29,7 +29,24 @@ class EnvelopeValidator
      */
     public function validate(object $message): void
     {
-        $result = $this->validator->validate($message, self::SCHEMA_BASE_URI.'envelope.schema.json');
+        $this->check($message, 'envelope.schema.json');
+    }
+
+    /**
+     * Checks a C-06 completion message (CT-14) the same way. Used by the mock workers (P3-I6) before they push it.
+     *
+     * @param  object  $message  The decoded JSON exactly as it will be pushed.
+     *
+     * @throws InvalidAiEnvelope
+     */
+    public function validateCompletion(object $message): void
+    {
+        $this->check($message, 'c06-completion.schema.json');
+    }
+
+    private function check(object $message, string $schema): void
+    {
+        $result = $this->validator->validate($message, self::SCHEMA_BASE_URI.$schema);
 
         if ($result->hasError()) {
             throw InvalidAiEnvelope::withErrors((string) ($message->job_type ?? 'unknown'), (new ErrorFormatter)->format($result->error()));

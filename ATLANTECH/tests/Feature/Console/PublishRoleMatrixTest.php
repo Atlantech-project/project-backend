@@ -34,10 +34,10 @@ it('marks the roles that hold an ability, the port-wide marine safety officer in
 
     $document = file_get_contents($this->output);
 
-    expect($document)->toContain('- `MARINE_SAFETY_OFFICER`: `port-state.read`, `safety-constraints.manage`')
+    expect($document)->toContain('- `MARINE_SAFETY_OFFICER`: `port-state.read`, `events.read`, `safety-constraints.manage`')
         ->and($document)->not->toContain('- `MARINE_SAFETY_OFFICER`: none')
         ->and($document)->toContain('- `MARINE_PILOT`: `tasks.own.read`, `tasks.own.update`')
-        ->and($document)->toContain('- `PORT_GM`: `port-state.read`, `users.manage`');
+        ->and($document)->toContain('- `PORT_GM`: `port-state.read`, `events.read`, `users.manage`');
 });
 
 it('writes the same file every time', function () {

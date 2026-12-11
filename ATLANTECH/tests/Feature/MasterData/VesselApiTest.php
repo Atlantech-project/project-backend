@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * P3-H7 vessel particulars (FR-BQ-13, sequence 2.8): the read with its version, a partial edit with its audit row, the
- * database CHECKs as 422, the IMO number that is never edited, `call_sign` and `flag_state` written only while empty
- * (CT-15), who may write, 404 and a stale version. Rolled back after each test.
+ * database CHECKs as 422, the IMO number that is never edited, a required `call_sign` that may be corrected (DEC-64), a
+ * `flag_state` written only while empty (CT-15), who may write, 404 and a stale version. Rolled back after each test.
  */
 
 beforeEach(function () {
@@ -130,20 +130,20 @@ it('refuses an invalid value with 422 and changes nothing', function (array $cha
 
 it('names the broken rule in the 422, so the frontend can translate it', function () {
     $vessel = storedVessel();
-    $vessel->forceFill(['call_sign' => 'SUXX'])->save();
+    $vessel->forceFill(['flag_state' => 'EG'])->save();
     $vessel = $vessel->fresh();
 
     $this->actingAs($this->staff, 'web')->putJson("/api/v1/vessels/{$vessel->id}", vesselEdit($vessel, ['beam' => 300]))
         ->assertUnprocessable()
         ->assertJsonPath('errors.beam.0', 'errors.vessels.beam_not_below_loa');
 
-    $this->actingAs($this->staff, 'web')->putJson("/api/v1/vessels/{$vessel->id}", vesselEdit($vessel, ['call_sign' => 'SUYY']))
+    $this->actingAs($this->staff, 'web')->putJson("/api/v1/vessels/{$vessel->id}", vesselEdit($vessel, ['flag_state' => 'PA']))
         ->assertUnprocessable()
-        ->assertJsonPath('errors.call_sign.0', 'errors.vessels.already_set');
+        ->assertJsonPath('errors.flag_state.0', 'errors.vessels.already_set');
 });
 
-it('fills an empty call sign and flag, and accepts the same values again', function () {
-    $vessel = storedVessel();
+it('corrects the call sign, fills an empty flag, and accepts the same values again', function () {
+    $vessel = storedVessel(['call_sign' => 'SUAA']);
 
     $this->actingAs($this->staff, 'web')
         ->putJson("/api/v1/vessels/{$vessel->id}", vesselEdit($vessel, ['call_sign' => 'SUXX', 'flag_state' => 'EG']))
@@ -160,7 +160,7 @@ it('fills an empty call sign and flag, and accepts the same values again', funct
         ->assertJsonPath('call_sign', 'SUXX');
 });
 
-it('does not replace or clear a call sign or flag that has a value', function (string $column, ?string $value) {
+it('does not clear the call sign, nor replace or clear a flag that has a value', function (string $column, ?string $value) {
     $vessel = storedVessel();
     $vessel->forceFill(['call_sign' => 'SUXX', 'flag_state' => 'EG'])->save();
     $vessel = $vessel->fresh();
@@ -172,7 +172,6 @@ it('does not replace or clear a call sign or flag that has a value', function (s
 
     expect($vessel->fresh()->getAttributes())->toBe($vessel->getAttributes());
 })->with([
-    'another call sign' => ['call_sign', 'SUYY'],
     'no call sign' => ['call_sign', null],
     'another flag' => ['flag_state', 'PA'],
     'no flag' => ['flag_state', null],

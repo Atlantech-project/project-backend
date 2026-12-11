@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * The database itself refuses rows that break the design's rules (P1-B4).
- * A sample of each kind of CHECK is broken on purpose; the name guard keeps all 133 in place.
+ * A sample of each kind of CHECK is broken on purpose; the name guard keeps all 134 in place.
  * Foreign-key checks are off and every test is rolled back, as in SchemaConstraintsTest.
  */
 
@@ -39,7 +39,7 @@ function rulesValidRow(string $table): array
             'active_from' => '2026-10-01 08:00:00', 'active_to' => null,
         ],
         'vessels' => [
-            'imo_number' => '9074729', 'name' => 'MSC Probe', 'vessel_type_id' => 1, 'loa' => 300, 'beam' => 48, 'max_draft' => 14,
+            'imo_number' => '9074729', 'name' => 'MSC Probe', 'vessel_type_id' => 1, 'loa' => 300, 'beam' => 48, 'max_draft' => 14, 'call_sign' => 'SUPR',
         ],
         'berths' => ['code' => 'B-01', 'length' => 350, 'water_depth' => 15, 'depth_datum' => 'Chart Datum', 'max_vessel_loa' => 300],
         'storage_facilities' => [
@@ -109,6 +109,7 @@ function rulesBrokenRows(): array
         'cross-column limit: chk_berth_loa_fits' => ['berths', ['max_vessel_loa' => 360]],
         'sum within capacity: chk_sf_capacity_sum' => ['storage_facilities', ['current_occupancy' => 90, 'reserved_capacity' => 20]],
         'case-sensitive format: chk_bf_hash' => ['baplie_files', ['file_hash_sha256' => str_repeat('A1', 32)]],
+        'case-sensitive format: chk_mlv_sha256' => ['ml_model_versions', ['artifact_sha256' => str_repeat('A1', 32)]],
         'mutually exclusive: chk_nl_push_no_ack' => ['notification_logs', [
             'channel' => 'PUSH', 'status' => 'ACKNOWLEDGED', 'acknowledged_at' => '2026-10-01 08:05:00',
         ]],
@@ -209,7 +210,7 @@ test('an ENUM column refuses a value outside its list', function (string $table,
     'user_role_assignments.role' => ['user_role_assignments', 'role'],
 ])->group('schema');
 
-test('all 133 CHECK constraints of the design are in place by name', function () {
+test('all 134 CHECK constraints of the design are in place by name', function () {
     $names = DB::table('information_schema.CHECK_CONSTRAINTS')
         ->where('CONSTRAINT_SCHEMA', DB::raw('DATABASE()'))
         ->pluck('CONSTRAINT_NAME')
@@ -228,7 +229,7 @@ test('all 133 CHECK constraints of the design are in place by name', function ()
         'chk_efp_values', 'chk_em_period', 'chk_em_scope', 'chk_eq_quantity', 'chk_ewp_confirm_set',
         'chk_ewp_confirmed', 'chk_ewp_reject_set', 'chk_ewp_score', 'chk_fr_horizon', 'chk_fr_manual',
         'chk_fr_on_demand', 'chk_fw_values', 'chk_license_state_reason', 'chk_license_state_singleton',
-        'chk_mlv_champion_deployed', 'chk_mlv_version', 'chk_mlv_window', 'chk_nl_ack', 'chk_nl_failed',
+        'chk_mlv_champion_deployed', 'chk_mlv_sha256', 'chk_mlv_version', 'chk_mlv_window', 'chk_nl_ack', 'chk_nl_failed',
         'chk_nl_push_no_ack', 'chk_org_unit_terminal', 'chk_ozd_positive', 'chk_ozd_type', 'chk_p1r_retry',
         'chk_pc_assigned', 'chk_pc_resource', 'chk_pc_time', 'chk_pilot_rank_limit_loa', 'chk_port_profile_code', 'chk_port_profile_lat',
         'chk_port_profile_lon', 'chk_port_profile_singleton', 'chk_port_shift_times', 'chk_ro_p90', 'chk_ro_pilot_interval',

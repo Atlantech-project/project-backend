@@ -136,6 +136,7 @@ return [
         'arrival_draft_exceeds_max' => 'The arrival draft cannot be deeper than the maximum draft of the vessel.',
         'eta_too_old' => 'The requested arrival time is too far in the past.',
         'vessel_has_open_request' => 'This vessel already has an open berthing request with an arrival time within :hours hours of this one.',
+        'voyage_taken' => 'This vessel already has an open berthing request with this carrier voyage number.',
         'illegal_transition' => 'This action is not allowed while the berthing request is in its current status.',
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
@@ -144,5 +145,7 @@ return [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
         'parse_pending' => 'Another BAPLIE file of this berthing request is still waiting for its parse result.',
         'request_closed' => 'A BAPLIE file cannot be uploaded for a closed berthing request.',
+        'already_withdrawn' => 'This file was already withdrawn.',
+        'used_by_plan' => 'A confirmed plan used this file. Cancel the plan first.',
     ],
 ];

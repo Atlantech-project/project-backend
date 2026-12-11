@@ -181,6 +181,7 @@ return [
         ],
         // AI job queues (CT-08): JSON envelopes the Python workers BLPOP, so keys carry no prefix.
         'ai' => [
+            'timeout' => (float) env('REDIS_AI_TIMEOUT', 2),
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'username' => env('REDIS_USERNAME'),

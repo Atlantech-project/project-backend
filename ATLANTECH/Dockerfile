@@ -8,6 +8,8 @@ RUN install-php-extensions pdo_mysql redis intl bcmath pcntl zip opcache
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+# A second FPM pool, on 9001, only for the SSE stream (P3-I4).
+COPY docker/php/zz-events-pool.conf /usr/local/etc/php-fpm.d/zz-events-pool.conf
 
 WORKDIR /var/www/html
 
@@ -25,5 +27,5 @@ RUN composer dump-autoload --optimize \
     && touch .env \
     && chown -R www-data:www-data storage bootstrap/cache
 
-# PHP-FPM listens on 9000; NGINX forwards PHP requests to it.
-EXPOSE 9000
+# PHP-FPM listens on 9000 (API) and 9001 (SSE stream); NGINX forwards PHP requests to them.
+EXPOSE 9000 9001
