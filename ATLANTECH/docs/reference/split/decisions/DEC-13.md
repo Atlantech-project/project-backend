@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 435-459 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 438-462 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-13 · Who keeps the OpenAPI file current
 
 | | |

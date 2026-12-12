@@ -60,6 +60,13 @@ return [
             'report' => false,
         ],
 
+        'baplie' => [
+            'driver' => 'local',
+            'root' => env('BAPLIE_VOLUME_PATH', storage_path('app/baplie')),
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

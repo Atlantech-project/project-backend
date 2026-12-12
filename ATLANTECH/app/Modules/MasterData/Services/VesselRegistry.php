@@ -13,12 +13,12 @@ use Illuminate\Support\Arr;
  */
 class VesselRegistry
 {
-    private const array ATTRIBUTES = ['imo_number', 'name', 'vessel_type_id', 'loa', 'beam', 'max_draft', 'net_tonnage', 'moulded_depth'];
+    private const array ATTRIBUTES = ['imo_number', 'name', 'vessel_type_id', 'loa', 'beam', 'max_draft', 'net_tonnage', 'moulded_depth', 'call_sign'];
 
     /**
-     * Not fillable because an AI worker may write them too (CT-15); on a new row the Backend sets them.
+     * Not fillable because the BAPLIE worker may write it too (CT-15); on a new row the Backend sets it.
      */
-    private const array SHARED_ATTRIBUTES = ['call_sign', 'flag_state'];
+    private const array SHARED_ATTRIBUTES = ['flag_state'];
 
     public function __construct(private readonly AuditService $audit) {}
 
@@ -38,7 +38,7 @@ class VesselRegistry
      *
      * @template TResult
      *
-     * @param  array{imo_number: string, name: string, vessel_type_id: int|string, loa: numeric, beam: numeric, max_draft: numeric, net_tonnage?: int|string|null, moulded_depth?: numeric|null, call_sign?: string|null, flag_state?: string|null}  $data
+     * @param  array{imo_number: string, name: string, vessel_type_id: int|string, loa: numeric, beam: numeric, max_draft: numeric, net_tonnage?: int|string|null, moulded_depth?: numeric|null, call_sign: string, flag_state?: string|null}  $data
      * @param  Closure(Vessel): TResult  $write  It runs again from the start on the retry.
      * @return TResult
      */

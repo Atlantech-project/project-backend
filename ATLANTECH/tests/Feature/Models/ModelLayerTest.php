@@ -110,7 +110,9 @@ test('every contract table has a model', function () {
         file_get_contents(base_path('docs/reference/contracts/db/table-names.md')),
         $matches,
     );
-    $modelled = collect(domainModels())->map(fn (string $class) => (new $class)->getTable());
+    // The P3-I2 outbox is a Backend-only table outside the CT-17 list, like the framework tables.
+    $modelled = collect(domainModels())->map(fn (string $class) => (new $class)->getTable())
+        ->reject(fn (string $table): bool => $table === 'ai_job_dispatches');
 
     expect($matches[1])->toHaveCount(92)
         ->and(array_values(array_diff($matches[1], $modelled->all())))->toBe([])
@@ -227,7 +229,7 @@ test('tables only an AI worker inserts give the Backend nothing to fill beyond w
     preg_match_all('/^\| `([a-z_]+)` \| AI[^|]*\| INSERT: [^|]+\| ([^|]+) \|/m', file_get_contents(base_path('docs/reference/contracts/ai/table-ownership.md')), $rows, PREG_SET_ORDER);
     $models = collect(domainModels())->keyBy(fn (string $class) => (new $class)->getTable());
 
-    expect($rows)->toHaveCount(19)
+    expect($rows)->toHaveCount(20)
         ->and(collect($rows)->filter(fn (array $row) => str_starts_with(trim($row[2]), 'Nothing')))->toHaveCount(13);
 
     foreach ($rows as [, $table, $backendMay]) {

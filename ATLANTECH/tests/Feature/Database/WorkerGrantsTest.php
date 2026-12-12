@@ -91,13 +91,18 @@ const FRAMEWORK_TABLES = [
     'password_reset_tokens', 'personal_access_tokens', 'sessions',
 ];
 
+/** Backend-only tables outside the CT-17 list, like the framework tables: no worker has a right on them (P3-I2 outbox). */
+const BACKEND_ONLY_TABLES = ['ai_job_dispatches'];
+
 /** Tables a worker reads column by column (DEC-08 "Read grants"). */
 const COLUMN_READS = ['users' => ['id', 'name', 'is_active'], 'license_states' => ['mode', 'read_only_reason']];
 
 /**
- * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads).
+ * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads);
+ * column-level INSERT on `ml_model_versions` for `r_part3` by DEC-65: no `status`, `deployed_at` or `retired_at`, so a new
+ * version is always a CHALLENGER and only the Backend promotes.
  *
- * @return array<string, array{insert: list<string>, update: array<string, list<string>>}>
+ * @return array<string, array{insert: list<string>, insert_columns?: array<string, list<string>>, update: array<string, list<string>>}>
  */
 function dec08Writes(): array
 {
@@ -122,11 +127,15 @@ function dec08Writes(): array
             'update' => [
                 'baplie_parse_runs' => ['status', 'outcome', 'error_category', 'retry_count', 'container_count', 'result_detail', 'worker_version', 'started_at', 'finished_at'],
                 'baplie_files' => ['parse_status', 'staged_payload'],
-                'vessels' => ['call_sign', 'flag_state'],
+                'vessels' => ['flag_state'],
             ],
         ],
         'r_validate' => ['insert' => [], 'update' => []],
-        'r_part3' => ['insert' => ['evaluation_metrics', 'drift_measurements'], 'update' => []],
+        'r_part3' => [
+            'insert' => ['evaluation_metrics', 'drift_measurements'],
+            'insert_columns' => ['ml_model_versions' => ['ml_model_id', 'version_no', 'hyperparameters', 'training_window_start', 'training_window_end', 'training_row_count', 'artifact_path', 'artifact_sha256', 'trained_at']],
+            'update' => [],
+        ],
     ];
 }
 
@@ -170,7 +179,7 @@ function asTestWorker(string $role, Closure $check): void
 test('each role holds exactly its DEC-08 rights and nothing else', function (string $role) {
     $expected = [];
 
-    foreach (array_diff(schemaTables(), UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, array_keys(COLUMN_READS)) as $table) {
+    foreach (array_diff(schemaTables(), UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, BACKEND_ONLY_TABLES, array_keys(COLUMN_READS)) as $table) {
         $expected[$table][] = 'SELECT';
     }
     foreach (COLUMN_READS as $table => $columns) {
@@ -180,6 +189,11 @@ test('each role holds exactly its DEC-08 rights and nothing else', function (str
     }
     foreach (dec08Writes()[$role]['insert'] as $table) {
         $expected[$table][] = 'INSERT';
+    }
+    foreach (dec08Writes()[$role]['insert_columns'] ?? [] as $table => $columns) {
+        foreach ($columns as $column) {
+            $expected[$table][] = "INSERT({$column})";
+        }
     }
     foreach (dec08Writes()[$role]['update'] as $table => $columns) {
         foreach ($columns as $column) {
@@ -199,7 +213,7 @@ test('each role holds exactly its DEC-08 rights and nothing else', function (str
 test('every table in the schema is either readable by workers or excluded on purpose', function () {
     preg_match_all("/^GRANT SELECT(?: \([^)]*\))? ON `([a-z0-9_]+)` TO 'r_validate';/m", file_get_contents(database_path('grants/workers.sql')), $granted);
 
-    $undecided = array_diff(schemaTables(), $granted[1], UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES);
+    $undecided = array_diff(schemaTables(), $granted[1], UNREADABLE_BY_WORKERS, FRAMEWORK_TABLES, BACKEND_ONLY_TABLES);
 
     expect(array_values($undecided))->toBe([], 'a new table needs a grant in workers.sql, or a place on the excluded list (DEC-08)');
 })->group('schema');
@@ -253,7 +267,7 @@ test('a worker with column grants still updates a table that carries the version
     $typeId = DB::table('vessel_types')->insertGetId(['code' => 'T_TOKEN_'.Str::random(8), 'name' => 'Token probe']);
     $vesselId = DB::table('vessels')->insertGetId([
         'imo_number' => (string) random_int(1000000, 9999999), 'name' => 'Token Probe', 'vessel_type_id' => $typeId,
-        'loa' => 100, 'beam' => 20, 'max_draft' => 8,
+        'loa' => 100, 'beam' => 20, 'max_draft' => 8, 'call_sign' => 'SUXX',
         'updated_at' => '2000-01-01 00:00:00.000000',
     ]);
 
@@ -261,7 +275,7 @@ test('a worker with column grants still updates a table that carries the version
         $before = DB::table('vessels')->where('id', $vesselId)->value('updated_at');
 
         asTestWorker('r_edi', function ($worker) use ($vesselId) {
-            expect($worker->table('vessels')->where('id', $vesselId)->update(['call_sign' => 'SUXX']))->toBe(1);
+            expect($worker->table('vessels')->where('id', $vesselId)->update(['flag_state' => 'PA']))->toBe(1);
         });
 
         expect(DB::table('vessels')->where('id', $vesselId)->value('updated_at'))->toBeGreaterThan($before);
@@ -269,6 +283,27 @@ test('a worker with column grants still updates a table that carries the version
         DB::table('vessels')->where('id', $vesselId)->delete();
         DB::table('vessel_types')->where('id', $typeId)->delete();
     }
+})->group('schema');
+
+test('the BAPLIE worker can no longer change a vessel call sign (DEC-64)', function () {
+    asTestWorker('r_edi', function ($worker) {
+        expect(fn () => $worker->table('vessels')->where('id', 0)->update(['call_sign' => 'SUXX']))
+            ->toThrow(QueryException::class, 'denied');
+    });
+})->group('schema');
+
+test('the Part 3 worker registers a model version but cannot promote one (DEC-65)', function () {
+    asTestWorker('r_part3', function ($worker) {
+        expect(fn () => $worker->table('ml_model_versions')->where('id', 0)->update(['status' => 'CHAMPION']))
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('ml_model_versions')->insert([
+                'ml_model_id' => 0, 'version_no' => 1, 'status' => 'CHAMPION', 'deployed_at' => '2026-12-09 10:00:00',
+                'artifact_path' => 'models/x', 'trained_at' => '2026-12-09 09:00:00',
+            ]))
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('retraining_runs')->insert(['ml_model_id' => 0]))
+            ->toThrow(QueryException::class, 'denied');
+    });
 })->group('schema');
 
 test('the validation worker has no write rights at all', function () {

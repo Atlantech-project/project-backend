@@ -61,7 +61,7 @@ it('pushes each job type to its own queue as one JSON envelope v1', function (Cl
     $this->freezeTime();
     $job = $makeJob();
 
-    $jobId = app(AiJobPublisher::class)->publish($job);
+    $published = app(AiJobPublisher::class)->publish($job);
 
     $messages = queuedMessages($job->jobType);
     expect($job->jobType->queue())->toBe($queue)
@@ -70,13 +70,14 @@ it('pushes each job type to its own queue as one JSON envelope v1', function (Cl
         ->and($messages[0])->toMatchArray([
             'contract_version' => '1.0',
             'job_type' => $job->jobType->value,
-            'job_id' => $jobId,
+            'job_id' => $published->jobId,
             'run_id' => $runId,
             'enqueued_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
             'triggered_by_user_id' => $userId,
             'payload' => $job->payload,
         ])
-        ->and(Str::isUuid($jobId))->toBeTrue();
+        ->and(Str::isUuid($published->jobId))->toBeTrue()
+        ->and(Redis::connection('ai')->lrange($queue, 0, -1))->toBe([$published->message]);
 })->with('one job of each type');
 
 it('writes the bare queue key that a worker without the Laravel prefix reads', function () {
@@ -92,8 +93,8 @@ it('writes the bare queue key that a worker without the Laravel prefix reads', f
 
 it('keeps messages in the order they were published so a BLPOP worker reads them first in first out', function () {
     $publisher = app(AiJobPublisher::class);
-    $firstJobId = $publisher->publish(BaplieParseMessage::make(318, 205, BaplieParseSource::File, 41));
-    $secondJobId = $publisher->publish(BaplieParseMessage::make(319, 206, BaplieParseSource::StagedPayload, 42));
+    $firstJobId = $publisher->publish(BaplieParseMessage::make(318, 205, BaplieParseSource::File, 41))->jobId;
+    $secondJobId = $publisher->publish(BaplieParseMessage::make(319, 206, BaplieParseSource::StagedPayload, 42))->jobId;
 
     expect(array_column(queuedMessages(AiJobType::BaplieParse), 'job_id'))->toBe([$firstJobId, $secondJobId])
         ->and($firstJobId)->not->toBe($secondJobId);

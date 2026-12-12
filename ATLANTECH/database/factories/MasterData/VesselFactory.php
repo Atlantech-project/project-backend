@@ -27,7 +27,7 @@ class VesselFactory extends Factory
             'max_draft' => fake()->randomFloat(2, 6, 16),
             'net_tonnage' => null,
             'moulded_depth' => null,
-            'call_sign' => null,
+            'call_sign' => strtoupper(fake()->unique()->bothify('??##??')),
             'flag_state' => null,
         ];
     }

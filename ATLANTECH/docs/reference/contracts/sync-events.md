@@ -2,13 +2,13 @@
 
 | | |
 | --- | --- |
-| Version | v1.1 |
+| Version | v1.2 |
 | Status | Approved |
-| Approved by | Marwan (Backend lead) and Farouk (Mobile Team), 2026-10-31, on PortHub PR #27 |
+| Approved by | v1.2: Marwan (Backend lead) and Farouk (Mobile Team), 2026-12-06, on PortHub PR #84 (DEC-63) · v1.1: Marwan and Farouk, 2026-10-31, on PortHub PR #27 |
 | Owner | Backend Team (endpoints) · Mobile Team (event shape) |
 | Reviewers | Mobile Team · Backend Team |
 | Built by | P5-O1 · P5-O2 · P5-O3 · P5-O4 · P5-O5 · P5-O8 |
-| Decisions | DEC-39 · DEC-40 · DEC-44 · DEC-58 |
+| Decisions | DEC-39 · DEC-40 · DEC-44 · DEC-58 · DEC-63 |
 | Rules | [`api-conventions.md`](api-conventions.md) |
 
 ## 1. Send events
@@ -72,7 +72,7 @@
 | --- | --- | --- |
 | `APPLIED` | Done now | `DONE` |
 | `DUPLICATE` | Done before. For `STATUS_UPDATE`: this `client_event_id` exists. For `ACKNOWLEDGE`: the notification is already `ACKNOWLEDGED` | `DONE` |
-| `REJECTED` | Refused with `reason_code`, and logged (FR-EX-06) | `REJECTED`, reason shown, no re-send |
+| `REJECTED` | Refused with `reason_code`, and logged (FR-EX-06, section 5) | `REJECTED`, reason shown, no re-send |
 
 | `reason_code` | Meaning |
 | --- | --- |
@@ -158,9 +158,66 @@ The server sets this field for the labels on P-55 (DEC-58). It is null otherwise
 
 An `OVERRIDDEN` or `CANCELLED` task stays in `tasks` during those 24 hours, so the user sees why it stopped. The label belongs to the user, not to the device. P5-O1 decides how it is stored and adds any table or column to CT-17.
 
+## 5. Event history
+
+The app deletes `DONE` and `REJECTED` events after 30 days (FR-MB-02). Older events are read from the server (DEC-63).
+
+**What the server keeps.** Every event that `POST /api/v1/sync/events` answers gets one row, keyed by `client_event_id`, in the same transaction as the event's effect. The row holds the first result. A re-send of the same `client_event_id` is answered `DUPLICATE` and adds no row. An `ACKNOWLEDGE` with a new `client_event_id` for a notification that is already `ACKNOWLEDGED` gets its own row with `DUPLICATE`. A request refused as a whole (section 3) writes nothing. Rows are kept 12 months.
+
+`GET /api/v1/sync/events?from=<time>&to=<time>&page=&per_page=` returns the caller's own events, newest first.
+
+| Parameter | Rule |
+| --- | --- |
+| `from`, `to` | Required. CT-01 input format. Compared with `reported_at`: `from` is included and `to` is not. `to` is after `from`, and the range is at most 31 days. For a month, the app sends the start of that month and the start of the next one in its own time zone, converted to UTC |
+| `page`, `per_page` | CT-01 pagination: `per_page` 1 to 100, default 25 |
+
+Only the signed-in user's events are returned (`user_id` from the token), from any of their devices. Another user's events are never returned.
+
+```json
+{
+  "data": [
+    {
+      "client_event_id": "2c1f6a7e-1d0b-4c11-9a51-7f1e2b3c4d5e",
+      "type": "STATUS_UPDATE",
+      "payload": { "plan_component_id": 5012, "new_status": "STARTED" },
+      "result": "APPLIED",
+      "reason_code": null,
+      "reported_at": "2026-11-02T11:40:00.000000Z",
+      "received_at": "2026-11-02T11:52:11.000000Z",
+      "sync_source": "TABLET",
+      "task": {
+        "id": 5012,
+        "component_type": "PILOT",
+        "vessel": { "id": 310, "name": "MSC Aurora", "imo_number": "9839430" },
+        "berth": { "id": 12, "code": "B12" },
+        "terminal": { "id": 3, "name": "DCT" }
+      }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 25, "total": 1 }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `type`, `payload`, `reported_at`, `sync_source` | As the app sent them (section 1) |
+| `result`, `reason_code` | As the server answered (section 3). `reason_code` is null unless `result` is `REJECTED` |
+| `received_at` | When the server received the event |
+| `task` | A display copy so the app can show the row without the task in its cache. It is the plan component of `payload.plan_component_id` for `STATUS_UPDATE`, or the notification's related plan component for `ACKNOWLEDGE`, read when this request is answered. `berth` and `terminal` follow section 4. `task` is null when the server cannot find the component, for example after `NOT_FOUND` |
+
+Ties on `reported_at` are ordered by the server's row order, newest first.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `UNAUTHENTICATED` | No valid token |
+| 403 | `ACCOUNT_DISABLED` · `PASSWORD_CHANGE_REQUIRED` | As in section 3 |
+| 422 | `VALIDATION_FAILED` | `from` or `to` missing or not in the CT-01 format, `to` not after `from`, a range over 31 days, or bad pagination |
+| 426 | `APP_UPDATE_REQUIRED` | As in section 3 |
+
 ## Change log
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.2 | 2026-12-06 | Approved by the Backend lead and the Mobile Team on PortHub PR #84 (proposed 2026-12-05, DEC-63): section 5, event history. Every answered event is kept 12 months on the server, and `GET /api/v1/sync/events` returns the caller's own events for a period of at most 31 days. Additive; nothing in v1.1 changes |
 | v1.1 | 2026-10-31 | Mobile Team review: acknowledgement across re-sends, `system_label`, the values of `component_type` and `plan_status`, and the limits of `INVALID_EVENT` and 422 (DEC-58) |
 | v1.0 | 2026-10-31 | First version: event rules, results, reason codes, 100 event limit and the shape of `tasks` and `notifications` |

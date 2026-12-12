@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1038-1114 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1041-1117 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-29 · Yard recommendation method, objective and confidence
 
 | | |
@@ -59,7 +59,7 @@
 
 **Open items (follow-ups; they don't reopen the decision):**
 
-1. **G-01, Backend:** onward vessel and its ETA per container (nullable columns on `container_manifest_entries`, CT-12 optional fields), after a real BAPLIE confirms the data; AI-030 parses them. Until then rule 2(a) has no data. The Leads Council provides a real BAPLIE.
+1. **G-01, Backend:** onward vessel and its ETA per container (nullable columns on `container_manifest_entries`, CT-12 optional fields), after a real BAPLIE confirms the data; AI-030 parses them. Until then rule 2(a) has no data. The Leads Council provides a real BAPLIE. **Narrowed by DEC-64 (2026-12-05):** no BAPLIE version carries an onward ETA (SMDG 2.2.1 and 3.1.1), so there is no onward-ETA column and rule 2(a) never reaches its BAPLIE fallback; it takes the onward vessel's ETA from that vessel's own berthing request, found by vessel + carrier voyage. The onward vessel (IMO, call sign, name, voyage) comes only from the optional BAPLIE 3.1.1 container `TDT+30`, and the onward port from `LOC+83`, `LOC+13` or `LOC+152`. None of the 14 public samples has a container `TDT+30`, so a real BAPLIE from the port is still needed before these columns are built.
 2. **G-02, Backend + Mobile:** the CT Supervisor records container placement and removal (slot and time) from the tablet; FR-YD-04 and FR-YD-05 are updated. Approved as an MVP feature by the Leads Council, 2026-11-06. Backend plan (2026-11-07): Sprint 6, in order: CT-07 event type, `yard_slot_events` migration and tablet page design; Backend handler (new CT Supervisor ability, idempotent apply, audit, refusal reasons), slot check at accept and export, occupancy read in AI-066; Mobile tablet screen; QA. The tablet identifies the container by its number (ISO 6346) and the slot by block, bay, row and tier. The placement screen is a field-role page and is not covered by DEC-42 (Leads Council, 2026-11-07). Until Sprint 6 the solver is tested on the G-03 demo yard only, and its results are not fit for production.
 3. **G-03, Backend:** creating all slots of a block, and a Damietta demo yard (P2-F4, Sprint 3).
 4. **G-04, Backend:** two-slot representation for 40 / 45 ft containers (tentative: `yard_slots.container_part` 1 or 2, UNIQUE (`container_id`, `container_part`), second slot = bay + 1). Terminal operations: Damietta's yard bay numbering.

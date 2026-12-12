@@ -30,11 +30,11 @@ class AiJobPublisher
     }
 
     /**
-     * @return string The job_id, the correlation key of the C-06 completion message.
+     * @return PublishedAiJob The job_id and the message as it was pushed.
      *
      * @throws InvalidAiEnvelope
      */
-    public function publish(AiJob $job): string
+    public function publish(AiJob $job): PublishedAiJob
     {
         $jobId = (string) Str::uuid();
 
@@ -52,7 +52,7 @@ class AiJobPublisher
 
         $this->push($job->jobType->queue(), $message);
 
-        return $jobId;
+        return new PublishedAiJob($jobId, $message);
     }
 
     protected function push(string $queue, string $message): void

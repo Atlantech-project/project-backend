@@ -9,7 +9,9 @@ use App\Modules\Access\Http\Middleware\EnsureMinAppVersion;
 use App\Modules\Access\Http\Middleware\EnsureTerminalScope;
 use App\Modules\Access\Models\PersonalAccessToken;
 use App\Modules\Access\Models\User;
+use App\Modules\Access\Services\AccessSseViewerResolver;
 use App\Modules\Access\Services\RolePermissions;
+use App\Modules\Realtime\Contracts\SseViewerResolver;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -20,6 +22,12 @@ use Laravel\Sanctum\Sanctum;
  */
 class AccessServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Who an SSE stream is for (P3-I4): Realtime may not use Access, so Access provides it.
+        $this->app->bind(SseViewerResolver::class, AccessSseViewerResolver::class);
+    }
+
     public function boot(Router $router): void
     {
         if ($this->app->runningInConsole()) {

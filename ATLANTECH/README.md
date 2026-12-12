@@ -7,6 +7,24 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## ATLANTECH: scheduled commands
+
+In daily development, run the scheduler in its own terminal next to the app; without it the AI run sweeper (`ai:sweep-runs`, P3-I2) never runs and a lost job stays QUEUED:
+
+```bash
+php artisan schedule:work
+```
+
+The Docker `server` profile starts it as the `scheduler` service.
+
+Run the AI completion consumer (P3-I3) in another terminal; it reads the workers' completion messages from `queue:ai-results`. Without it, results still arrive through the poller (`ai:poll-results`, scheduled above), but up to 35 s late:
+
+```bash
+php artisan ai:consume-results
+```
+
+The Docker `server` profile starts it as the `ai-consumer` service.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

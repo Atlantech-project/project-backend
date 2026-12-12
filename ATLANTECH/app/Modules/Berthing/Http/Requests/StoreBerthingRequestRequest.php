@@ -24,6 +24,11 @@ class StoreBerthingRequestRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(BerthingRequestRules::normaliseVoyage($this->all()));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -41,7 +46,7 @@ class StoreBerthingRequestRequest extends FormRequest
             'vessel.max_draft' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
             'vessel.net_tonnage' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'vessel.moulded_depth' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
-            'vessel.call_sign' => ['nullable', 'string', 'max:10'],
+            'vessel.call_sign' => ['required', 'string', 'max:10'],
             'vessel.flag_state' => ['nullable', 'string', 'regex:/\A[A-Z]{2}\z/'],
             'requested_terminal_id' => ['required', 'integer', 'exists:terminals,id'],
             ...BerthingRequestRules::perCall(),
@@ -61,7 +66,7 @@ class StoreBerthingRequestRequest extends FormRequest
         return [
             $this->checkImoNumber(...),
             fn (Validator $validator) => $this->checkRequestedEta($validator, $settings),
-            $this->checkCargoLinesAreDistinct(...),
+            fn (Validator $validator) => BerthingRequestRules::checkCargoLinesAreDistinct($validator, $this->input('cargo')),
         ];
     }
 
@@ -86,28 +91,6 @@ class StoreBerthingRequestRequest extends FormRequest
 
         if (ZonedDateTime::toUtc($this->string('requested_eta')->value())->lt($oldestAllowed)) {
             $validator->errors()->add('requested_eta', 'errors.berthing_requests.eta_too_old');
-        }
-    }
-
-    /**
-     * The primary key of `berthing_request_cargos` is the request, the cargo type and the operation.
-     */
-    private function checkCargoLinesAreDistinct(Validator $validator): void
-    {
-        if ($validator->errors()->has('cargo') || $validator->errors()->has('cargo.*')) {
-            return;
-        }
-
-        $seen = [];
-
-        foreach ($this->input('cargo') ?? [] as $index => $line) {
-            $key = (int) $line['cargo_type_id'].'|'.$line['operation'];
-
-            if (isset($seen[$key])) {
-                $validator->errors()->add("cargo.{$index}.cargo_type_id", 'errors.berthing_requests.cargo_line_duplicate');
-            }
-
-            $seen[$key] = true;
         }
     }
 }

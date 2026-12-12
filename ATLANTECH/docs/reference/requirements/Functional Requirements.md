@@ -208,7 +208,7 @@ See section 14. In short: Part 3 automatic retraining, Non-Container Terminal mo
 
 **FR-BQ-01** · P1 · ✔ Port Authority Staff upload a BAPLIE file against a berthing request. The file is stored on the dedicated volume with its SHA-256 hash.
 
-**FR-BQ-02** · P1 · ✔ If no request is selected, the system auto-matches by the file's IMO and an ETA within 24 hours. Exactly one match links it. Zero or several matches return 422 and staff select the request.
+**FR-BQ-02** · P1 · ✔ If no request is selected, the system auto-matches among open requests by the vessel (the file's IMO number, or its call sign when the file has no IMO) and the carrier voyage number (the `TDT` voyage or an `RFF+VON` value). The ETA is not used (DEC-64). Exactly one match links it. Zero or several matches return 422 and staff select the request.
 
 **FR-BQ-03** · P1 · ✔ The same file (same hash) for the same request returns 409, unless the earlier copy is `WITHDRAWN`. The same file for another request is allowed.
 
@@ -216,7 +216,7 @@ See section 14. In short: Part 3 automatic retraining, Non-Container Terminal mo
 
 ### F-BQ-2 Parsing
 
-**FR-BQ-05** · P1 · ✔ The parse job goes to its own Redis queue. The EDI Parser reads the file per UN/EDIFACT BAPLIE D.17A and the SMDG 2019 manual. Unknown segments produce warnings while valid slots still load.
+**FR-BQ-05** · P1 · ✔ The parse job goes to its own Redis queue. The EDI Parser reads SMDG BAPLIE 2.2.1 (UN/EDIFACT D.95B) and 3.1.1 (D.13B), detected from the UNH segment; any other version is rejected (CT-12, DEC-64). Unknown segments produce warnings while valid slots still load.
 
 **FR-BQ-06** · P1 · ✔ If the file's IMO differs from the request's vessel, the file is `QUARANTINED` and blocked.
 
@@ -510,7 +510,7 @@ Part 2 is the only authority for allocating berth, tug and pilot.
 
 **FR-MB-01** · P1 · ✔ The app shows the user's assigned tasks and works offline from locally cached data.
 
-**FR-MB-02** · P1 · ✔ Every change (status update, acknowledgement) is first written to a local Outbox with an idempotency key. Events are `PENDING`, `SENDING`, `DONE` or `REJECTED`. `DONE` and `REJECTED` events are purged after 30 days.
+**FR-MB-02** · P1 · ✔ Every change (status update, acknowledgement) is first written to a local Outbox with an idempotency key. Events are `PENDING`, `SENDING`, `DONE` or `REJECTED`. `DONE` and `REJECTED` events are purged after 30 days. Events older than 30 days are deleted from the device and can be read from the server by month (CT-07 v1.2, DEC-63).
 
 **FR-MB-03** · P1 · ✔ A sync cycle starts on a connectivity change or a manual sync. It checks real connectivity first (retry with backoff 2 s doubling, maximum 60 s, 5 tries), sends events in order and ends on a send failure.
 

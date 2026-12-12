@@ -22,7 +22,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
 
         expect($schema)
             ->toStartWith('-- ATLANTECH port database schema (CT-17 v1.0).')
-            ->toContain('-- Last migration: 2026_11_27_100000_alter_yard_zones_and_yard_blocks_add_updated_at')
+            ->toContain('-- Last migration: 2026_12_09_100000_alter_ml_model_versions_add_artifact_sha256')
             ->toContain('CREATE TABLE `yard_runs`')
             ->toContain('CONSTRAINT `chk_br_ports` CHECK')
             ->toContain('GENERATED ALWAYS AS')
@@ -33,8 +33,8 @@ test('schema.sql carries the header, the full structure and the worker roles, an
         DB::statement("CREATE DATABASE `{$rebuilt}`");
         DB::unprepared("USE `{$rebuilt}`;\n".$structureOnly);
 
-        expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $rebuilt)->count())->toBe(101)
-            ->and(DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $rebuilt)->count())->toBe(133);
+        expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $rebuilt)->count())->toBe(102)
+            ->and(DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $rebuilt)->count())->toBe(134);
     } finally {
         DB::statement("DROP DATABASE IF EXISTS `{$rebuilt}`");
         DB::purge('mysql');
@@ -47,7 +47,7 @@ test('the generator never wipes a database that already exists', function () {
         ->expectsOutputToContain('already exists')
         ->assertFailed();
 
-    expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', 'atlantech_testing')->count())->toBe(101);
+    expect(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', 'atlantech_testing')->count())->toBe(102);
 })->group('schema');
 
 test('the generator stops when the output folder does not exist', function () {

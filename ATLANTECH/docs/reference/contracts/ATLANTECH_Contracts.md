@@ -23,7 +23,7 @@ All contracts are written and approved in **Sprint 1**. Each contract has a task
 | CT-04 | Mobile sign-in and system info | Backend | Mobile | DEC-35 |
 | CT-05 | Web SSE events | Backend | Frontend | DEC-05 |
 | CT-06 | Mobile WebSocket events (Reverb) | Backend | Mobile | — |
-| CT-07 | Mobile sync (Outbox) | Backend | Mobile | DEC-39 · DEC-40 |
+| CT-07 | Mobile sync (Outbox) | Backend | Mobile | DEC-39 · DEC-40 · DEC-63 |
 | CT-08 | AI job envelope | AI (schema) · Backend (sending) | AI workers | DEC-04 |
 | CT-09 | C-01 · Part 1 run | Backend | AI | DEC-14 |
 | CT-10 | C-02 · Part 2 solve | Backend | AI | DEC-15 |
@@ -31,7 +31,7 @@ All contracts are written and approved in **Sprint 1**. Each contract has a task
 | CT-12 | C-04 · BAPLIE parse | Backend | AI | DEC-17 |
 | CT-13 | C-05 · Validation (`queue:validate`) | AI | Backend | DEC-03 · DEC-18 |
 | CT-14 | C-06 · Completion message | AI | Backend | DEC-01 · DEC-19 |
-| CT-15 | AI result tables and write ownership | AI | Backend | DEC-02 |
+| CT-15 | AI result tables and write ownership | AI | Backend | DEC-02 · DEC-65 |
 | CT-16 | Worker health over Redis | AI | Backend | DEC-10 |
 | CT-17 | Database schema (migrations) | Backend | AI | DEC-08 |
 | CT-18 | AI seed data and `port_settings` keys | AI | Backend | DEC-12 · DEC-23 |
@@ -254,12 +254,12 @@ One private channel per user, `private-user.{user_id}`, with two types: `TASK_UP
 | Between | Mobile ↔ Backend |
 | Owner | Backend Team (endpoints) · Mobile Team (event shape) |
 | Reviewers | Mobile Team · Backend Team |
-| Status | Approved v1.1 · 2026-10-31 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #27 |
+| Status | Approved v1.2 · 2026-12-06 by Marwan (Backend lead) and Farouk (Mobile Team), on PortHub PR #84 (DEC-63: event history) · Approved v1.1 · 2026-10-31 by Marwan and Farouk, on PortHub PR #27 |
 | Output | `contracts/sync-events.md`. The paths go into `port-api.yaml` when P5-O1 and P5-O2 build them (CT-02) |
 
 **Full text:** [`sync-events.md`](sync-events.md), which wins over this summary.
 
-`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`.
+`POST /api/v1/sync/events` takes up to 100 events: `STATUS_UPDATE` (`STARTED` · `DONE`, DEC-39) and `ACKNOWLEDGE` (DEC-40). Each gets `APPLIED`, `DUPLICATE` or `REJECTED` with a `reason_code`. `GET /api/v1/sync/changes` returns `tasks`, `notifications`, `removed` and `sync_token`. Since v1.2 the server keeps every answered event for 12 months, and `GET /api/v1/sync/events?from=&to=` returns the caller's own events for at most 31 days (DEC-63).
 
 ---
 
@@ -559,7 +559,7 @@ The schema describes the **payload only**. `envelope.schema.json` (CT-08) refere
 | Owner | Backend Team (sending) on the AI Team schema |
 | Reviewers | AI Team |
 | Output | `contracts/ai/c03-yard.schema.json` (payload only) |
-| Status | Approved v1.2 · 2026-11-30 (DEC-29 at slot level, DEC-16 edited in place; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-16) |
+| Status | Approved v1.3 · 2026-12-06 (DEC-64, DEC-29 G-01 narrowed: `ONWARD_BAPLIE_ETA` removed from `departure_source`; approved by the AI Team (Rashwan, PortHub #89)) · v1.2 · 2026-11-30 (DEC-29 at slot level, DEC-16 edited in place; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-16) |
 
 The schema describes the **payload only**. `envelope.schema.json` (CT-08) references it with `if job_type = YARD_PLACEMENT`. The job runs on its own queue, **`queue:yard`**, served by a separate worker process (own DB account and grants per DEC-08, own heartbeat).
 
@@ -672,7 +672,7 @@ CREATE TABLE `yard_runs` (
 ```
 
 - **`unplaced[].reason_code`** (closed list for v1): `NO_REEFER_CAPACITY` · `NO_DG_ZONE` · `NO_OOG_ZONE` · `NO_CAPACITY` · `NO_SLOT_OF_LENGTH` · `STACK_HEIGHT_REACHED` (the last two are v1.2). `no_rehandle_count` replaces `preferred_zone_count` (v1.2).
-- **`placements[]`** (optional, v1.2, DEC-29 rule 10): one entry per placed container for evaluation: `manifest_entry_id`, `departure_at` (UTC, null when unknown), `departure_source` (`ONWARD_PLAN` · `ONWARD_REQUEST_ETA` · `ONWARD_BAPLIE_ETA` · `IMPORT_DWELL` · `UNKNOWN`, matching DEC-29 rule 2) and `expected_rehandles`. It stays in `yard_runs.result_detail`, which the Backend never edits, so the history of every run is kept even when `yard_placement_items` is deleted on regeneration. The Backend does not read it and does not return it in list calls.
+- **`placements[]`** (optional, v1.2, DEC-29 rule 10): one entry per placed container for evaluation: `manifest_entry_id`, `departure_at` (UTC, null when unknown), `departure_source` (`ONWARD_PLAN` · `ONWARD_REQUEST_ETA` · `IMPORT_DWELL` · `UNKNOWN`, matching DEC-29 rule 2; v1.3 removed `ONWARD_BAPLIE_ETA`: no BAPLIE carries an onward ETA, DEC-64) and `expected_rehandles`. It stays in `yard_runs.result_detail`, which the Backend never edits, so the history of every run is kept even when `yard_placement_items` is deleted on regeneration. The Backend does not read it and does not return it in list calls.
 - **`failure_reason`:** `{ "error_category": "...", "message": "..." }`, same shape as C-02, non-null only when the run is FAILED. `terminal_recommendations.failure_reason` holds `"<ERROR_CATEGORY>: <message>"` truncated to 500 characters.
 - **`error_category`** for yard: `INVALID_ENVELOPE` · `PRECONDITION_FAILED` · `CONFIGURATION_ERROR` (no container yard, no active slots or no active rationale template) · `DATA_UNAVAILABLE` · `INFEASIBLE` · `TIMEOUT` · `INTERNAL_ERROR`. `SOLVER_ERROR` is not used.
 
@@ -688,7 +688,7 @@ CREATE TABLE `yard_runs` (
 | Owner | Backend Team (sending) on the AI Team schema |
 | Reviewers | AI Team |
 | Output | `contracts/ai/c04-baplie.schema.json` (payload only) |
-| Status | Approved v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-17) |
+| Status | Approved v1.2 · 2026-12-06 (DEC-64: the worker no longer fills `vessels.call_sign`, a different call sign is the WARNING `CALL_SIGN_MISMATCH`; the worker reads `TDT+20` C222 like the Backend matcher; `staged_payload.vessel` carries the voyage numbers; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-17) |
 
 The schema describes the **payload only**, referenced from `envelope.schema.json` with `if job_type = BAPLIE_PARSE`.
 
@@ -775,7 +775,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
 | FAILED · `error_category` | `FAILED` | Technical error. Retried once (DEC-04) | Retry, or contact support |
 
 - **ERROR issues (→ QUARANTINED):** IMO in the file ≠ `vessels.imo_number` of the request · duplicate container number in the file · unknown ISO size type · unknown `imdg_class` · malformed value (weight, UN/LOCODE, temperature outside −40 … 40) · reefer without set temperature.
-- **WARNING issues (→ still PARSED):** wrong container check digit · missing `full_empty` (written NULL) · missing `port_of_discharge` (written NULL) · vessel name differs from `vessels.name` · existing container with a different size type.
+- **WARNING issues (→ still PARSED):** wrong container check digit · missing `full_empty` (written NULL) · missing `port_of_discharge` (written NULL) · vessel name differs from `vessels.name` · call sign differs from `vessels.call_sign` (`CALL_SIGN_MISMATCH`, v1.2) · existing container with a different size type.
 - The Backend blocks customs approval and yard recommendations while any line has a NULL `full_empty` or a NULL `port_of_discharge`.
 - **Supported BAPLIE versions (v1.0):**
 
@@ -794,7 +794,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
   "container_count": 1840,
   "discharged_here_count": 612,
   "issue_counts": { "ERROR": 0, "WARNING": 3 },
-  "vessel_fields_filled": ["call_sign"],
+  "vessel_fields_filled": [],
   "parse_time_ms": 4210,
   "failure_reason": null
 }
@@ -807,7 +807,7 @@ The worker never writes `baplie_files.status` (DEC-08). Between step 3 and step 
 ```json
 {
   "format_version": "1.0",
-  "vessel": { "imo_number": "9811000", "name": "MSC EXAMPLE", "call_sign": "3FAB7" },
+  "vessel": { "imo_number": "9811000", "name": "MSC EXAMPLE", "call_sign": "3FAB7", "voyage_number": "012E", "loading_voyage_numbers": ["012W"] },
   "lines": [
     {
       "line_no": 1,
@@ -836,7 +836,11 @@ All commit logic for `containers` / `container_manifest_entries` / `vessels` sta
 
 **`containers` rows:** upsert by `container_number` (uppercase, no spaces). New number → insert with `size_type_id`. Existing number → no update; a different size type keeps the stored value and adds a WARNING.
 
-**`vessels` rows:** the worker fills only NULL `call_sign` and `flag_state`; it never overwrites a value. `imo_number` mismatch → ERROR; `name` mismatch → WARNING. Filled columns are listed in `result_detail.vessel_fields_filled`.
+**`vessels` rows:** the worker fills only a NULL `flag_state`; it never overwrites a value. `call_sign` is required and entered by staff (v1.2, DEC-64): the worker never writes it, and a call sign in the file that differs from the stored one → WARNING `CALL_SIGN_MISMATCH`. `imo_number` mismatch → ERROR; `name` mismatch → WARNING. The worker does not read a flag state from the file today, so `vessel_fields_filled` is `[]`.
+
+**Reading the vessel in `TDT+20` (v1.2, DEC-64):** element 8 is C222 (component 0 = 8213 identification, 1 = 1131 code list qualifier, 2 = 3055 agency, 3 = 8212 name). Component 0 is the IMO number only when it is exactly seven digits with a valid IMO check digit, whatever 1131 and 3055 say (`146`, `IMO` or empty in real files). Otherwise it is a call sign only when 1131 is `103` (2.x) or `CALLSIGN` (3.x) and the value, trimmed and upper-cased, is 2 to 10 letters or digits and not a placeholder. Neither → no vessel is read. The IMO is compared (ERROR on mismatch) only when one is read, and the call sign (`CALL_SIGN_MISMATCH`) only when one is read. The Backend matcher (`BaplieHeader`) reads it the same way. Filled columns are listed in `result_detail.vessel_fields_filled`.
+
+**Voyage numbers in `staged_payload.vessel` (v1.2, DEC-64):** `voyage_number` is the discharge voyage of the header `TDT+20` (data element 8028) and `loading_voyage_numbers` the `RFF+VON` values, both as in the file, without the placeholders `UNKNOWN` · `UNK` · `N/A` · `NA` · `NIL` · `NONE` · `TBA` · `TBN` · `TBD` (compared after trimming and upper-casing, the same list as the Backend matcher); `null` and `[]` when absent. `format_version` stays `"1.0"`. They are shown on the quarantine screen. The Backend matches an unselected upload to its berthing request from the file header before it enqueues the parse (vessel + `berthing_requests.carrier_voyage_number`); the worker does not match or re-link a file.
 
 **Performance:** no size classes in this contract. NFR-PERF-2 is removed from the MVP (Leads Council, 2026-10-27).
 
@@ -1029,7 +1033,7 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | Owner | AI Team (document) · Backend Team (DEC-02) |
 | Reviewers | Backend Team |
 | Output | `contracts/ai/table-ownership.md` |
-| Status | Approved v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
+| Status | Approved v1.3 · 2026-12-09 (DEC-65: `w_part3` inserts CHALLENGER rows in `ml_model_versions`; the Backend promotes; requested by the AI Team (Rashwan, AI-070)) · Approved v1.2 · 2026-12-06 (DEC-64: `w_edi` keeps UPDATE on `vessels.flag_state` only; approved by the AI Team (Rashwan, PortHub #89)) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-27 (DEC-02 · DEC-08) |
 
 **Rules:**
 
@@ -1053,8 +1057,9 @@ FastAPI is cancelled (DEC-10), so validation is an async job. A result with viol
 | `baplie_files` | Backend (STAGED, PENDING) | AI: parse result. Backend: ACTIVE / REPLACED / WITHDRAWN, correction columns, edits `staged_payload` on correction | `parse_status`, `staged_payload` |
 | `baplie_parse_runs` | Backend (QUEUED; old run → REPLACED) | AI: its own run | `status`, `outcome`, `error_category`, `retry_count`, `container_count`, `result_detail`, `worker_version`, `started_at`, `finished_at` |
 | `baplie_parse_issues` · `containers` · `container_manifest_entries` | AI | — | — |
-| `vessels` | Backend | AI: fills NULL columns only | `call_sign`, `flag_state` |
+| `vessels` | Backend | AI: fills NULL columns only | `flag_state` (v1.2, DEC-64: `call_sign` is Backend-only) |
 | `evaluation_metrics` · `drift_measurements` | AI (`w_part3`) | Backend: `drift_measurements.notified_at` | — |
+| `ml_model_versions` | AI (`w_part3`): a new trained version, always `CHALLENGER` (column-level INSERT without `status`, `deployed_at`, `retired_at`), with `artifact_sha256` (DEC-65) | Backend only: promotion to `CHAMPION` and the old CHAMPION to `ARCHIVED`, in one transaction after a human review | — |
 | `result_handled_at` (all run tables) | — | Backend only | — |
 | `terminal_recommendations` (TIMING / STORAGE_ALLOCATION) · `storage_allocation_items` | Nobody (DEC-55, future work) | — | — |
 | `berthing_requests` (+ history) · `operational_plans` · `plan_components` · `recommendation_overrides` · `audit_logs` · `notification_logs` | Backend only | — | — |
@@ -1177,7 +1182,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 | Owner | AI Team (`seed-spec.json`) · Backend Team (`reference-seed.json`, seeders) |
 | Reviewers | Backend Team · AI Team (codes it depends on) |
 | Output | `contracts/ai/seed-spec.json` · `contracts/db/reference-seed.json` |
-| Status | Approved v1.2 · 2026-12-04 (DEC-61 yard zone type `EMPTY`; DEC-62 two berthing `port_settings` keys; approved by the Backend lead, AI Team review pending) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR. [`ai/seed-spec.json`](ai/seed-spec.json) `spec_version` 1.0 published 2026-12-04 as a partial delivery (AI-009); what is still missing is listed in §7 |
+| Status | Approved v1.3 · 2026-12-06 (P3-I2: Backend key `solver_version`; a Backend floor of 60 s on `run_stale_after_seconds`; approved by the Backend lead, AI Team informed in project-backend PR #105) · Approved v1.2 · 2026-12-04 (DEC-61 yard zone type `EMPTY`; DEC-62 two berthing `port_settings` keys; approved by the Backend lead, AI Team review pending) · Approved v1.1 · 2026-11-04 (DEC-59; AI Team approval reported by Marwan) · Approved v1.0 · 2026-10-27 (DEC-12 · DEC-23). Values marked ⟨AI⟩ arrive with the `seed-spec.json` PR. [`ai/seed-spec.json`](ai/seed-spec.json) `spec_version` 1.0 published 2026-12-04 as a partial delivery (AI-009); what is still missing is listed in §7 |
 
 **1. Scope.**
 
@@ -1218,7 +1223,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 
 - `min` / `max` are optional and omitted for `STRING`, `JSON` and `BOOL`. They are stored in `port_settings.min_value` and `max_value` (added by P1-B6).
 - A `CHAMPION` row must carry `deployed_at` (schema check).
-- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes`, `min_app_version`, `berthing_same_call_window_hours` (INT, 48, min 1, max 168) and `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72). The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
+- `reference-seed.json` uses the same format, with its rows in [`db/reference-seed.json`](db/reference-seed.json). Its Backend keys are `reminder_lead_minutes`, `min_app_version`, `berthing_same_call_window_hours` (INT, 48, min 1, max 168), `berthing_eta_past_tolerance_hours` (INT, 6, min 0, max 72) and `solver_version` (STRING, `"unknown"`: written on each new `solver_runs` row by the Backend, overwritten by the worker, DEC-02). The delay threshold keys are added when DEC-30 gives the numbers (DEC-09).
 - `ml_model_versions` is seeded because `solver_run_model_versions` needs an existing version and `w_part3` cannot insert versions in the MVP (DEC-08). A model with no CHAMPION at go-live has no row; the worker uses the CT-10 fallback.
 
 **3. Seeding rules (Backend).**
@@ -1248,7 +1253,7 @@ Workers treat an unknown ENUM value they read as a warning and skip the row; the
 | `objective_weight_waiting_time` | DECIMAL | 1.0 | 0 | 10 | DEC-23 |
 | `objective_weight_resource` | DECIMAL | 1.0 | 0 | 10 | DEC-23 (`RESOURCE_COST`) |
 | `part1_max_retries` | INT | 3 | 0 | 10 | DEC-04 |
-| `run_stale_after_seconds` | INT | ⟨AI⟩ | | | Longest run × (`part1_max_retries` + 1) + margin; replaces `part1_run_timeout_seconds` |
+| `run_stale_after_seconds` | INT | ⟨AI⟩ | | | Longest run × (`part1_max_retries` + 1) + margin; replaces `part1_run_timeout_seconds`. Until it is seeded, or when it is below 60, the Backend sweeper uses its own 1800 s (v1.3, P3-I2) |
 | `validation_timeout_seconds` | INT | 15 | 5 | 60 | CT-13 |
 | `validation_result_ttl_seconds` | INT | 600 | 60 | 3600 | CT-13 · greater than the timeout |
 | `part3_evaluation_cron` | STRING | ⟨AI⟩ | — | — | DEC-31 · 5-field cron in UTC |

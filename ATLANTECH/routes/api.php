@@ -16,6 +16,8 @@ use App\Modules\Access\Http\Controllers\UserController;
 use App\Modules\Access\Http\Controllers\UserDeviceController;
 use App\Modules\Access\Http\Controllers\UserRoleController;
 use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
+use App\Modules\Baplie\Http\Controllers\BaplieFileController;
+use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
@@ -37,6 +39,8 @@ use App\Modules\MasterData\Http\Controllers\TugboatController;
 use App\Modules\MasterData\Http\Controllers\TugMasterController;
 use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
 use App\Modules\MasterData\Http\Controllers\VesselController;
+use App\Modules\Realtime\Http\Controllers\EventStreamController;
+use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
 use App\Modules\Yard\Http\Controllers\YardBlockController;
@@ -57,6 +61,9 @@ Route::middleware('port.api')->group(function () {
     Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
 
     Route::get('audit-logs', [AuditLogController::class, 'index'])->middleware('ability:audit.read')->name('audit-logs.index');
+
+    // The dashboard's live update stream (CT-05, DEC-05, P3-I4).
+    Route::get('events', EventStreamController::class)->middleware('ability:events.read')->name('events.stream');
 
     Route::middleware('ability:users.manage')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
@@ -163,6 +170,19 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests', [BerthingRequestController::class, 'store'])->middleware('ability:berthing-requests.manage')->name('berthing-requests.store');
     Route::get('berthing-requests', [BerthingRequestController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.index');
     Route::get('berthing-requests/{berthingRequest}', [BerthingRequestController::class, 'show'])->middleware('ability:port-state.read')->name('berthing-requests.show');
+    Route::put('berthing-requests/{berthingRequest}', [BerthingRequestController::class, 'update'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.update');
+    Route::post('berthing-requests/{berthingRequest}/preliminary-approval', [BerthingRequestController::class, 'approve'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.preliminary-approval');
+    Route::post('berthing-requests/{berthingRequest}/customs-approval', CustomsApprovalController::class)->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.customs-approval');
+    Route::post('berthing-requests/{berthingRequest}/return', [BerthingRequestController::class, 'returnForRevision'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.return');
+    Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
+    Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
+    Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
+    Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
+    Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
+    Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');
+    Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
+    Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
+    Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
         Route::get('users/{user}/devices', [UserDeviceController::class, 'index'])->name('users.devices.index');

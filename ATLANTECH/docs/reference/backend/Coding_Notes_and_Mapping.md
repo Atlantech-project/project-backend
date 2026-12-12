@@ -133,7 +133,7 @@ These notes correct the task files, which stay as they are. Where a note and a t
 | --- | --- | --- |
 | P1-B6 | Add `min_value` and `max_value` to `port_settings`, with the CT-17 addition. Load `contracts/db/reference-seed.json` with the CT-18 seeding rules | CT-18 v1.1 · DEC-59 |
 | P5-O6 | Add the delay threshold keys to `reference-seed.json` when DEC-30 gives the numbers | DEC-09 |
-| P3-I4 | Ignore "Blocked: D-06". DEC-05 is closed, so the task is not blocked. Set the connection time limit and the worker pool size here | DEC-05 · CT-05 |
+| P3-I4 | D-06 is closed by DEC-05 (Laravel stream, Redis catch-up store). Set the connection time limit and the worker pool size here | DEC-05 · CT-05 |
 | P5-O1 | Build `system_label`, including its storage and any CT-17 addition | CT-07 v1.1 · DEC-58 |
 | P5-O2 | Ignore "creation events 423 in READ_ONLY". v1.0 has no creation events, so this endpoint does not return 423. The rule returns with the licence work | CT-07 · DEC-54 |
 | P5-O3 | An acknowledgement marks all `SENT` rows of the re-send chain | CT-07 v1.1 · DEC-58 |

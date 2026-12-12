@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactionsManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -179,4 +180,29 @@ function makeTugMaster(?Tugboat $tugboat = null, array $attributes = []): TugMas
     $user = makeUserWithRole(Role::TugMaster, $attributes);
 
     return TugMasterProfile::query()->create(['user_id' => $user->id, 'assigned_tugboat_id' => $tugboat?->id])->refresh();
+}
+
+/**
+ * A C-06 completion message as a worker pushes it to queue:ai-results (CT-14), valid against `c06-completion.schema.json`
+ * for a `PART1_RUN` DONE · WINDOWS_FOUND unless `$fields` changes it; `$without` names fields to leave out.
+ *
+ * @param  array<string, mixed>  $fields
+ * @param  list<string>  $without
+ */
+function completionJson(array $fields = [], array $without = []): string
+{
+    $message = array_merge([
+        'contract_version' => '1.0',
+        'job_type' => 'PART1_RUN',
+        'job_id' => (string) Str::uuid(),
+        'run_id' => 1,
+        'status' => 'DONE',
+        'outcome' => 'WINDOWS_FOUND',
+        'error_category' => null,
+        'entry_window_proposal_id' => 455,
+        'finished_at' => '2026-11-02T09:15:41Z',
+        'worker_version' => '0.6.0',
+    ], $fields);
+
+    return json_encode(array_diff_key($message, array_flip($without)), JSON_THROW_ON_ERROR);
 }

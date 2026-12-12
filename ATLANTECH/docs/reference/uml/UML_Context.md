@@ -2381,7 +2381,7 @@ As with all master data, every save passes the request checks and is blocked in 
 
 For a container vessel, staff upload its BAPLIE stowage file. The file always belongs to a berthing request; a file with no request is not accepted.
 
-Linking the request. Staff can select the request, or leave it empty. Then the system looks for open requests with the same IMO number as the file and an ETA within 24 hours. Exactly one match links it; none or several returns 422 and staff select the request themselves. Uploading is blocked in read-only mode.
+Linking the request. Staff can select the request, or leave it empty. Then the system looks for open requests of the same vessel (the IMO number in the file, or its call sign when the file has no IMO) with the same carrier voyage number (DEC-64). Exactly one match links it; none or several returns 422 and staff select the request themselves. Uploading is blocked in read-only mode.
 
 Duplicates. The same file uploaded again for the same request returns 409. The same file for a different request is allowed.
 
@@ -2397,7 +2397,7 @@ The API reads the result from the database and pushes it to the dashboard over S
 - **Alternative paths — case: READ_ONLY**
   - Port API (BAPLIE) → Web Dashboard (reply): 423 LICENSE_READ_ONLY
 - **Otherwise — case: Request left empty**
-  - Port API (BAPLIE) → Port Database: Match by IMO in the file and ETA within 24 h among open requests
+  - Port API (BAPLIE) → Port Database: Match by vessel (IMO, else call sign) and carrier voyage in the file among open requests
   - **Alternative paths — case: Zero or several matches**
     - Port API (BAPLIE) → Web Dashboard (reply): 422 Select the request
   - **Otherwise — case: Exactly one match**
@@ -3080,7 +3080,7 @@ Lost device. Port IT revokes the certificate in the MDM, which closes the tunnel
 
 This diagram shows how a vessel's BAPLIE stowage file enters the system, how errors are handled and how a file is withdrawn. Three lanes take part: Port Authority Staff, the port server and the EDI parser.
 
-Upload. Staff pick the berthing request the file belongs to, or leave it empty so the server can match it. The server refuses the upload in read-only mode. It stores the file and its SHA-256 hash and creates the record as STAGED with parse status PENDING, then makes sure the request is known: either it was selected, or exactly one request matches the vessel's IMO number with an ETA within 24 hours; otherwise it answers 422 and staff must select the request. The same file (same hash) uploaded again for the same request is refused with 409, unless the earlier copy was withdrawn.
+Upload. Staff pick the berthing request the file belongs to, or leave it empty so the server can match it. The server refuses the upload in read-only mode. It stores the file and its SHA-256 hash and creates the record as STAGED with parse status PENDING, then makes sure the request is known: either it was selected, or exactly one open request matches the vessel (IMO number, else call sign) and the carrier voyage number; otherwise it answers 422 and staff must select the request. The same file (same hash) uploaded again for the same request is refused with 409, unless the earlier copy was withdrawn.
 
 Parsing. The EDI parser reads the file according to EDIFACT D.17A and the SMDG 2019 guide and validates it. If the vessel's IMO in the file does not match the request, or parsing fails, it writes specific diagnostics. Nothing partial is published: the extracted payload and the diagnostics are kept as staged data with parse status QUARANTINED. A file that cannot be read at all gets parse status FAILED and no staged data.
 
@@ -3135,7 +3135,7 @@ Withdraw. A file can be withdrawn unless a confirmed plan uses it (then the plan
 - BAPLIE upload is a new write and is blocked in READ_ONLY. Duplicate = same SHA-256 hash for the same request, earlier copy not WITHDRAWN (attached to D1)
 - Correction, withdraw and vessel edit are blocked in READ_ONLY (423) (attached to DC)
 - A failed import is never published downstream as a partial result (attached to A9)
-- Auto-match needs exactly one request with the same IMO and an ETA within 24 h (attached to DM)
+- Auto-match needs exactly one open request with the same vessel (IMO, else call sign) and carrier voyage number (attached to DM)
 
 #### AD-9 — Berthing request lifecycle
 

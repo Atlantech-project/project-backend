@@ -115,7 +115,7 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | Done | ID | Task | Effort (days) | Depends on | AI link |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | P3-H1 | Upload to the shared volume, SHA-256, duplicate rule on live_hash_key (409), row STAGED / PENDING | 1 | P3-G1 | AIBD-015, AIBD-030 |
-| [ ] | P3-H2 | Auto-match by IMO and ETA within 24 h (422 on zero or several matches) | 0.5 | P3-H1 |  |
+| [ ] | P3-H2 | Auto-match by vessel (IMO, else call sign) and carrier voyage number, DEC-64 (422 on zero or several matches) | 0.5 | P3-H1 |  |
 | [ ] | P3-H3 | Enqueue the C-04 parse job | 0.25 | P3-H1, P3-I1 | AIBD-007 |
 | [ ] | P3-H4 | Diagnostics and parse result API; manifest data hidden from other terminals | 0.5 | P3-H3 | AIBD-024 |
 | [ ] | P3-H5 | Withdraw (409 if a confirmed plan used the file; latest REPLACED becomes ACTIVE) | 0.5 | P3-H1 |  |
@@ -130,7 +130,7 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | [ ] | P3-I1 | Job publisher: JSON envelope v1 pushed with RPUSH on an unprefixed Redis connection; builders for C-01 to C-05 | 1 |  | AIBD-001 to 007 |
 | [ ] | P3-I2 | Run row first: the run row is created in the same transaction as the status change; push after commit; sweeper re-enqueues old QUEUED rows | 1 | P3-I1 | AIBD-012 to 015 |
 | [ ] | P3-I3 | Completion consumer: supervised artisan command on queue:ai-results, one handler per job type; poller safety net; stale RUNNING runs shown as failed with retry | 1.5 | P3-I1 | AIBD-010, AIBD-039 |
-| [ ] | P3-I4 | SSE endpoint for the dashboard, events filtered by role and terminal, within 5 s of commit | 1.5 |  | Blocked: D-06 |
+| [ ] | P3-I4 | SSE endpoint for the dashboard, events filtered by role and terminal, within 5 s of commit | 1.5 | DEC-05 |  |
 | [ ] | P3-I5 | Grants script: one database account per worker; audit_log INSERT and SELECT only | 0.5 |  | AIBD-028 |
 | [ ] | P3-I6 | Mock workers: consume each queue, write contract-shaped rows including failure outcomes, send completion messages | 1.5 | P3-I1 | Replaced in Phase 6 |
 | [ ] | P3-I7 | Customs approval: CUSTOMS_APPROVED, part1_run QUEUED, C-01, answer 202 | 0.5 | P3-G2, P3-I2, P3-H8 | AIBD-001 |

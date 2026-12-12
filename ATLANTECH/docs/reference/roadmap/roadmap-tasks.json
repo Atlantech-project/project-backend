@@ -1169,13 +1169,14 @@
   {
    "id": "P5-O2",
    "team": "BE",
-   "title": "POST /sync/events: idempotent by client_event_id, ordered, rejection reason per event",
-   "desc": "Receive status updates from tablets that may have been offline: apply each update once even if it is sent twice, keep the original order, and give a clear reason for each refused update (CT-07). Done when repeated sending never duplicates an update.",
+   "title": "POST /sync/events: idempotent by client_event_id, ordered, rejection reason per event; event log and GET /sync/events by period",
+   "desc": "Receive status updates from tablets that may have been offline: apply each update once even if it is sent twice, keep the original order, and give a clear reason for each refused update (CT-07). Keep every answered event with its result for 12 months, and let a user read their own past events by period so the tablet can show months it has already deleted (CT-07 v1.2, DEC-63). Done when repeated sending never duplicates an update, and a user sees their events of an older month, including refused ones, and never another user's.",
    "short": "Sync events API",
    "sprint": 5,
    "feat": "FT-09",
    "deps": [
-    "P5-O1"
+    "P5-O1",
+    "DEC-63"
    ]
   },
   {
@@ -3562,7 +3563,8 @@
    "feat": "FT-09",
    "deps": [
     "MB-F4A",
-    "UX-W1"
+    "UX-W1",
+    "P5-O2"
    ]
   },
   {

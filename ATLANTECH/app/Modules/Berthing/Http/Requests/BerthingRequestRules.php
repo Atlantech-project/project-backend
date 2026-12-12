@@ -6,6 +6,7 @@ use App\Modules\Berthing\Enums\BerthingRequestCargoOperation;
 use App\Modules\Berthing\Enums\BerthingRequestCargoQuantityUnit;
 use App\Modules\Shared\Http\Validation\ZonedDateTime;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The per-call particulars and cargo lines of a berthing request (FR-BR-01). The rules repeat the CHECKs `chk_br_cb`,
@@ -31,6 +32,7 @@ final class BerthingRequestRules
         $tonnage = ['required', 'integer', 'min:1', 'max:'.self::MAX_INT];
 
         return [
+            'carrier_voyage_number' => ['required', 'string', 'max:17'],
             'requested_eta' => ['required', ...ZonedDateTime::rules(), 'before:'.self::LATEST_ETA],
             'arrival_draft' => ['required', ...$draft],
             'departure_draft' => ['nullable', ...$draft],
@@ -41,6 +43,44 @@ final class BerthingRequestRules
             'deadweight_tonnes' => $tonnage,
             'loading_container_count' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_INT],
         ];
+    }
+
+    /**
+     * The carrier voyage number is kept upper-case (DEC-64 Q3) so the BAPLIE match and the per-vessel rule compare like
+     * with like. Leading and trailing spaces are already removed by the `TrimStrings` middleware.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function normaliseVoyage(array $input): array
+    {
+        if (isset($input['carrier_voyage_number']) && is_string($input['carrier_voyage_number'])) {
+            return ['carrier_voyage_number' => strtoupper($input['carrier_voyage_number'])];
+        }
+
+        return [];
+    }
+
+    /**
+     * The primary key of `berthing_request_cargos` is the request, the cargo type and the operation.
+     */
+    public static function checkCargoLinesAreDistinct(Validator $validator, mixed $cargo): void
+    {
+        if ($validator->errors()->has('cargo') || $validator->errors()->has('cargo.*')) {
+            return;
+        }
+
+        $seen = [];
+
+        foreach ($cargo ?? [] as $index => $line) {
+            $key = (int) $line['cargo_type_id'].'|'.$line['operation'];
+
+            if (isset($seen[$key])) {
+                $validator->errors()->add("cargo.{$index}.cargo_type_id", 'errors.berthing_requests.cargo_line_duplicate');
+            }
+
+            $seen[$key] = true;
+        }
     }
 
     /**

@@ -56,6 +56,10 @@ foreach ($integrationModules as $module) {
         ->not->toUse(array_map($namespace, $forbidden));
 }
 
+arch('only the AI bridge pushes AI jobs, so every run goes through the outbox (P3-I2)')
+    ->expect('App\Modules\AiBridge\Publishing\AiJobPublisher')
+    ->toOnlyBeUsedIn('App\Modules\AiBridge');
+
 test('every module folder has a place in the dependency rules', function () use ($layers, $integrationModules) {
     $folders = array_map('basename', glob(__DIR__.'/../../../app/Modules/*', GLOB_ONLYDIR));
     $declared = array_merge(array_merge(...$layers), $integrationModules);

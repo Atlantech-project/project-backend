@@ -25,7 +25,7 @@ final class VesselRules
             'max_draft' => [$presence, 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
             'net_tonnage' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:2147483647'],
             'moulded_depth' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
-            'call_sign' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'call_sign' => [$presence, 'string', 'max:10'],
             'flag_state' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z]{2}$/'],
         ];
     }

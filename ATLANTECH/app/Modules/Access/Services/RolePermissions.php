@@ -21,6 +21,7 @@ final class RolePermissions
         return match ($role) {
             Role::PortGm => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::UsersManage,
                 Ability::DevicesManage,
                 Ability::AuditRead,
@@ -31,6 +32,7 @@ final class RolePermissions
             ],
             Role::PortStaff => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::BerthingRequestsManage,
                 Ability::BaplieManage,
                 Ability::EntryWindowDecide,
@@ -42,14 +44,17 @@ final class RolePermissions
             ],
             Role::MarineSafetyOfficer => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::SafetyConstraintsManage,
             ],
             Role::PilotageManager => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::PilotRosterManage,
             ],
             Role::PilotageOfficer => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::PilotageAssign,
             ],
             Role::MarinePilot,
@@ -59,20 +64,24 @@ final class RolePermissions
             ],
             Role::TugManager => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::TugFleetManage,
             ],
             Role::TugOfficer => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::TugAssign,
             ],
             Role::TerminalAdmin => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::EquipmentManage,
                 Ability::YardManage,
                 Ability::YardSlotStatusUpdate,
             ],
             Role::TerminalOfficer => [
                 Ability::PortStateRead,
+                Ability::EventsRead,
                 Ability::YardSlotStatusUpdate,
                 Ability::YardRecommendationsDecide,
                 Ability::TosExportRecord,

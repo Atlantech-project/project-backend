@@ -3,6 +3,7 @@
 use App\Modules\AiBridge\Enums\AiJobType;
 use App\Modules\AiBridge\Enums\BaplieParseSource;
 use App\Modules\AiBridge\Enums\ChangedResourceType;
+use App\Modules\AiBridge\Enums\CompletionJobType;
 use App\Modules\AiBridge\Enums\Part1RunReason;
 use App\Modules\AiBridge\Enums\Part2TriggerType;
 use App\Modules\AiBridge\Enums\ValidationType;
@@ -45,6 +46,7 @@ test('the contract enums match the JSON Schemas', function (string $enum, string
     expect(enumValues($enum))->toBe(schemaEnum($file, $path));
 })->with([
     'job_type' => [AiJobType::class, 'envelope.schema.json', 'properties.job_type.enum'],
+    'C-06 job_type' => [CompletionJobType::class, 'c06-completion.schema.json', 'properties.job_type.enum'],
     'C-01 reason' => [Part1RunReason::class, 'c01-part1-run.schema.json', 'properties.reason.enum'],
     'C-02 trigger_type' => [Part2TriggerType::class, 'c02-part2-solve.schema.json', '$defs.trigger_type.enum'],
     'C-02 changed resource type' => [ChangedResourceType::class, 'c02-part2-solve.schema.json', '$defs.changed_resource.properties.type.enum'],
