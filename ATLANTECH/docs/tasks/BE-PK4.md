@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In review · packs approved by the lead 2026-12-12; PortHub PR open |
+| Status | Done (PortHub PR #104 merged into `main` 2026-12-12; plan in PR #119) |
 | Phase / package | Readiness packs |
 | Sprint · feature | Sprint 4 · FT-13 Integration, quality and release |
 | Effort (plan) | 0.5 |
@@ -25,7 +25,7 @@ FRR 5 hands to Frontend and Mobile what the Backend built in Sprint 4: **FT-06 B
 - [x] Event names match CT-05 exactly; every AI-triggering endpoint names its mock scenario (CT-19).
 - [x] Anything not yet true is under Known gaps.
 - [x] `contract-checker`: no Blocker, or the mismatch is a Known gap.
-- [ ] The lead approved the packs (approved 2026-12-12) and the PortHub PR is merged, before FRR 5.
+- [x] The lead approved the packs and the PortHub PR is merged (#104, 2026-12-12) and the PortHub PR is merged, before FRR 5.
 
 **Out of scope:** building the missing pieces listed under Known gaps (P3-H2 matching, seed data) · FT-07 entry-window results (Sprint 5) · the release itself (PL-REL4).
 
