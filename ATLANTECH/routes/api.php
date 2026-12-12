@@ -39,6 +39,7 @@ use App\Modules\MasterData\Http\Controllers\TugboatController;
 use App\Modules\MasterData\Http\Controllers\TugMasterController;
 use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
 use App\Modules\MasterData\Http\Controllers\VesselController;
+use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
@@ -81,7 +82,10 @@ Route::middleware('port.api')->group(function () {
         Route::get('terminals/{terminal}/productivity-profiles', [ProductivityProfileController::class, 'index'])->middleware('terminal.scope')->name('terminals.productivity-profiles.index');
         Route::get('berths', [BerthController::class, 'index'])->name('berths.index');
         Route::get('berths/{berth}', [BerthController::class, 'show'])->name('berths.show');
+        Route::get('vessels', [VesselLookupController::class, 'vessels'])->name('vessels.index');
         Route::get('vessels/{vessel}', [VesselController::class, 'show'])->name('vessels.show');
+        Route::get('vessel-types', [VesselLookupController::class, 'vesselTypes'])->name('vessel-types.index');
+        Route::get('cargo-types', [VesselLookupController::class, 'cargoTypes'])->name('cargo-types.index');
         Route::get('port-profile', [PortProfileController::class, 'show'])->name('port-profile.show');
         Route::get('navigation-channels', [NavigationChannelController::class, 'index'])->name('navigation-channels.index');
         Route::get('constraint-types', [ConstraintTypeController::class, 'index'])->name('constraint-types.index');

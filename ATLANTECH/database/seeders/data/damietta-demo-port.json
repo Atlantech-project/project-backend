@@ -43,6 +43,16 @@
       "terminal_type": "NON_CONTAINER"
     }
   ],
+  "terminal_cargo_types": {
+    "DCT": ["CONTAINERS"],
+    "DIPCO": ["CONTAINERS"],
+    "DCHC": ["CONTAINERS", "GENERAL", "BREAK_BULK"],
+    "GENCARGO": ["GENERAL", "BREAK_BULK"],
+    "DRYBULK": ["DRY_BULK"],
+    "GRAIN": ["DRY_BULK"],
+    "LIQBULK": ["LIQUID_BULK", "LNG"],
+    "RORO": ["RO_RO"]
+  },
   "berths": [
     {
       "code": "B01",
