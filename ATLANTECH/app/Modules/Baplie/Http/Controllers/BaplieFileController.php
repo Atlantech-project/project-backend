@@ -12,8 +12,10 @@ use App\Modules\Baplie\Http\Resources\BaplieFileCollection;
 use App\Modules\Baplie\Http\Resources\BaplieFileResource;
 use App\Modules\Baplie\Http\Resources\BaplieParseIssueCollection;
 use App\Modules\Baplie\Models\BaplieFile;
+use App\Modules\Baplie\Services\BaplieRequestMatcher;
 use App\Modules\Baplie\Services\BaplieUploadService;
 use App\Modules\Baplie\Services\BaplieWithdrawService;
+use App\Modules\Baplie\Support\BaplieHeader;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +32,7 @@ class BaplieFileController extends Controller
     public function __construct(
         private readonly BaplieUploadService $uploads,
         private readonly BaplieWithdrawService $withdrawals,
+        private readonly BaplieRequestMatcher $matcher,
     ) {}
 
     /**
@@ -75,13 +78,19 @@ class BaplieFileController extends Controller
     }
 
     /**
-     * POST /api/v1/baplie-files: 201 with the file; 401, 403, 409 (duplicate file, parse pending), 422.
+     * POST /api/v1/baplie-files: 201 with the file; 401, 403, 409 (duplicate file, parse pending), 422. Without
+     * `berthing_request_id` the file header chooses the request (P3-H2); no match or several is 422 and nothing is stored.
      */
     public function store(StoreBaplieFileRequest $request): JsonResponse
     {
+        $file = $request->file('file');
+        $berthingRequestId = $request->filled('berthing_request_id')
+            ? $request->integer('berthing_request_id')
+            : $this->matcher->match(BaplieHeader::read($file->getRealPath()));
+
         $baplieFile = $this->uploads->upload(
-            $request->file('file'),
-            $request->integer('berthing_request_id'),
+            $file,
+            $berthingRequestId,
             $request->user(),
             $request->method().' '.$request->path(),
         );

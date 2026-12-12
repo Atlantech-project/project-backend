@@ -148,5 +148,7 @@ return [
         'request_closed' => 'A BAPLIE file cannot be uploaded for a closed berthing request.',
         'already_withdrawn' => 'This file was already withdrawn.',
         'used_by_plan' => 'A confirmed plan used this file. Cancel the plan first.',
+        'no_matching_request' => 'No open berthing request matches the vessel and voyage in this file. Choose the request.',
+        'several_matching_requests' => 'More than one open berthing request matches the vessel and voyage in this file. Choose the request.',
     ],
 ];

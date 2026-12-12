@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.27.0'
+  version: '1.28.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -4190,8 +4190,13 @@ paths:
         `WITHDRAWN`; the same file for another request is accepted. While another file of the request still has
         `parse_status` `PENDING` (and is not `WITHDRAWN`), a new upload is refused with 409 CONFLICT
         (`errors.baplie_files.parse_pending`). A request that is `COMPLETED`, `REJECTED`, `CANCELLED` or `PLAN_CANCELLED`
-        is refused with 422 (`errors.baplie_files.request_closed` on `berthing_request_id`). A Bearer request needs an
-        `Idempotency-Key`.
+        is refused with 422 (`errors.baplie_files.request_closed` on `berthing_request_id`). Without
+        `berthing_request_id`, the request is taken from the file header (FR-BQ-02, DEC-64): the vessel by the IMO number
+        in `TDT+20`, else by its call sign, and the one open request of that vessel whose `carrier_voyage_number` is the
+        voyage of `TDT+20` or of an `RFF+VON`; the ETA is not used. No open request matches: 422
+        (`errors.baplie_files.no_matching_request` on `berthing_request_id`); more than one: 422
+        (`errors.baplie_files.several_matching_requests`); nothing is stored and staff send the request id. A Bearer
+        request needs an `Idempotency-Key`.
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -7185,7 +7190,7 @@ components:
           description: The `version` last read.
     UploadBaplieFileRequest:
       type: object
-      required: [file, berthing_request_id]
+      required: [file]
       properties:
         file:
           type: string
@@ -7193,6 +7198,7 @@ components:
           description: At most 10 MB; extension `.edi`, `.txt` or `.baplie`.
         berthing_request_id:
           type: integer
+          description: The request the file belongs to. Optional; without it the file header chooses the request (P3-H2).
     CreateBerthingRequestRequest:
       type: object
       required: [vessel, requested_terminal_id, carrier_voyage_number, requested_eta, arrival_draft, block_coefficient, gross_tonnage, deadweight_tonnes]
