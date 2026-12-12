@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if (config('seeding.demo_port')) {
-            $this->call([DemoPortSeeder::class, DemoPeopleSeeder::class, DemoYardSeeder::class, DemoTideSetSeeder::class]);
+            $this->call([DemoPortSeeder::class, DemoPeopleSeeder::class, DemoYardSeeder::class, DemoTideSetSeeder::class, DemoBerthingSeeder::class]);
         }
     }
 }
