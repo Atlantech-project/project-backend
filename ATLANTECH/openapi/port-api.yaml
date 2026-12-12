@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.28.0'
+  version: '1.29.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -1507,6 +1507,82 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/CapabilityType'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/vessel-types:
+    get:
+      tags: [Master data]
+      operationId: vesselTypesList
+      summary: List vessel types
+      description: >-
+        Read-only reference list (ability `port-state.read`), ordered by code, for `vessel.vessel_type_id` of the
+        berthing request form (P-35). Rows come from `reference-seed.json` (CT-18); `per_page=100` returns them all.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VesselType'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/cargo-types:
+    get:
+      tags: [Master data]
+      operationId: cargoTypesList
+      summary: List cargo types
+      description: >-
+        Read-only reference list (ability `port-state.read`), ordered by code, for `cargo[].cargo_type_id` of the
+        berthing request form (P-35). Rows come from `reference-seed.json` (CT-18); `per_page=100` returns them all.
+        `terminal_ids` are the terminals that handle the type, active or not: a cargo line for any other terminal is
+        refused with `errors.berthing_requests.cargo_type_not_handled`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CargoType'
                   meta:
                     $ref: '#/components/schemas/PageMeta'
         '401':
@@ -4776,6 +4852,59 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/vessels:
+    get:
+      tags: [Master data]
+      operationId: vesselsList
+      summary: List or find stored vessels
+      description: >-
+        Stored vessels ordered by name (ability `port-state.read`), each with its particulars and `version`. The
+        berthing request form (P-35) looks an IMO number up with `imo_number`: for a stored vessel the request uses the
+        stored particulars and ignores the sent ones, but the `vessel` block is still required, so the form sends the
+        values it read. `q` matches the start of the IMO number, or part of the name or call sign.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: imo_number
+          in: query
+          required: false
+          description: Exact IMO number, 7 digits without the "IMO" prefix.
+          schema:
+            type: string
+            pattern: '^[0-9]{7}$'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Vessel'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/vessels/{vessel}:
     get:
       tags: [Master data]
@@ -6162,6 +6291,38 @@ components:
           type: string
         equipment_role:
           $ref: '#/components/schemas/EquipmentRole'
+    VesselType:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+    CargoType:
+      type: object
+      required: [id, code, name, category, imdg_class, terminal_ids]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [GENERAL_CARGO, BREAK_BULK, DRY_BULK, LIQUID_BULK, GAS, RO_RO, CONTAINERIZED]
+        imdg_class:
+          type: string
+          nullable: true
+          description: The IMDG class code (see `GET /imdg-classes`), or null.
+        terminal_ids:
+          type: array
+          description: The terminals that handle this type, ascending.
+          items:
+            type: integer
     CapabilityType:
       type: object
       required: [id, code, name, unit]
