@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In progress |
+| Status | In review |
 | Phase / package | Cross-cutting · CT-01 errors |
 | Sprint · feature | Sprint 4 · all features with business-rule refusals |
 | Effort (plan) | 0.5 day |
@@ -46,7 +46,7 @@ keys stay (`errors.baplie_files.parse_pending`). `errors.baplie_files.request_cl
 
 | # | Question | Answer | Answered by / date |
 | --- | --- | --- | --- |
-| Q1 | Feature key in `message_key` (not a new member such as `reason_key`)? Recommended: yes, the same place a client already reads, as the Frontend asks | Proposed | |
+| Q1 | Feature key in `message_key` (not a new member such as `reason_key`)? Recommended: yes, the same place a client already reads, as the Frontend asks | As proposed | Marwan, 2026-12-12 |
 
 ## 9. Progress log
 
