@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In progress · packs drafted, waiting for the lead's approval (mode C) and Q1-Q4 |
+| Status | In review · packs approved by the lead 2026-12-12; PortHub PR open |
 | Phase / package | Readiness packs |
 | Sprint · feature | Sprint 4 · FT-13 Integration, quality and release |
 | Effort (plan) | 0.5 |
@@ -25,7 +25,7 @@ FRR 5 hands to Frontend and Mobile what the Backend built in Sprint 4: **FT-06 B
 - [x] Event names match CT-05 exactly; every AI-triggering endpoint names its mock scenario (CT-19).
 - [x] Anything not yet true is under Known gaps.
 - [x] `contract-checker`: no Blocker, or the mismatch is a Known gap.
-- [ ] The lead approved the packs and the PortHub PR is merged, before FRR 5.
+- [ ] The lead approved the packs (approved 2026-12-12) and the PortHub PR is merged, before FRR 5.
 
 **Out of scope:** building the missing pieces listed under Known gaps (P3-H2 matching, seed data) · FT-07 entry-window results (Sprint 5) · the release itself (PL-REL4).
 
@@ -94,10 +94,10 @@ BE-PK5 starts from these packs' Known gaps.
 
 | # | Question | Proposed answer | Answered by / date |
 | --- | --- | --- | --- |
-| Q1 | Which features does FRR 5 cover? | FT-06 in full (Sprint 3 G1/G2 and Sprint 4 G3/G4/H1-H8) and FT-07 as far as built (customs approval, SSE) | |
-| Q2 | P3-H2 matching: build it before the packs, or ship the packs with it as a Known gap? | Known gap now; the pack is updated when the matching merges | |
-| Q3 | Add the 23 missing FT-06 keys to `error-codes.md` in this task? | Yes, in the same PortHub PR (CT-01 v1.8) | |
-| Q4 | Demo seed for FT-06 (requests in each status, BAPLIE files) in this task? | No: Known gap, separate small task before the demo | |
+| Q1 | Which features does FRR 5 cover? | FT-06 in full (Sprint 3 G1/G2 and Sprint 4 G3/G4/H1-H8) and FT-07 as far as built (customs approval, SSE) | Marwan, 2026-12-12 (as proposed) |
+| Q2 | P3-H2 matching: build it before the packs, or ship the packs with it as a Known gap? | Known gap now; the pack is updated when the matching merges | Marwan, 2026-12-12 (as proposed) |
+| Q3 | Add the 23 missing FT-06 keys to `error-codes.md` in this task? | Yes, in the same PortHub PR (CT-01 v1.8) | Marwan, 2026-12-12 (as proposed) |
+| Q4 | Demo seed for FT-06 (requests in each status, BAPLIE files) in this task? | No: Known gap, separate small task before the demo | Marwan, 2026-12-12 (as proposed) |
 
 ## 9. Progress log
 
@@ -106,5 +106,6 @@ BE-PK5 starts from these packs' Known gaps.
 - 2026-12-12 · Step 1: temporary `RequestHandled` listener in `tests/Pest.php` (removed, not committed); FT-06/FT-07 feature tests 370 passed; 456 request/response pairs captured.
 - 2026-12-12 · Step 2: PortHub `contracts/readiness/FT-06.md`, `FT-07.md` written; `error-codes.md` v1.8 with the 23 FT-06 keys (Q3). Local commit on PortHub `feature/BE-PK4-frr5-readiness`, not pushed.
 - 2026-12-12 · Step 3 (in place of `contract-checker`, not loaded in this session): the 89 endpoint and status pairs shown are all in OpenAPI 1.27.0; every `errors.*` key in the packs is in the catalogue; every event name is in CT-05 (`WINDOWS_FOUND` is in CT-19 and the C-06 schema). No mismatch.
+- 2026-12-12 · The lead approved the packs and Q1-Q4 as proposed; both branches pushed, PRs opened.
 
 ## 10. Review
