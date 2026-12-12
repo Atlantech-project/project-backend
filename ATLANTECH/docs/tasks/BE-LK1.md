@@ -20,7 +20,8 @@ vessel types or cargo types, or to find a stored vessel. The form cannot offer v
 **Done when:**
 
 - [ ] `GET /vessel-types` lists the vessel types ordered by code.
-- [ ] `GET /cargo-types` lists the cargo types ordered by code, each with `terminal_ids` (the terminals that handle it).
+- [ ] `GET /cargo-types` lists the cargo types ordered by code, each with `terminal_ids` (the terminals that handle it)
+      and `is_dangerous`; filter `terminal_id`.
 - [ ] `GET /vessels` lists stored vessels, filtered by `imo_number` (exact) or `q` (start of the IMO number, or part of
       the name or call sign), each row the `Vessel` schema.
 - [ ] The demo port seeds `terminal_cargo_types`, so a non-container request can be created on the demo data.
@@ -117,5 +118,8 @@ None; reads only.
   clean. `RequestFormLookupsTest` and the demo seeder tests: 72 passed. PortHub: OpenAPI copy and the FT-06 pack
   (rows, real examples from the demo seed, two known gaps). `--parallel` cannot run this suite: every process runs
   `migrate:fresh` on the one `atlantech_testing` database.
+- 2026-12-12: Frontend Sprint 5 note, item 1b: `GET /cargo-types` filter `terminal_id` (only the types that terminal
+  handles; an unknown terminal is 422) and `is_dangerous` (true when `imdg_class` is set). OpenAPI stays 1.29.0.
+  Lookup tests: 15 passed.
 
 ## 10. Review
