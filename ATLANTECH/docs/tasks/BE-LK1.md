@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In progress |
+| Status | In review |
 | Phase / package | Phase 3 · G Berthing requests (follow-up of P3-G1) |
 | Sprint · feature | Sprint 4 · FT-06 Berthing request and BAPLIE |
 | Effort (plan) | 0.5 day |
@@ -104,11 +104,11 @@ None; reads only.
 
 | # | Question | Answer | Answered by / date |
 | --- | --- | --- | --- |
-| Q1 | Paged or not? Recommended: paged, as every reference list | Proposed | |
-| Q2 | Ability? Recommended: `port-state.read` only; every holder of `berthing-requests.manage` already has it | Proposed | |
-| Q3 | `terminal_ids` on cargo types or `cargo_type_ids` on terminals? Recommended: on cargo types, as the Frontend prefers; all terminals, active or not (the form already knows `is_active`) | Proposed | |
-| Q4 | Demo terminal cargo types? Recommended: DCT, DIPCO: CONTAINERS · DCHC: CONTAINERS, GENERAL, BREAK_BULK · GENCARGO: GENERAL, BREAK_BULK · DRYBULK, GRAIN: DRY_BULK · LIQBULK: LIQUID_BULK, LNG · RORO: RO_RO | Proposed | |
-| Q5 | Who adds the endpoint that writes a terminal's cargo types? Recommended: a separate task on the P-27 terminal form | Proposed | |
+| Q1 | Paged or not? Recommended: paged, as every reference list | As proposed | Marwan, 2026-12-12 |
+| Q2 | Ability? Recommended: `port-state.read` only; every holder of `berthing-requests.manage` already has it | As proposed | Marwan, 2026-12-12 |
+| Q3 | `terminal_ids` on cargo types or `cargo_type_ids` on terminals? Recommended: on cargo types, as the Frontend prefers; all terminals, active or not (the form already knows `is_active`) | As proposed | Marwan, 2026-12-12 |
+| Q4 | Demo terminal cargo types? Recommended: DCT, DIPCO: CONTAINERS · DCHC: CONTAINERS, GENERAL, BREAK_BULK · GENCARGO: GENERAL, BREAK_BULK · DRYBULK, GRAIN: DRY_BULK · LIQBULK: LIQUID_BULK, LNG · RORO: RO_RO | As proposed | Marwan, 2026-12-12 |
+| Q5 | Who adds the endpoint that writes a terminal's cargo types? Recommended: a separate task on the P-27 terminal form | As proposed | Marwan, 2026-12-12 |
 
 ## 9. Progress log
 
