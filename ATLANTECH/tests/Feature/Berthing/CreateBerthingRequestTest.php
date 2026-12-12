@@ -224,7 +224,8 @@ it('refuses a second open request of the vessel with the same voyage number with
     createRequest(requestBody(['carrier_voyage_number' => '012e', 'requested_eta' => '2026-12-20T06:00:00Z']))
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.berthing_requests.voyage_taken'));
+        ->assertJsonPath('detail', __('errors.berthing_requests.voyage_taken'))
+        ->assertJsonPath('message_key', 'errors.berthing_requests.voyage_taken');
 
     $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
 
@@ -309,7 +310,8 @@ it('refuses a second open request of the vessel within 48 hours on any terminal 
     createRequest(requestBody(['requested_eta' => $secondEta, 'requested_terminal_id' => $other->id]))
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 48]));
+        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 48]))
+        ->assertJsonPath('message_key', 'errors.berthing_requests.vessel_has_open_request');
 
     $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
 
@@ -354,7 +356,8 @@ it('takes the same-call window from the port setting', function () {
 
     createRequest(requestBody(['requested_eta' => '2026-12-06T06:00:00Z']))
         ->assertStatus(409)
-        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 24]));
+        ->assertJsonPath('detail', __('errors.berthing_requests.vessel_has_open_request', ['hours' => 24]))
+        ->assertJsonPath('message_key', 'errors.berthing_requests.vessel_has_open_request');
 
     createRequest(requestBody(['requested_eta' => '2026-12-06T06:00:01Z']))->assertCreated();
 });

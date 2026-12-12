@@ -59,6 +59,7 @@ class ProblemRenderer
                 $exception->detail ?? __($exception->errorCode->messageKey(), $exception->replace),
                 $exception->extensions,
                 $exception->getHeaders(),
+                $exception->messageKey,
             ),
             $exception instanceof ValidationException => $this->validationProblem($exception),
             $exception instanceof AuthenticationException => $this->problem(ErrorCode::Unauthenticated),
@@ -73,15 +74,16 @@ class ProblemRenderer
     /**
      * @param  array<string, mixed>  $members  Extension members appended after the core members
      * @param  array<string, string>  $headers
+     * @param  ?string  $messageKey  A feature key replacing the code's generic `message_key` (409 CONFLICT, BE-ERR1)
      */
-    public function problem(ErrorCode $code, ?string $detail = null, array $members = [], array $headers = []): JsonResponse
+    public function problem(ErrorCode $code, ?string $detail = null, array $members = [], array $headers = [], ?string $messageKey = null): JsonResponse
     {
         $body = [
             'type' => $code->type(),
             'title' => $code->title(),
             'status' => $code->status(),
             'code' => $code->value,
-            'message_key' => $code->messageKey(),
+            'message_key' => $messageKey ?? $code->messageKey(),
             'detail' => $detail ?? __($code->messageKey()),
             ...$members,
         ];

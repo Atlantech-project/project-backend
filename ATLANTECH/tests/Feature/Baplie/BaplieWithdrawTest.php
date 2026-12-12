@@ -111,7 +111,7 @@ it('refuses a file a confirmed plan may have used, and changes nothing', functio
     DB::table('berthing_requests')->where('id', $this->berthingRequest->id)->update(['status' => 'PLAN_CONFIRMED']);
     $file = revision($status);
 
-    withdraw($file)->assertConflict()->assertJsonPath('code', 'CONFLICT');
+    withdraw($file)->assertConflict()->assertJsonPath('code', 'CONFLICT')->assertJsonPath('message_key', 'errors.baplie_files.used_by_plan');
 
     expect($file->fresh()->status)->toBe($status)
         ->and(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->count())->toBe(1);

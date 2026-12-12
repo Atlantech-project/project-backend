@@ -96,7 +96,7 @@ class BerthingRequestService
         if (is_string($outcome)) {
             $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, 'vessels', $vesselId);
 
-            throw new ApiProblemException(ErrorCode::Conflict, __('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]));
+            throw ApiProblemException::conflict('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]);
         }
 
         return $outcome;
@@ -191,7 +191,7 @@ class BerthingRequestService
         if (is_string($outcome)) {
             $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, $request->getTable(), $request->id);
 
-            throw new ApiProblemException(ErrorCode::Conflict, __('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]));
+            throw ApiProblemException::conflict('errors.berthing_requests.'.$outcome, ['hours' => $windowHours]);
         }
 
         return $outcome;
