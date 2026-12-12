@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | In progress |
+| Status | In review |
 | Phase / package | Phase 3 · demo data (follow-up of P1-B6 and FT-06) |
 | Sprint · feature | Sprint 4 · FT-06 Berthing request and BAPLIE |
 | Effort (plan) | 0.5 day |
@@ -54,7 +54,7 @@ BAPLIE file itself (nothing reads it after the parse) · audit rows and SSE even
 
 | # | Question | Answer | Answered by / date |
 | --- | --- | --- | --- |
-| Q1 | No Part 1 run for the CUSTOMS_APPROVED request? Recommended: none; a fake run would need AI result rows | Proposed | |
+| Q1 | No Part 1 run for the CUSTOMS_APPROVED request? Recommended: none; a fake run would need AI result rows | As proposed | Marwan, 2026-12-12 |
 
 ## 9. Progress log
 
