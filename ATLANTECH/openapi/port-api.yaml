@@ -1564,12 +1564,19 @@ paths:
         berthing request form (P-35). Rows come from `reference-seed.json` (CT-18); `per_page=100` returns them all.
         `terminal_ids` are the terminals that handle the type, active or not: a cargo line for any other terminal is
         refused with `errors.berthing_requests.cargo_type_not_handled`.
+        `is_dangerous` is true when the type has an IMDG class.
       security:
         - cookieAuth: []
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - name: terminal_id
+          in: query
+          required: false
+          description: Only the cargo types this terminal handles. An unknown terminal is 422.
+          schema:
+            type: integer
       responses:
         '200':
           description: A page of rows.
@@ -6303,7 +6310,7 @@ components:
           type: string
     CargoType:
       type: object
-      required: [id, code, name, category, imdg_class, terminal_ids]
+      required: [id, code, name, category, imdg_class, is_dangerous, terminal_ids]
       properties:
         id:
           type: integer
@@ -6318,6 +6325,9 @@ components:
           type: string
           nullable: true
           description: The IMDG class code (see `GET /imdg-classes`), or null.
+        is_dangerous:
+          type: boolean
+          description: True when `imdg_class` is set.
         terminal_ids:
           type: array
           description: The terminals that handle this type, ascending.

@@ -3,6 +3,7 @@
 namespace App\Modules\MasterData\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\MasterData\Http\Requests\CargoTypeIndexRequest;
 use App\Modules\MasterData\Http\Requests\ReferenceListRequest;
 use App\Modules\MasterData\Http\Requests\VesselIndexRequest;
 use App\Modules\MasterData\Http\Resources\CargoTypeCollection;
@@ -27,11 +28,18 @@ class VesselLookupController extends Controller
     }
 
     /**
-     * GET /api/v1/cargo-types: a page ordered by code, each with `terminal_ids`; 401, 403, 422.
+     * GET /api/v1/cargo-types: a page ordered by code, each with `terminal_ids`; filter `terminal_id` (only the types
+     * that terminal handles); 401, 403, 422.
      */
-    public function cargoTypes(ReferenceListRequest $request): CargoTypeCollection
+    public function cargoTypes(CargoTypeIndexRequest $request): CargoTypeCollection
     {
-        return new CargoTypeCollection($request->page()->paginate(CargoType::query()->with('terminalCargoTypes')->orderBy('code')));
+        $terminalId = $request->validated('terminal_id');
+        $query = CargoType::query()
+            ->with('terminalCargoTypes')
+            ->when($terminalId !== null, fn ($query) => $query->whereHas('terminalCargoTypes', fn ($handled) => $handled->where('terminal_id', $terminalId)))
+            ->orderBy('code');
+
+        return new CargoTypeCollection($request->page()->paginate($query));
     }
 
     /**

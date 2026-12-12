@@ -54,10 +54,31 @@ it('lists the cargo types with the terminals that handle each', function () {
             'name' => 'Dry bulk',
             'category' => 'DRY_BULK',
             'imdg_class' => null,
+            'is_dangerous' => false,
             'terminal_ids' => [$first->id, $second->id],
         ])
         ->assertJsonPath('data.1.id', $lng->id)
         ->assertJsonPath('data.1.terminal_ids', []);
+});
+
+it('lists only the cargo types a terminal handles, and marks the dangerous ones', function () {
+    DB::table('imdg_classes')->insertOrIgnore(['code' => '2.1', 'name' => 'Flammable gas']);
+    $lng = CargoType::factory()->create(['code' => 'LNG', 'category' => 'GAS', 'imdg_class' => '2.1']);
+    $general = CargoType::factory()->create(['code' => 'GENERAL', 'imdg_class' => null]);
+    [$gas, $other] = Terminal::factory()->count(2)->create();
+    TerminalCargoType::factory()->create(['terminal_id' => $gas->id, 'cargo_type_id' => $lng->id]);
+    TerminalCargoType::factory()->create(['terminal_id' => $other->id, 'cargo_type_id' => $general->id]);
+
+    $this->actingAs($this->staff, 'web')->getJson("/api/v1/cargo-types?terminal_id={$gas->id}")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.code', 'LNG')
+        ->assertJsonPath('data.0.is_dangerous', true)
+        ->assertJsonPath('data.0.terminal_ids', [$gas->id]);
+
+    $this->getJson('/api/v1/cargo-types?terminal_id=999999')
+        ->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['terminal_id']]);
 });
 
 it('finds a stored vessel by its IMO number', function () {
