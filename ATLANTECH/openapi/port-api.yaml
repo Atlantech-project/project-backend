@@ -8558,7 +8558,7 @@ components:
       description: >-
         409 CONFLICT. A business rule refused the change. `message_key` is the feature key that says which rule (for
         example `errors.users.last_port_admin`, `errors.baplie_files.duplicate_file`); `detail` is its English text.
-        The generic `errors.conflict` is sent only for a write that lost a race with another one.
+        The generic `errors.conflict` (the example) is sent only for a write that lost a race with another one.
       content:
         application/problem+json:
           schema:
@@ -8568,8 +8568,8 @@ components:
             title: 'Conflict'
             status: 409
             code: CONFLICT
-            message_key: errors.users.last_port_admin
-            detail: 'At least one active Port Admin must remain.'
+            message_key: errors.conflict
+            detail: 'This change conflicts with the current state of the record.'
     ValidationFailed:
       description: '422 VALIDATION_FAILED'
       content:
