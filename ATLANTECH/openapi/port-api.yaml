@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.30.0'
+  version: '1.31.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -45,6 +45,8 @@ tags:
     description: User administration, roles and devices for the Port Admin (FR-AC-09 to FR-AC-13).
   - name: Realtime
     description: The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05).
+  - name: Mobile sync
+    description: The field users' tasks and notifications for the mobile app (CT-07 `contracts/sync-events.md`).
 paths:
   /api/v1/auth/login:
     post:
@@ -463,6 +465,42 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/sync/changes:
+    get:
+      tags: [Mobile sync]
+      operationId: syncChanges
+      summary: The field user's tasks and notifications, or what changed since the last call
+      description: >-
+        CT-07 section 4, for the pilot, the tug master and the terminal supervisor, each with their own tasks only.
+        Without `since`: the tasks of confirmed plans, `OVERRIDDEN` and `CANCELLED` ones inside their 24 hours, and the
+        unacknowledged notifications and those of the returned tasks. With `since`: what changed, and in `removed` the
+        tasks whose 24 hours ended. A task or notification may come again, so the app upserts by id.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: The `sync_token` of the last saved answer. An unreadable one is 422; call again without it.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: The changes and the next token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncChanges'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/users:
     get:
       tags: [Users]
@@ -5788,6 +5826,134 @@ components:
         type: string
         enum: ['true']
   schemas:
+    SyncChanges:
+      type: object
+      required: [tasks, notifications, removed, sync_token]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncTask'
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncNotification'
+        removed:
+          type: array
+          items:
+            type: object
+            required: [entity, id]
+            properties:
+              entity:
+                type: string
+                enum: [plan_component]
+              id:
+                type: integer
+        sync_token:
+          type: string
+          description: Opaque. Store it only after saving the answer.
+    SyncTask:
+      type: object
+      required: [id, version, component_type, status, planned_start, planned_end, plan_status, system_label, vessel, berth, terminal, tugboats, pilot]
+      properties:
+        id:
+          type: integer
+        version:
+          type: string
+          example: '2026-11-02T11:40:01.123456Z'
+        component_type:
+          type: string
+          enum: [PILOT, TUG, TERMINAL_OPS]
+        status:
+          type: string
+          enum: [ASSIGNED, STARTED, DONE]
+        planned_start:
+          type: string
+          format: date-time
+        planned_end:
+          type: string
+          format: date-time
+        plan_status:
+          type: string
+          enum: [CONFIRMED, CANCELLED, COMPLETED]
+        system_label:
+          type: string
+          nullable: true
+          enum: [UPDATED, OVERRIDDEN, CANCELLED, null]
+        vessel:
+          type: object
+          required: [id, name, imo_number]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            imo_number:
+              type: string
+              nullable: true
+        berth:
+          type: object
+          nullable: true
+          required: [id, code]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+        terminal:
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        tugboats:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+        pilot:
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+    SyncNotification:
+      type: object
+      required: [id, type, related_entity, status, sent_at, acknowledged_at]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        related_entity:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+            id:
+              type: integer
+        status:
+          type: string
+          enum: [SENT, FAILED, ACKNOWLEDGED]
+        sent_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
     DateTime:
       type: string
       format: date-time
