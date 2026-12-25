@@ -144,6 +144,8 @@ return [
     ],
     'sync' => [
         'token' => 'This sync token cannot be read. Fetch again without it.',
+        'period_order' => 'The end of the period must be after its start.',
+        'period_length' => 'The period cannot be longer than :days days.',
     ],
     'baplie_files' => [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
