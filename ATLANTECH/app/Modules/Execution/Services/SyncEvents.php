@@ -3,6 +3,9 @@
 namespace App\Modules\Execution\Services;
 
 use App\Modules\Access\Models\User;
+use App\Modules\Berthing\Enums\BerthingRequestStatus;
+use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\Dispatch\Enums\NotificationLogChannel;
 use App\Modules\Dispatch\Enums\NotificationLogRelatedEntityType;
 use App\Modules\Dispatch\Enums\NotificationLogStatus;
@@ -12,8 +15,13 @@ use App\Modules\Execution\Enums\SyncEventResult;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Execution\Models\SyncEventLog;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
+use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
+use App\Modules\Shared\Audit\AuditService;
+use App\Modules\Shared\Enums\AuditLogAction;
+use App\Modules\Shared\Enums\ComponentType;
 use App\Modules\Shared\Http\Validation\ZonedDateTime;
+use App\Modules\Shared\Support\VersionToken;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -29,11 +37,17 @@ class SyncEvents
 
     private const string ACKNOWLEDGE = 'ACKNOWLEDGE';
 
-    public function __construct(private readonly TaskLabels $labels) {}
+    private const string ROUTE = 'POST /api/v1/sync/events';
+
+    public function __construct(
+        private readonly TaskLabels $labels,
+        private readonly AuditService $audit,
+        private readonly BerthingRequestTransitions $transitions,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $event  Holds a valid `client_event_id`; the rest is unchecked.
-     * @return array{client_event_id: string, result: string, reason_code?: string}
+     * @return array{client_event_id: string, result: string, reason_code?: string, current?: array{status: string, version: string}}
      */
     public function apply(User $user, array $event): array
     {
@@ -46,15 +60,15 @@ class SyncEvents
         try {
             return DB::transaction(function () use ($user, $event, $id): array {
                 $valid = $this->valid($event);
-                [$result, $reason] = match (true) {
-                    ! $valid => [SyncEventResult::Rejected, SyncEventReason::InvalidEvent],
+                [$result, $reason, $current] = match (true) {
+                    ! $valid => [SyncEventResult::Rejected, SyncEventReason::InvalidEvent, null],
                     $event['type'] === self::STATUS_UPDATE => $this->statusUpdate($user, $event, $id),
                     default => $this->acknowledge($user, (int) $event['payload']['notification_id']),
                 };
 
                 $this->log($user, $event, $id, $result, $reason);
 
-                return $this->answer($event, $result, $reason);
+                return [...$this->answer($event, $result, $reason), ...($current === null ? [] : ['current' => $current])];
             });
         } catch (UniqueConstraintViolationException $exception) {
             // A parallel request saved the same event first.
@@ -95,23 +109,37 @@ class SyncEvents
 
     /**
      * @param  array<string, mixed>  $event
-     * @return array{SyncEventResult, ?SyncEventReason}
+     * @return array{SyncEventResult, ?SyncEventReason, ?array{status: string, version: string}}
      */
     private function statusUpdate(User $user, array $event, string $id): array
     {
         $componentId = (int) $event['payload']['plan_component_id'];
-        $component = PlanComponent::query()->with('operationalPlan')->lockForUpdate()->find($componentId);
+        $rejected = fn (SyncEventReason $reason, ?array $current = null): array => [SyncEventResult::Rejected, $reason, $current];
 
-        if ($component === null) {
-            return [SyncEventResult::Rejected, SyncEventReason::NotFound];
+        // Locking reads first: the plan row serialises the updates of one plan, so two last ones cannot both miss
+        // the completion.
+        $planId = PlanComponent::query()->whereKey($componentId)->lockForUpdate()->value('operational_plan_id');
+
+        if ($planId === null) {
+            return $rejected(SyncEventReason::NotFound);
         }
+
+        $plan = OperationalPlan::query()->lockForUpdate()->findOrFail($planId);
+        $component = PlanComponent::query()->findOrFail($componentId);
 
         if ($component->assigned_user_id !== $user->id || ! PlanComponent::query()->visibleTo($user)->whereKey($componentId)->exists()) {
-            return [SyncEventResult::Rejected, SyncEventReason::NotAssigned];
+            return $rejected(SyncEventReason::NotAssigned);
         }
 
-        if ($component->operationalPlan->status === OperationalPlanStatus::Cancelled) {
-            return [SyncEventResult::Rejected, SyncEventReason::PlanCancelled];
+        if ($plan->status === OperationalPlanStatus::Cancelled) {
+            return $rejected(SyncEventReason::PlanCancelled);
+        }
+
+        $current = $this->currentStatus($componentId);
+        $next = ['ASSIGNED' => 'STARTED', 'STARTED' => 'DONE'][$current] ?? null;
+
+        if ($event['payload']['new_status'] !== $next) {
+            return $rejected(SyncEventReason::IllegalTransition, ['status' => $current, 'version' => VersionToken::of($component)]);
         }
 
         ActualStatusUpdate::query()->create([
@@ -119,7 +147,7 @@ class SyncEvents
             'plan_component_id' => $component->id,
             'component_type' => $component->component_type,
             'reported_by' => $user->id,
-            'status' => $event['payload']['new_status'],
+            'status' => $next,
             'reported_at' => ZonedDateTime::toUtc($event['reported_at']),
             'client_sent_at' => ZonedDateTime::toUtc($event['client_sent_at']),
             'received_at' => now(),
@@ -128,29 +156,72 @@ class SyncEvents
         ]);
         $this->labels->clearUpdated($component->id, $user->id);
 
-        return [SyncEventResult::Applied, null];
+        if ($next === 'DONE') {
+            $this->completeWhenDone($user, $plan);
+        }
+
+        return [SyncEventResult::Applied, null, null];
+    }
+
+    private function currentStatus(int $componentId): string
+    {
+        $statuses = ActualStatusUpdate::query()->where('plan_component_id', $componentId)->pluck('status');
+
+        return match (true) {
+            $statuses->contains('DONE') => 'DONE',
+            $statuses->contains('STARTED') => 'STARTED',
+            default => 'ASSIGNED',
+        };
+    }
+
+    /**
+     * FR-PL-04: the plan, and with it the request, is completed when all its field tasks are done. Nobody reports the
+     * `BERTH` component, so it does not count.
+     */
+    private function completeWhenDone(User $user, OperationalPlan $plan): void
+    {
+        $open = PlanComponent::query()->where('operational_plan_id', $plan->id)
+            ->where('component_type', '!=', ComponentType::Berth)
+            ->whereNotIn('id', ActualStatusUpdate::query()->select('plan_component_id')->where('status', 'DONE'))
+            ->exists();
+
+        if ($open || $plan->status !== OperationalPlanStatus::Confirmed) {
+            return;
+        }
+
+        $plan->update(['status' => OperationalPlanStatus::Completed]);
+        $this->audit->record(AuditLogAction::StatusChange, $plan->getTable(), $plan->id, $user->id,
+            ['status' => OperationalPlanStatus::Confirmed->value],
+            ['status' => OperationalPlanStatus::Completed->value],
+        );
+
+        $request = BerthingRequest::query()->lockForUpdate()->findOrFail($plan->berthing_request_id);
+
+        if ($request->status->canMoveTo(BerthingRequestStatus::Completed)) {
+            $this->transitions->transition($request, BerthingRequestStatus::Completed, $user, self::ROUTE);
+        }
     }
 
     /**
      * Every `SENT` row of the same user, entity and type is acknowledged (CT-07 section 2). Push rows are never
      * `ACKNOWLEDGED`. Cancelling the re-sends and telling the officer is P5-O3.
      *
-     * @return array{SyncEventResult, ?SyncEventReason}
+     * @return array{SyncEventResult, ?SyncEventReason, null}
      */
     private function acknowledge(User $user, int $notificationId): array
     {
         $notification = NotificationLog::query()->lockForUpdate()->find($notificationId);
 
         if ($notification === null) {
-            return [SyncEventResult::Rejected, SyncEventReason::NotFound];
+            return [SyncEventResult::Rejected, SyncEventReason::NotFound, null];
         }
 
         if ((int) $notification->user_id !== $user->id) {
-            return [SyncEventResult::Rejected, SyncEventReason::NotAssigned];
+            return [SyncEventResult::Rejected, SyncEventReason::NotAssigned, null];
         }
 
         if ($notification->status === NotificationLogStatus::Acknowledged) {
-            return [SyncEventResult::Duplicate, null];
+            return [SyncEventResult::Duplicate, null, null];
         }
 
         NotificationLog::query()
@@ -166,7 +237,7 @@ class SyncEvents
             $this->labels->clearUpdated((int) $notification->related_entity_id, $user->id);
         }
 
-        return [SyncEventResult::Applied, null];
+        return [SyncEventResult::Applied, null, null];
     }
 
     /**

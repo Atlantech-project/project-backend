@@ -5962,6 +5962,16 @@ components:
         reason_code:
           type: string
           enum: [PLAN_CANCELLED, ILLEGAL_TRANSITION, NOT_ASSIGNED, NOT_FOUND, INVALID_EVENT]
+        current:
+          type: object
+          description: With `ILLEGAL_TRANSITION` only, the stored state of the task.
+          required: [status, version]
+          properties:
+            status:
+              type: string
+              enum: [ASSIGNED, STARTED, DONE]
+            version:
+              type: string
     SyncEventHistory:
       type: object
       required: [client_event_id, type, payload, result, reason_code, reported_at, received_at, sync_source, task]
