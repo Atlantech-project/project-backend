@@ -8,7 +8,7 @@
 --
 -- Rules: SELECT on every port table except audit_logs, notification_logs, user_devices and
 -- recommendation_reviews; users and license_states column-level only; no DELETE, no DDL;
--- workers insert new rows, the Backend retires old ones.
+-- workers insert new rows, the Backend retires old ones (one exception: r_part2 on recommendations.status).
 
 CREATE ROLE IF NOT EXISTS 'r_part1';
 CREATE ROLE IF NOT EXISTS 'r_part2';
@@ -213,6 +213,8 @@ GRANT INSERT ON `recommendation_options` TO 'r_part2';
 GRANT INSERT ON `recommendation_option_tugs` TO 'r_part2';
 GRANT INSERT ON `recommendation_rationale_factors` TO 'r_part2';
 GRANT UPDATE (`status`, `objective_value`, `solve_time_ms`, `solver_version`, `result_detail`, `started_at`, `finished_at`) ON `solver_runs` TO 'r_part2';
+-- Only to set the previous version REPLACED while inserting the new one (DEC-02 amendment, CT-10 v1.3).
+GRANT UPDATE (`status`) ON `recommendations` TO 'r_part2';
 
 -- ---------------------------------------------------------------- r_yard
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'r_yard';

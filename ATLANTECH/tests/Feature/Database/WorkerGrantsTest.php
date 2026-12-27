@@ -100,7 +100,8 @@ const COLUMN_READS = ['users' => ['id', 'name', 'is_active'], 'license_states' =
 /**
  * The DEC-08 "Final grants" writes. `yard_runs.retry_count` was added by P1-B3 (CT-11 column, approved by both leads);
  * column-level INSERT on `ml_model_versions` for `r_part3` by DEC-65: no `status`, `deployed_at` or `retired_at`, so a new
- * version is always a CHALLENGER and only the Backend promotes.
+ * version is always a CHALLENGER and only the Backend promotes. UPDATE on `recommendations.status` for `r_part2` by the DEC-02
+ * amendment (INT-B11): it replaces the previous version in the transaction that inserts the new one.
  *
  * @return array<string, array{insert: list<string>, insert_columns?: array<string, list<string>>, update: array<string, list<string>>}>
  */
@@ -113,7 +114,10 @@ function dec08Writes(): array
         ],
         'r_part2' => [
             'insert' => ['solver_run_model_versions', 'recommendations', 'recommendation_options', 'recommendation_option_tugs', 'recommendation_rationale_factors'],
-            'update' => ['solver_runs' => ['status', 'objective_value', 'solve_time_ms', 'solver_version', 'result_detail', 'started_at', 'finished_at']],
+            'update' => [
+                'solver_runs' => ['status', 'objective_value', 'solve_time_ms', 'solver_version', 'result_detail', 'started_at', 'finished_at'],
+                'recommendations' => ['status'],
+            ],
         ],
         'r_yard' => [
             'insert' => ['yard_placement_items'],
@@ -288,6 +292,18 @@ test('a worker with column grants still updates a table that carries the version
 test('the BAPLIE worker can no longer change a vessel call sign (DEC-64)', function () {
     asTestWorker('r_edi', function ($worker) {
         expect(fn () => $worker->table('vessels')->where('id', 0)->update(['call_sign' => 'SUXX']))
+            ->toThrow(QueryException::class, 'denied');
+    });
+})->group('schema');
+
+test('the Part 2 worker replaces a previous recommendation but changes nothing else on it (INT-B11)', function () {
+    asTestWorker('r_part2', function ($worker) {
+        expect($worker->table('recommendations')->where('id', 0)->whereIn('status', ['PENDING_REVIEW', 'MODIFIED_BY_STAFF'])->update(['status' => 'REPLACED']))->toBe(0)
+            ->and(fn () => $worker->table('recommendations')->where('id', 0)->update(['source' => 'FIFO']))
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('recommendations')->where('id', 0)->delete())
+            ->toThrow(QueryException::class, 'denied')
+            ->and(fn () => $worker->table('recommendation_options')->where('id', 0)->update(['berth_id' => 1]))
             ->toThrow(QueryException::class, 'denied');
     });
 })->group('schema');
