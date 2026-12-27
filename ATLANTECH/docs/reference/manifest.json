@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-12-09",
+  "syncedAt": "2026-12-27",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "9c6346d2acd7dda6992d99df3d980c127ec1d9d6"
+      "sha1": "927d474a69d2f1c187a7aae076836a2f7b352bac"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -64,7 +64,7 @@
     {
       "path": "contracts/mock-workers.md",
       "source": "Code Notes/contracts/mock-workers.md",
-      "sha1": "d95b2fc7bc7254942aba322d919a8f70d17fe5e5"
+      "sha1": "a1fdc3b243e66d1e0b46382be3fa704cc226e294"
     },
     {
       "path": "contracts/reference-seed.json",
@@ -89,7 +89,7 @@
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "e5ad1d42c3db757ff79f97bddaa3ce0926d2837a"
+      "sha1": "67e902549dc0f1795d154f53c70aa93332955169"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
@@ -290,7 +290,7 @@
     {
       "path": "contracts/ai/table-ownership.md",
       "source": "Code Notes/contracts/ai/table-ownership.md",
-      "sha1": "e8d37317f04de960aa09e093de3d17c06f79708b"
+      "sha1": "e2cf3931befba3e7b63df89c74f87a57b6799e2b"
     },
     {
       "path": "contracts/ai/envelope.schema.json",
