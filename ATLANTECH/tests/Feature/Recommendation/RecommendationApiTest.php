@@ -27,6 +27,7 @@ use App\Modules\Recommendation\Models\SolverRun;
 use App\Modules\Shared\Support\VersionToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Yaml\Yaml;
 
 /*
  * P4-K2: GET /api/v1/berthing-requests/{id}/recommendation (FR-RC-10, FR-RC-12, CT-20, CT-10): the current or an older
@@ -325,4 +326,20 @@ it('does not query more when there are more options', function () {
     recommendationOptionOf($version, 3, ['rationale_template_id' => $template->id]);
 
     expect($count())->toBe($one);
+});
+
+it('matches the Recommendation schema of the OpenAPI file', function () {
+    $version = recommendationVersionOf($this->request);
+    $option = recommendationOptionOf($version, 1);
+    RecommendationRationaleFactor::factory()->create(['option_id' => $option->id]);
+
+    $body = getRecommendation($this)->assertOk()->json();
+    $schema = Yaml::parseFile(base_path('openapi/port-api.yaml'))['components']['schemas']['Recommendation'];
+    $option = $schema['properties']['options']['items'];
+
+    expect(array_keys($body))->toEqualCanonicalizing($schema['required'])
+        ->and(array_keys($body['run']))->toEqualCanonicalizing($schema['properties']['run']['required'])
+        ->and(array_keys($body['options'][0]))->toEqualCanonicalizing($option['required'])
+        ->and(array_keys($body['options'][0]['factors'][0]))->toEqualCanonicalizing($option['properties']['factors']['items']['required'])
+        ->and(array_keys($body['versions'][0]))->toEqualCanonicalizing($schema['properties']['versions']['items']['required']);
 });
