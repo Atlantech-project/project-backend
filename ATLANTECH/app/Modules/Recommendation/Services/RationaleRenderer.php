@@ -16,6 +16,8 @@ class RationaleRenderer
     /** Stored in UTC, shown in port local time. */
     private const array TIME_PLACEHOLDERS = ['etb', 'window_start', 'window_end'];
 
+    private const string ISO_TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/';
+
     /**
      * @param  array<string, mixed>|null  $params
      */
@@ -31,7 +33,7 @@ class RationaleRenderer
             [$placeholder, $name] = $match;
             $value = $params[$name] ?? null;
 
-            if (! is_scalar($value)) {
+            if (! is_scalar($value) || is_bool($value) || trim((string) $value) === '') {
                 $missing[] = $name;
 
                 return $placeholder;
@@ -39,6 +41,12 @@ class RationaleRenderer
 
             if (! in_array($name, self::TIME_PLACEHOLDERS, true)) {
                 return (string) $value;
+            }
+
+            if (preg_match(self::ISO_TIME, (string) $value) !== 1) {
+                $missing[] = $name;
+
+                return $placeholder;
             }
 
             try {
