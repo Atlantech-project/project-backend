@@ -42,6 +42,7 @@ use App\Modules\MasterData\Http\Controllers\VesselController;
 use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
+use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
 use App\Modules\Yard\Http\Controllers\YardBlockController;
@@ -186,6 +187,7 @@ Route::middleware('port.api')->group(function () {
     Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');
     Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
     Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
+    Route::get('berthing-requests/{berthingRequest}/part1-result', Part1ResultController::class)->middleware('ability:entry-window.decide')->name('berthing-requests.part1-result');
     Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {
