@@ -99,6 +99,16 @@ it('replaces the earlier proposal of the request, audited, and leaves the others
         ->and($audit->after_state['status'])->toBe('REPLACED');
 })->with(['WINDOWS_FOUND', 'NO_FEASIBLE_WINDOW']);
 
+it('changes nothing the second time a result arrives', function () {
+    $run = finishedRunOf($this->request, proposalOf($this->request));
+    routePart1($run);
+    $audits = AuditLog::query()->count();
+
+    expect(app(CompletionRouter::class)->route(CompletionMessage::forRun(RunJobType::Part1Run, $run->id)))->toBe(RoutingResult::Skipped)
+        ->and(AuditLog::query()->count())->toBe($audits)
+        ->and($this->events)->toHaveCount(1);
+});
+
 it('changes nothing when the environmental data was unavailable', function () {
     routePart1(finishedRunOf($this->request, null, 'ENV_DATA_UNAVAILABLE'));
 
