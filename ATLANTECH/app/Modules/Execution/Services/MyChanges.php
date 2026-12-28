@@ -11,7 +11,6 @@ use App\Modules\Execution\Enums\TaskLabel;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Execution\Models\TaskLabelRecord;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
-use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
 use App\Modules\Shared\Enums\ComponentType;
 use App\Modules\Shared\Support\VersionToken;
@@ -19,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The body of `GET /api/v1/sync/changes` (CT-07 section 4): one field user's tasks, notifications and removed tasks.
@@ -43,9 +43,12 @@ class MyChanges
         $cutoff = $now->subHours(self::LABEL_HOURS);
         $labels = TaskLabelRecord::query()->where('user_id', $user->id)->get()->keyBy('plan_component_id');
 
-        $own = $this->ownComponents($user, $since === null || $since->greaterThan($cutoff) ? $cutoff : $since->subHours(self::LABEL_HOURS));
+        // Far enough back to name every task whose 24 hours ended since the token.
+        $recent = $since === null ? $cutoff : $since->subHours(self::LABEL_HOURS);
+
+        $own = $this->ownComponents($user, $recent, $since !== null);
         $taken = PlanComponent::query()->with(self::RELATIONS)
-            ->whereIn('id', $labels->filter(fn (TaskLabelRecord $label): bool => $label->label === TaskLabel::Overridden)->keys())
+            ->whereIn('id', $labels->filter(fn (TaskLabelRecord $label): bool => $label->label === TaskLabel::Overridden && $label->set_at->greaterThan($recent))->keys())
             ->where(fn (Builder $other) => $other->whereNull('assigned_user_id')->orWhere('assigned_user_id', '!=', $user->id))
             ->get();
 
@@ -67,7 +70,7 @@ class MyChanges
             };
 
             if ($gone !== null && $gone->lessThanOrEqualTo($cutoff)) {
-                if ($since !== null && $gone->greaterThan($since->subHours(self::LABEL_HOURS))) {
+                if ($since !== null && $gone->greaterThan($recent)) {
                     $removed[] = ['entity' => 'plan_component', 'id' => $component->id];
                 }
 
@@ -98,19 +101,21 @@ class MyChanges
     }
 
     /**
-     * The user's components: of confirmed plans, and of plans cancelled or completed after `$recent`. A first call
-     * leaves completed plans out, because only an update of an already known task needs them.
+     * The user's components: of confirmed plans, and of plans cancelled after `$recent`. A completed plan is sent only
+     * with a token, as the last update of a task the app already has.
      *
      * @return Collection<int, PlanComponent>
      */
-    private function ownComponents(User $user, CarbonImmutable $recent): Collection
+    private function ownComponents(User $user, CarbonImmutable $recent, bool $withCompleted): Collection
     {
         return PlanComponent::query()->with(self::RELATIONS)->visibleTo($user)
             ->where('assigned_user_id', $user->id)
             ->where('component_type', '!=', ComponentType::Berth)
             ->whereHas('operationalPlan', fn (Builder $plan) => $plan
                 ->where('status', OperationalPlanStatus::Confirmed)
-                ->orWhere('updated_at', '>', $recent))
+                ->orWhere(fn (Builder $ended) => $ended
+                    ->whereIn('status', $withCompleted ? [OperationalPlanStatus::Cancelled, OperationalPlanStatus::Completed] : [OperationalPlanStatus::Cancelled])
+                    ->where('updated_at', '>', $recent)))
             ->get()->toBase();
     }
 
@@ -133,7 +138,7 @@ class MyChanges
     {
         $ids = $components->map(fn (PlanComponent $component): int => (int) $component->operationalPlan->berthing_request_id)->unique()->values();
 
-        return OperationalPlan::query()->toBase()->newQuery()->from('berthing_requests as r')
+        return DB::table('berthing_requests as r')
             ->join('vessels as v', 'v.id', '=', 'r.vessel_id')
             ->leftJoin('terminals as t', 't.id', '=', 'r.requested_terminal_id')
             ->whereIn('r.id', $ids)

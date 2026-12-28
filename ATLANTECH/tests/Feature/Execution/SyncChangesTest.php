@@ -191,6 +191,25 @@ it('labels the tasks of a cancelled plan CANCELLED for 24 hours, then removes th
     expect(fetchChanges($this->pilot, $cancelled->json('sync_token'))->json('removed'))->toBe([['entity' => 'plan_component', 'id' => $mine['pilot']->id]]);
 });
 
+it('names an ended task in removed for an app that syncs all the time', function (string $how) {
+    $mine = confirmedPlan($this->pilot, $this->master);
+    $how === 'cancelled'
+        ? $mine['plan']->update(['status' => OperationalPlanStatus::Cancelled])
+        : $mine['pilot']->update(['assigned_user_id' => makeUserWithRole(Role::MarinePilot)->id]);
+
+    $this->travelTo('2027-03-02 07:59:00');
+    $token = fetchChanges($this->pilot)->assertJsonCount(1, 'tasks')->json('sync_token');
+    $this->travelTo('2027-03-02 08:01:00');
+
+    expect(fetchChanges($this->pilot, $token)->json('removed'))->toBe([['entity' => 'plan_component', 'id' => $mine['pilot']->id]]);
+})->with(['cancelled', 'reassigned']);
+
+it('leaves a just completed plan out of a first call', function () {
+    confirmedPlan($this->pilot, $this->master)['plan']->update(['status' => OperationalPlanStatus::Completed]);
+
+    expect(fetchChanges($this->pilot)->json('tasks'))->toBe([]);
+});
+
 it('leaves a completed plan out of a first call but sends its completion to a later one', function () {
     $mine = confirmedPlan($this->pilot, $this->master);
     $this->travel(1)->minutes();
