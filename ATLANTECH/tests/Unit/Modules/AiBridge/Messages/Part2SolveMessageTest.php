@@ -44,6 +44,35 @@ it('merges new requests into one entry and resource changes into one entry with 
     ])->and($job->triggeredByUserId)->toBeNull();
 });
 
+it('keeps the changed resources of two resource changes that name the same request', function () {
+    $job = Part2SolveMessage::make(2302, [
+        Part2Trigger::resourceChange([1550], [['type' => ChangedResourceType::Tug, 'id' => 7]]),
+        Part2Trigger::resourceChange([1550], [['type' => ChangedResourceType::Berth, 'id' => 12]]),
+    ]);
+
+    expect($job->payload)->toBe([
+        'trigger_type' => 'RESOURCE_CHANGE',
+        'triggers' => [[
+            'trigger_type' => 'RESOURCE_CHANGE',
+            'berthing_request_ids' => [1550],
+            'changed_resources' => [['type' => 'TUG', 'id' => 7], ['type' => 'BERTH', 'id' => 12]],
+        ]],
+    ]);
+});
+
+it('sends no resource of a resource change whose requests all belong to a replan', function () {
+    $job = Part2SolveMessage::make(2302, [
+        Part2Trigger::resourceChange([1540], [['type' => ChangedResourceType::Tug, 'id' => 7]]),
+        Part2Trigger::resourceChange([1550], [['type' => ChangedResourceType::Berth, 'id' => 12]]),
+        Part2Trigger::replan(1540, 311),
+    ]);
+
+    expect($job->payload['triggers'])->toBe([
+        ['trigger_type' => 'REPLAN', 'berthing_request_ids' => [1540], 'operational_plan_id' => 311],
+        ['trigger_type' => 'RESOURCE_CHANGE', 'berthing_request_ids' => [1550], 'changed_resources' => [['type' => 'BERTH', 'id' => 12]]],
+    ]);
+});
+
 it('sends the user of the last manual trigger received in the envelope', function () {
     $job = Part2SolveMessage::make(2302, [
         Part2Trigger::manual([1548], 41, 'first'),

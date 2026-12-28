@@ -28,7 +28,7 @@ final class Part2SolveMessage
 
         foreach ($triggers as $index => $trigger) {
             $requestIds = array_keys($winnerByRequest, $index, true);
-            if ($requestIds === []) {
+            if ($requestIds === [] && ! self::mergesIntoResourceChange($trigger, $winnerByRequest, $triggers)) {
                 continue;
             }
 
@@ -99,5 +99,20 @@ final class Part2SolveMessage
         }
 
         return $winnerByRequest;
+    }
+
+    /**
+     * Whether a RESOURCE_CHANGE trigger that keeps no request itself still brings its `changed_resources`: another
+     * RESOURCE_CHANGE keeps one of its requests, and the two merge (CT-10).
+     *
+     * @param  array<int, int>  $winnerByRequest
+     * @param  list<Part2Trigger>  $triggers
+     */
+    private static function mergesIntoResourceChange(Part2Trigger $trigger, array $winnerByRequest, array $triggers): bool
+    {
+        return $trigger->type === Part2TriggerType::ResourceChange && array_any(
+            $trigger->berthingRequestIds,
+            fn (int $requestId): bool => $triggers[$winnerByRequest[$requestId]]->type === Part2TriggerType::ResourceChange,
+        );
     }
 }
