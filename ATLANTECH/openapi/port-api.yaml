@@ -7093,14 +7093,16 @@ components:
               type: string
               enum: [QUEUED, RUNNING, DONE, FAILED, REPLACED]
             outcome:
-              type: [string, 'null']
+              type: string
+              nullable: true
               enum: [WINDOWS_FOUND, NO_FEASIBLE_WINDOW, ENV_DATA_UNAVAILABLE, null]
             finished_at:
-              oneOf:
+              allOf:
                 - $ref: '#/components/schemas/DateTime'
-                - type: 'null'
+              nullable: true
         proposal:
-          type: [object, 'null']
+          type: object
+          nullable: true
           required: [id, version, status, peak_congestion_score]
           properties:
             id:
@@ -7112,7 +7114,8 @@ components:
               type: string
               enum: [PROPOSED, CONFIRMED, REPLACED, REJECTED]
             peak_congestion_score:
-              type: [number, 'null']
+              type: number
+              nullable: true
         windows:
           type: array
           description: By `window_start`.
@@ -7127,7 +7130,8 @@ components:
               window_end:
                 $ref: '#/components/schemas/DateTime'
               confidence:
-                type: [number, 'null']
+                type: number
+                nullable: true
         blocked_periods:
           type: array
           description: By `period_start`.
@@ -7162,7 +7166,8 @@ components:
                 type: string
                 description: The weather provider, or the label of the tide constituent set.
               provider_rank:
-                type: [string, 'null']
+                type: string
+                nullable: true
                 enum: [PRIMARY, SECONDARY, MANUAL, null]
               pulled_at:
                 $ref: '#/components/schemas/DateTime'
