@@ -57,7 +57,7 @@ afterEach(function () {
  *
  * @param  list<array<string, mixed>>  $results  `result_detail.requests[]`.
  */
-function solveRun(array $requestIds, SolverRunStatus $status = SolverRunStatus::Optimal, array $results = []): SolverRun
+function part2SolveRunOf(array $requestIds, SolverRunStatus $status = SolverRunStatus::Optimal, array $results = []): SolverRun
 {
     $finished = ! in_array($status, [SolverRunStatus::Queued, SolverRunStatus::Running], true);
     $run = SolverRun::factory()->create([
@@ -77,13 +77,13 @@ function solveRun(array $requestIds, SolverRunStatus $status = SolverRunStatus::
 /**
  * @param  array<string, mixed>  $attributes
  */
-function versionOf(BerthingRequest $request, array $attributes = [], ?SolverRun $run = null): Recommendation
+function recommendationVersionOf(BerthingRequest $request, array $attributes = [], ?SolverRun $run = null): Recommendation
 {
     $proposal = EntryWindowProposal::query()->where('berthing_request_id', $request->id)->first()
         ?? EntryWindowProposal::factory()->create(['berthing_request_id' => $request->id]);
 
     return Recommendation::factory()->create([
-        'solver_run_id' => ($run ?? solveRun([$request->id]))->id,
+        'solver_run_id' => ($run ?? part2SolveRunOf([$request->id]))->id,
         'berthing_request_id' => $request->id,
         'terminal_id' => $request->requested_terminal_id,
         'entry_window_proposal_id' => $proposal->id,
@@ -94,7 +94,7 @@ function versionOf(BerthingRequest $request, array $attributes = [], ?SolverRun 
 /**
  * @param  array<string, mixed>  $attributes
  */
-function optionOf(Recommendation $recommendation, int $rank, array $attributes = []): RecommendationOption
+function recommendationOptionOf(Recommendation $recommendation, int $rank, array $attributes = []): RecommendationOption
 {
     $berth = Berth::factory()->create();
     BerthTerminal::factory()->create(['berth_id' => $berth->id, 'terminal_id' => $recommendation->terminal_id]);
@@ -118,16 +118,16 @@ function getRecommendation(mixed $test, string $query = '', ?int $requestId = nu
 }
 
 it('returns the current version with its options ranked, tugs, pilot, rationale and factors', function () {
-    $run = solveRun([$this->request->id], SolverRunStatus::Optimal, [
+    $run = part2SolveRunOf([$this->request->id], SolverRunStatus::Optimal, [
         ['request_id' => $this->request->id, 'outcome' => 'SOLVED', 'binding_constraints' => []],
     ]);
-    $version = versionOf($this->request, [], $run);
+    $version = recommendationVersionOf($this->request, [], $run);
     $template = RationaleTemplate::factory()->create([
         'template_text' => 'Lowest waiting time for {vessel} at berth {berth}, from {etb} with {tug_count} tugs.',
     ]);
     $pilot = PilotProfile::factory()->create();
-    $second = optionOf($version, 2);
-    $first = optionOf($version, 1, [
+    $second = recommendationOptionOf($version, 2);
+    $first = recommendationOptionOf($version, 1, [
         'pilot_user_id' => $pilot->user_id, 'delay_risk' => 0.2, 'objective_score' => 0.82,
         'rationale_template_id' => $template->id,
         'rationale_params' => ['vessel' => 'MSC Aurora', 'berth' => 'B12', 'etb' => '2026-11-03T06:00:00Z', 'tug_count' => 2],
@@ -173,12 +173,12 @@ it('returns the current version with its options ranked, tugs, pilot, rationale 
 });
 
 it('keeps the wording of an inactive template version and gives no text when a value is missing', function () {
-    $version = versionOf($this->request);
+    $version = recommendationVersionOf($this->request);
     $old = RationaleTemplate::factory()->create(['template_text' => 'Berth {berth}.', 'is_active' => false]);
-    optionOf($version, 1, ['rationale_template_id' => $old->id, 'rationale_params' => ['berth' => 'B1']]);
-    optionOf($version, 2, ['rationale_template_id' => $old->id, 'rationale_params' => ['vessel' => 'X']]);
+    recommendationOptionOf($version, 1, ['rationale_template_id' => $old->id, 'rationale_params' => ['berth' => 'B1']]);
+    recommendationOptionOf($version, 2, ['rationale_template_id' => $old->id, 'rationale_params' => ['vessel' => 'X']]);
     $timed = RationaleTemplate::factory()->create(['template_text' => 'From {etb}.']);
-    optionOf($version, 3, ['rationale_template_id' => $timed->id, 'rationale_params' => ['etb' => 'soon']]);
+    recommendationOptionOf($version, 3, ['rationale_template_id' => $timed->id, 'rationale_params' => ['etb' => 'soon']]);
 
     getRecommendation($this)->assertOk()
         ->assertJsonPath('options.0.rationale', 'Berth B1.')
@@ -187,9 +187,9 @@ it('keeps the wording of an inactive template version and gives no text when a v
 });
 
 it('returns the current version by default and an older one by version_no', function () {
-    $old = versionOf($this->request, ['status' => RecommendationStatus::Replaced]);
-    $current = versionOf($this->request, ['source' => RecommendationSource::Fifo]);
-    versionOf(BerthingRequest::factory()->create());
+    $old = recommendationVersionOf($this->request, ['status' => RecommendationStatus::Replaced]);
+    $current = recommendationVersionOf($this->request, ['source' => RecommendationSource::Fifo]);
+    recommendationVersionOf(BerthingRequest::factory()->create());
 
     getRecommendation($this)->assertOk()
         ->assertJsonPath('recommendation_id', $current->id)
@@ -210,10 +210,10 @@ it('returns the current version by default and an older one by version_no', func
 });
 
 it('returns a FIFO fallback with the failed run and its outcome', function () {
-    $run = solveRun([$this->request->id], SolverRunStatus::Error, [
+    $run = part2SolveRunOf([$this->request->id], SolverRunStatus::Error, [
         ['request_id' => $this->request->id, 'outcome' => 'FIFO_FALLBACK', 'binding_constraints' => []],
     ]);
-    versionOf($this->request, ['source' => RecommendationSource::Fifo], $run);
+    recommendationVersionOf($this->request, ['source' => RecommendationSource::Fifo], $run);
 
     getRecommendation($this)->assertOk()
         ->assertJsonPath('run.status', 'ERROR')
@@ -223,7 +223,7 @@ it('returns a FIFO fallback with the failed run and its outcome', function () {
 
 it('gives the binding constraints of this request only when no plan is feasible', function () {
     $mine = ['kind' => 'STRUCTURAL', 'constraint_type_code' => 'MAX_LOA', 'detail' => 'No berth accepts LOA 366 m'];
-    $run = solveRun([$this->request->id, $this->request->id + 500], SolverRunStatus::Infeasible, [
+    $run = part2SolveRunOf([$this->request->id, $this->request->id + 500], SolverRunStatus::Infeasible, [
         ['request_id' => $this->request->id + 500, 'outcome' => 'NO_FEASIBLE_PLAN', 'binding_constraints' => [['constraint_type_code' => 'MAX_DRAFT']]],
         ['request_id' => $this->request->id, 'outcome' => 'NO_FEASIBLE_PLAN', 'binding_constraints' => [$mine]],
     ]);
@@ -237,8 +237,8 @@ it('gives the binding constraints of this request only when no plan is feasible'
 });
 
 it('keeps the current version while a newer run finds no plan, fails or still runs', function (SolverRunStatus $status, ?string $outcome, array $results) {
-    $version = versionOf($this->request);
-    $latest = solveRun([$this->request->id], $status, array_map(
+    $version = recommendationVersionOf($this->request);
+    $latest = part2SolveRunOf([$this->request->id], $status, array_map(
         fn (array $result): array => ['request_id' => $this->request->id, ...$result], $results
     ));
 
@@ -254,7 +254,7 @@ it('keeps the current version while a newer run finds no plan, fails or still ru
 ]);
 
 it('gives the reason of a request left out of the solve', function () {
-    solveRun([$this->request->id], SolverRunStatus::Optimal, [
+    part2SolveRunOf([$this->request->id], SolverRunStatus::Optimal, [
         ['request_id' => $this->request->id, 'outcome' => 'NOT_SOLVED', 'reason_code' => 'MISSING_MOVES', 'binding_constraints' => []],
     ]);
 
@@ -265,8 +265,8 @@ it('gives the reason of a request left out of the solve', function () {
 
 it('records who viewed which version, once per second', function () {
     $this->freezeSecond();
-    $old = versionOf($this->request, ['status' => RecommendationStatus::Replaced]);
-    $current = versionOf($this->request);
+    $old = recommendationVersionOf($this->request, ['status' => RecommendationStatus::Replaced]);
+    $current = recommendationVersionOf($this->request);
     $colleague = makeUserWithRole(Role::PortStaff);
 
     getRecommendation($this)->assertOk();
@@ -283,14 +283,14 @@ it('records who viewed which version, once per second', function () {
 });
 
 it('answers 404 NOT_FOUND for a request that was never solved and for an unknown request', function () {
-    solveRun([$this->request->id + 1]);
+    part2SolveRunOf([$this->request->id + 1]);
 
     getRecommendation($this)->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
     getRecommendation($this, '', $this->request->id + 1000)->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
 });
 
 it('refuses a guest with 401 and every other role with 403, recording nothing', function () {
-    versionOf($this->request);
+    recommendationVersionOf($this->request);
     $url = "/api/v1/berthing-requests/{$this->request->id}/recommendation";
 
     $this->getJson($url)->assertUnauthorized();
@@ -307,9 +307,9 @@ it('refuses a guest with 401 and every other role with 403, recording nothing', 
 });
 
 it('does not query more when there are more options', function () {
-    $version = versionOf($this->request);
+    $version = recommendationVersionOf($this->request);
     $template = RationaleTemplate::factory()->create(['template_text' => 'Fixed text.']);
-    optionOf($version, 1, ['rationale_template_id' => $template->id]);
+    recommendationOptionOf($version, 1, ['rationale_template_id' => $template->id]);
 
     $count = function (): int {
         DB::flushQueryLog();
@@ -321,8 +321,8 @@ it('does not query more when there are more options', function () {
     };
     getRecommendation($this)->assertOk();
     $one = $count();
-    optionOf($version, 2, ['rationale_template_id' => $template->id]);
-    optionOf($version, 3, ['rationale_template_id' => $template->id]);
+    recommendationOptionOf($version, 2, ['rationale_template_id' => $template->id]);
+    recommendationOptionOf($version, 3, ['rationale_template_id' => $template->id]);
 
     expect($count())->toBe($one);
 });
