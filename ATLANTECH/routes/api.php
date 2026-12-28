@@ -20,6 +20,7 @@ use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
+use App\Modules\Execution\Http\Controllers\DepartureController;
 use App\Modules\Execution\Http\Controllers\SyncChangesController;
 use App\Modules\Execution\Http\Controllers\SyncEventsController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
@@ -189,6 +190,8 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
+    // Port Staff record that the vessel left: the plan and the request are completed (P5-O4).
+    Route::post('berthing-requests/{berthingRequest}/departure', DepartureController::class)->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.departure');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
     Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
     Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');

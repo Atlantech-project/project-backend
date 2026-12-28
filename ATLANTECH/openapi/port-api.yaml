@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.32.0'
+  version: '1.33.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -4311,6 +4311,57 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '200':
+          description: The request with its new `version` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/departure:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestsDeparture
+      summary: Record that the vessel left
+      description: >-
+        Port Authority Staff only (`berthing-requests.manage`). `PLAN_CONFIRMED` to `COMPLETED`, with the plan. 409 while
+        a task of the plan is not `DONE`, while the yard work of a container ship is open, from any other status, or with
+        a stale `version`. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: string
       responses:
         '200':
           description: The request with its new `version` and its `status_history`.

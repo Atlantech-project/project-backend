@@ -3,9 +3,6 @@
 namespace App\Modules\Execution\Services;
 
 use App\Modules\Access\Models\User;
-use App\Modules\Berthing\Enums\BerthingRequestStatus;
-use App\Modules\Berthing\Models\BerthingRequest;
-use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\Dispatch\Enums\NotificationLogChannel;
 use App\Modules\Dispatch\Enums\NotificationLogRelatedEntityType;
 use App\Modules\Dispatch\Enums\NotificationLogStatus;
@@ -14,6 +11,8 @@ use App\Modules\Execution\Enums\SyncEventReason;
 use App\Modules\Execution\Enums\SyncEventResult;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Execution\Models\SyncEventLog;
+use App\Modules\MasterData\Enums\TugboatStatus;
+use App\Modules\MasterData\Models\Tugboat;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
@@ -37,12 +36,9 @@ class SyncEvents
 
     private const string ACKNOWLEDGE = 'ACKNOWLEDGE';
 
-    private const string ROUTE = 'POST /api/v1/sync/events';
-
     public function __construct(
         private readonly TaskLabels $labels,
         private readonly AuditService $audit,
-        private readonly BerthingRequestTransitions $transitions,
     ) {}
 
     /**
@@ -156,9 +152,7 @@ class SyncEvents
         ]);
         $this->labels->clearUpdated($component->id, $user->id);
 
-        if ($next === 'DONE') {
-            $this->completeWhenDone($user, $plan);
-        }
+        $this->markTug($user, $component, $next);
 
         return [SyncEventResult::Applied, null, null];
     }
@@ -175,31 +169,23 @@ class SyncEvents
     }
 
     /**
-     * FR-PL-04: the plan, and with it the request, is completed when all its field tasks are done. Nobody reports the
-     * `BERTH` component, so it does not count.
+     * Coding Notes: a tug is `BUSY` from the start of its task until it is done. A tug out of service stays so.
      */
-    private function completeWhenDone(User $user, OperationalPlan $plan): void
+    private function markTug(User $user, PlanComponent $component, string $status): void
     {
-        $open = PlanComponent::query()->where('operational_plan_id', $plan->id)
-            ->where('component_type', '!=', ComponentType::Berth)
-            ->whereNotIn('id', ActualStatusUpdate::query()->select('plan_component_id')->where('status', 'DONE'))
-            ->exists();
-
-        if ($open || $plan->status !== OperationalPlanStatus::Confirmed) {
+        if ($component->component_type !== ComponentType::Tug) {
             return;
         }
 
-        $plan->update(['status' => OperationalPlanStatus::Completed]);
-        $this->audit->record(AuditLogAction::StatusChange, $plan->getTable(), $plan->id, $user->id,
-            ['status' => OperationalPlanStatus::Confirmed->value],
-            ['status' => OperationalPlanStatus::Completed->value],
-        );
+        [$from, $to] = $status === 'STARTED' ? [TugboatStatus::Available, TugboatStatus::Busy] : [TugboatStatus::Busy, TugboatStatus::Available];
+        $tugboat = Tugboat::query()->whereKey($component->tugboat_id)->lockForUpdate()->first();
 
-        $request = BerthingRequest::query()->lockForUpdate()->findOrFail($plan->berthing_request_id);
-
-        if ($request->status->canMoveTo(BerthingRequestStatus::Completed)) {
-            $this->transitions->transition($request, BerthingRequestStatus::Completed, $user, self::ROUTE);
+        if ($tugboat?->status !== $from) {
+            return;
         }
+
+        $tugboat->update(['status' => $to]);
+        $this->audit->record(AuditLogAction::Update, $tugboat->getTable(), $tugboat->id, $user->id, ['status' => $from->value], ['status' => $to->value]);
     }
 
     /**
