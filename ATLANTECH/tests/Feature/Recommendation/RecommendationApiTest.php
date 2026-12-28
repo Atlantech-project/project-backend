@@ -187,6 +187,38 @@ it('keeps the wording of an inactive template version and gives no text when a v
         ->assertJsonPath('options.2.rationale', null);
 });
 
+it('converts window times and gives no text for a blank, relative or boolean value', function () {
+    $version = recommendationVersionOf($this->request);
+    $window = RationaleTemplate::factory()->create(['template_text' => 'From {window_start} to {window_end}.']);
+    $timed = RationaleTemplate::factory()->create(['template_text' => 'From {etb}.']);
+    $named = RationaleTemplate::factory()->create(['template_text' => 'Berth {berth}.']);
+    recommendationOptionOf($version, 1, [
+        'rationale_template_id' => $window->id,
+        'rationale_params' => ['window_start' => '2026-11-03T04:00:00Z', 'window_end' => '2026-11-03T09:00:00+00:00'],
+    ]);
+    recommendationOptionOf($version, 2, ['rationale_template_id' => $timed->id, 'rationale_params' => ['etb' => '']]);
+    recommendationOptionOf($version, 3, ['rationale_template_id' => $timed->id, 'rationale_params' => ['etb' => 'tomorrow']]);
+    recommendationOptionOf($version, 4, ['rationale_template_id' => $named->id, 'rationale_params' => ['berth' => '  ']]);
+    recommendationOptionOf($version, 5, ['rationale_template_id' => $named->id, 'rationale_params' => ['berth' => true]]);
+
+    getRecommendation($this)->assertOk()
+        ->assertJsonPath('options.0.rationale', 'From 2026-11-03 06:00 to 2026-11-03 11:00.')
+        ->assertJsonPath('options.1.rationale', null)
+        ->assertJsonPath('options.2.rationale', null)
+        ->assertJsonPath('options.3.rationale', null)
+        ->assertJsonPath('options.4.rationale', null);
+});
+
+it('reports a run the sweeper marked stale as a failed generation', function () {
+    $run = part2SolveRunOf([$this->request->id], SolverRunStatus::Error);
+    $run->forceFill(['result_detail' => ['error_category' => 'TIMEOUT']])->save();
+
+    getRecommendation($this)->assertOk()
+        ->assertJsonPath('run.outcome', 'GENERATION_FAILED')
+        ->assertJsonPath('binding_constraints', [])
+        ->assertJsonPath('recommendation_id', null);
+});
+
 it('returns the current version by default and an older one by version_no', function () {
     $old = recommendationVersionOf($this->request, ['status' => RecommendationStatus::Replaced]);
     $current = recommendationVersionOf($this->request, ['source' => RecommendationSource::Fifo]);
@@ -310,7 +342,14 @@ it('refuses a guest with 401 and every other role with 403, recording nothing', 
 it('does not query more when there are more options', function () {
     $version = recommendationVersionOf($this->request);
     $template = RationaleTemplate::factory()->create(['template_text' => 'Fixed text.']);
-    recommendationOptionOf($version, 1, ['rationale_template_id' => $template->id]);
+    $fullOption = function (int $rank) use ($version, $template): void {
+        $option = recommendationOptionOf($version, $rank, [
+            'rationale_template_id' => $template->id, 'pilot_user_id' => PilotProfile::factory()->create()->user_id,
+        ]);
+        RecommendationOptionTug::factory()->create(['option_id' => $option->id, 'tugboat_id' => Tugboat::factory()->create()->id]);
+        RecommendationRationaleFactor::factory()->create(['option_id' => $option->id]);
+    };
+    $fullOption(1);
 
     $count = function (): int {
         DB::flushQueryLog();
@@ -322,8 +361,8 @@ it('does not query more when there are more options', function () {
     };
     getRecommendation($this)->assertOk();
     $one = $count();
-    recommendationOptionOf($version, 2, ['rationale_template_id' => $template->id]);
-    recommendationOptionOf($version, 3, ['rationale_template_id' => $template->id]);
+    $fullOption(2);
+    $fullOption(3);
 
     expect($count())->toBe($one);
 });
