@@ -43,6 +43,7 @@ use App\Modules\MasterData\Http\Controllers\TugMasterController;
 use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
 use App\Modules\MasterData\Http\Controllers\VesselController;
 use App\Modules\MasterData\Http\Controllers\VesselLookupController;
+use App\Modules\Realtime\Http\Controllers\BroadcastingAuthController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
@@ -71,6 +72,9 @@ Route::middleware('port.api')->group(function () {
 
     // The dashboard's live update stream (CT-05, DEC-05, P3-I4).
     Route::get('events', EventStreamController::class)->middleware('ability:events.read')->name('events.stream');
+
+    // The signature that lets a tablet join its user's Reverb channel (CT-06, P5-N2). Exempt from Idempotency-Key.
+    Route::post('broadcasting/auth', BroadcastingAuthController::class)->middleware('ability:tasks.own.read')->name('broadcasting.auth');
 
     // The field user's tasks and notifications (CT-07 section 4, P5-O1).
     Route::get('sync/changes', SyncChangesController::class)->middleware('ability:tasks.own.read')->name('sync.changes');

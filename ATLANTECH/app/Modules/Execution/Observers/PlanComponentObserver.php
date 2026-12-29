@@ -2,13 +2,15 @@
 
 namespace App\Modules\Execution\Observers;
 
+use App\Modules\Execution\Events\TaskChanged;
 use App\Modules\Execution\Services\TaskLabels;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Plan\Models\PlanComponent;
 
 /**
- * Labels the tasks an assignment or re-plan changes (CT-07 `system_label`), so the code that writes `plan_components`
- * needs no extra call. It runs inside the writer's transaction. Only saves through Eloquent are seen.
+ * Labels the tasks an assignment or re-plan changes (CT-07 `system_label`) and tells their users' tablets (`TaskChanged`),
+ * so the code that writes `plan_components` needs no extra call. It runs inside the writer's transaction. Only saves through
+ * Eloquent are seen.
  */
 class PlanComponentObserver
 {
@@ -31,6 +33,7 @@ class PlanComponentObserver
 
         if ($previous !== null) {
             $this->labels->overridden($component->id, (int) $previous);
+            TaskChanged::dispatch($component->id, (int) $previous);
         }
 
         if ($component->assigned_user_id !== null) {
@@ -39,13 +42,18 @@ class PlanComponentObserver
             } elseif ($moved || $resources) {
                 $this->labels->updated($component->id, (int) $component->assigned_user_id);
             }
+
+            TaskChanged::dispatch($component->id, (int) $component->assigned_user_id);
         }
 
         // The other parts of the plan see the changed berth, tug or pilot on their own task.
         if ($resources) {
             PlanComponent::query()->where('operational_plan_id', $component->operational_plan_id)
                 ->whereKeyNot($component->id)->whereNotNull('assigned_user_id')->get()
-                ->each(fn (PlanComponent $other) => $this->labels->updated($other->id, (int) $other->assigned_user_id));
+                ->each(function (PlanComponent $other): void {
+                    $this->labels->updated($other->id, (int) $other->assigned_user_id);
+                    TaskChanged::dispatch($other->id, (int) $other->assigned_user_id);
+                });
         }
     }
 }

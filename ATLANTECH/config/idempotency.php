@@ -30,11 +30,12 @@ return [
 
     /*
     | Route names that never use the header (patterns allowed). `POST /sync/events` (CT-07) keeps `client_event_id`:
-    | the route that P5 builds must carry this name.
+    | the route that P5 builds must carry this name. `POST /broadcasting/auth` (CT-06) returns a signature, which is never replayed.
     */
 
     'exempt_routes' => [
         'sync.events.store',
+        'broadcasting.auth',
     ],
 
     /*
