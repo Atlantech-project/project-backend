@@ -4,15 +4,16 @@
 # Live updates for the mobile app are off in daily development; .env.example says how to turn them on (P5-N2).
 # Database browser when needed:            docker compose --profile tools up -d  -> + phpMyAdmin on http://localhost:8080
 # Published ports listen on 127.0.0.1 only: MySQL (empty root password) and Redis (no password) are for this machine.
-# A shared dev server or deployment (DEC-47, P6-R6) must set real passwords before exposing anything, and its own REVERB_APP_KEY
-# and REVERB_APP_SECRET in .env: the values below are public.
+# A shared dev server or deployment (DEC-47, P6-R6) must set real passwords before exposing anything.
 
 # Reverb, the mobile WebSocket (P5-N2, CT-06). Every service that may send an event needs the same values.
+# Set REVERB_APP_KEY and REVERB_APP_SECRET in .env (random strings). There is no default on purpose: whoever knows the secret can
+# join any user's channel. Until both are set, live updates are off (`realtime` is null, the channel route answers 503).
 x-reverb-environment: &reverb-environment
     BROADCAST_CONNECTION: reverb
     REVERB_APP_ID: ${REVERB_APP_ID:-atlantech}
-    REVERB_APP_KEY: ${REVERB_APP_KEY:-atlantech-local-key}
-    REVERB_APP_SECRET: ${REVERB_APP_SECRET:-atlantech-local-secret}
+    REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+    REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
     REVERB_HOST: reverb
     REVERB_PORT: 8081
     REVERB_SCHEME: http
