@@ -1,7 +1,8 @@
 <?php
 
 /*
- * The dashboard's live update stream, `GET /api/v1/events` (P3-I4, CT-05 `contracts/realtime-sse.md`, DEC-05).
+ * The dashboard's live update stream, `GET /api/v1/events` (P3-I4, CT-05 `contracts/realtime-sse.md`, DEC-05), and the address of the
+ * mobile WebSocket (`mobile`, P5-N2, CT-06).
  */
 return [
 
@@ -43,5 +44,14 @@ return [
      * The `retry:` line: how long the browser waits before it reconnects (CT-05 §2: 3000).
      */
     'retry_ms' => 3000,
+
+    /*
+     * How the tablet reaches Reverb, on the same host as the API; `GET /api/v1/system/info` returns it (CT-04). On the port
+     * server this is NGINX, not the Reverb process.
+     */
+    'mobile' => [
+        'scheme' => env('REVERB_PUBLIC_SCHEME', 'ws'),
+        'port' => (int) env('REVERB_PUBLIC_PORT', 8081),
+    ],
 
 ];
