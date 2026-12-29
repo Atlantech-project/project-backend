@@ -390,6 +390,17 @@ it('replaces the current version of a request that is solved again', function (s
         ->and(DB::table('recommendations')->latest('id')->value('solver_run_id'))->toBe($runId);
 })->with(['PENDING_REVIEW', 'MODIFIED_BY_STAFF']);
 
+it('replaces the current version with a FIFO one too', function () {
+    $request = part2Request();
+    playPart2([$request]);
+    DB::table('vessels')->where('id', $request->vessel_id)->update(['name' => 'MSC Aurora [MOCK:FIFO_FALLBACK]']);
+
+    playPart2([$request]);
+
+    expect(part2VersionStatuses($request))->toBe(['REPLACED', 'PENDING_REVIEW'])
+        ->and(DB::table('recommendations')->latest('id')->value('source'))->toBe('FIFO');
+});
+
 it('keeps the current version when the new solve writes none for the request', function (string $scenario, string $outcome) {
     $request = part2Request();
     playPart2([$request]);
