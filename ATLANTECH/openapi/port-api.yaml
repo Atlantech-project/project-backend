@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.33.0'
+  version: '1.34.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -5697,6 +5697,52 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/berthing-requests/{berthingRequest}/recommendation:
+    get:
+      tags: [Berthing]
+      operationId: berthingRequestRecommendation
+      summary: Show the recommendation (Part 2) of a request and record that it was viewed
+      description: >-
+        Port Authority Staff only (`recommendations.review`), CT-20. The current version with its ranked options, or the
+        older one named by `version_no`. Returning a version records who viewed it (FR-RC-12); a plan is confirmed only
+        from a reviewed version. `run` and `binding_constraints` describe the latest solve that included the request: when
+        it is still queued or running, failed or found no plan, the earlier version stays current (FR-RC-15). With no
+        version at all, `recommendation_id` and the other version fields are null and `options` is empty. 404 when the
+        request was never solved or has no such `version_no`. A `rationale` is null when its template cannot be filled.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: version_no
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The version and the latest solve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recommendation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/baplie-files/{baplieFile}/withdraw:
     post:
       tags: [BAPLIE]
@@ -7827,6 +7873,162 @@ components:
         message:
           type: string
           description: The parser's English text, shown as it is.
+    Recommendation:
+      description: One recommendation version of a berthing request with the latest solve (P4-K2, CT-20).
+      type: object
+      required: [run, recommendation_id, version, version_no, status, source, purpose, binding_constraints, options, versions]
+      properties:
+        run:
+          type: object
+          required: [id, status, outcome, reason_code]
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              enum: [QUEUED, RUNNING, OPTIMAL, FEASIBLE, INFEASIBLE, ERROR]
+            outcome:
+              type: string
+              nullable: true
+              description: The outcome of this request, not of the whole solve (CT-10).
+              enum: [SOLVED, FIFO_FALLBACK, NO_FEASIBLE_PLAN, NOT_SOLVED, GENERATION_FAILED, null]
+            reason_code:
+              type: string
+              nullable: true
+              description: Only with `NOT_SOLVED`, for example `MISSING_MOVES`.
+        recommendation_id:
+          type: integer
+          nullable: true
+        version:
+          type: string
+          nullable: true
+          description: The CT-01 version token.
+        version_no:
+          type: integer
+          nullable: true
+          description: Number of the version within its request, from 1. Not sent back in writes.
+        status:
+          type: string
+          nullable: true
+          enum: [PENDING_REVIEW, CONFIRMED, REJECTED, INVALIDATED, REPLACED, MODIFIED_BY_STAFF, null]
+        source:
+          type: string
+          nullable: true
+          description: '`FIFO` is the fallback after a solver technical failure.'
+          enum: [AI, FIFO, null]
+        purpose:
+          type: string
+          nullable: true
+          enum: [INITIAL, DELAY_REPLAN, null]
+        binding_constraints:
+          type: array
+          description: Why the latest solve found no plan for this request (CT-10); otherwise empty.
+          items:
+            type: object
+            required: [kind, constraint_type_code, detail]
+            properties:
+              kind:
+                type: string
+                description: '`SAFETY` or `STRUCTURAL`.'
+              constraint_type_code:
+                type: string
+              detail:
+                type: string
+                description: English diagnostic text.
+        options:
+          type: array
+          description: By `rank`.
+          items:
+            type: object
+            required: [id, rank, berth, planned_start, planned_end, pilot, tugs, service_time_method, service_time_p50_hours, service_time_p90_hours, delay_risk, objective_score, rationale, factors]
+            properties:
+              id:
+                type: integer
+              rank:
+                type: integer
+              berth:
+                type: object
+                required: [id, code]
+                properties:
+                  id:
+                    type: integer
+                  code:
+                    type: string
+              planned_start:
+                $ref: '#/components/schemas/DateTime'
+              planned_end:
+                $ref: '#/components/schemas/DateTime'
+              pilot:
+                type: object
+                nullable: true
+                required: [id]
+                properties:
+                  id:
+                    type: integer
+                    description: The pilot's `users.id`.
+              tugs:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: integer
+              service_time_method:
+                type: string
+                enum: [FORMULA, ML]
+              service_time_p50_hours:
+                type: number
+              service_time_p90_hours:
+                type: number
+                nullable: true
+              delay_risk:
+                type: number
+                nullable: true
+              objective_score:
+                type: number
+                nullable: true
+              rationale:
+                type: string
+                nullable: true
+                description: The fixed template filled with the worker's values; times are port local time.
+              factors:
+                type: array
+                description: The constraints and objective terms that drove the solve.
+                items:
+                  type: object
+                  required: [type, code, value]
+                  properties:
+                    type:
+                      type: string
+                      enum: [CONSTRAINT, OBJECTIVE_TERM]
+                    code:
+                      type: string
+                    value:
+                      type: number
+                      nullable: true
+        versions:
+          type: array
+          description: Every version of the request, newest first.
+          items:
+            type: object
+            required: [recommendation_id, version_no, status, source, purpose, generated_at]
+            properties:
+              recommendation_id:
+                type: integer
+              version_no:
+                type: integer
+              status:
+                type: string
+                enum: [PENDING_REVIEW, CONFIRMED, REJECTED, INVALIDATED, REPLACED, MODIFIED_BY_STAFF]
+              source:
+                type: string
+                enum: [AI, FIFO]
+              purpose:
+                type: string
+                enum: [INITIAL, DELAY_REPLAN]
+              generated_at:
+                $ref: '#/components/schemas/DateTime'
     ManifestContainer:
       type: object
       description: One manifest line. Commercially sensitive.
