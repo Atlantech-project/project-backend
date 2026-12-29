@@ -65,7 +65,10 @@ class AiSeedSpecSeeder extends Seeder
         foreach ($rows as $row) {
             $latest = RationaleTemplate::query()->where('code', $row['code'])->orderByDesc('version')->first();
 
-            if ($latest !== null && $latest->template_text === $row['template_text']) {
+            $stored = RationaleTemplate::query()->where('code', $row['code'])->where('version', (int) $row['version'])
+                ->where('template_text', $row['template_text'])->exists();
+
+            if ($stored || $latest?->template_text === $row['template_text']) {
                 continue;
             }
 
