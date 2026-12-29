@@ -19,18 +19,21 @@ use App\Modules\MasterData\Models\Vessel;
 use App\Modules\MasterData\Models\VesselType;
 use App\Modules\Realtime\Enums\SseEventType;
 use App\Modules\Realtime\Sse\SseEventStore;
+use App\Modules\Recommendation\Enums\RecommendationStatus;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\FeasibleWindow;
 use App\Modules\Recommendation\Models\Part2HeldTrigger;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Services\Part2TriggerInbox;
+use App\Modules\Shared\Models\AuditLog;
+use App\Modules\Shared\Support\VersionToken;
 use Database\Seeders\AiSeedSpecSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
 /*
- * P4-K1: a Part 2 solve from the trigger to the SSE event, with the mock worker in the place of `w_part2`. First solves only:
- * the mock cannot replace a version before P4-K3.
+ * P4-K1, P4-K3: a Part 2 solve from the trigger, or from the regenerate endpoint, to the SSE event, with the mock worker in
+ * the place of `w_part2`.
  */
 
 beforeEach(function () {
@@ -140,4 +143,45 @@ it('solves the requests that waited for the first solve in a second one', functi
     expect($this->publisher->published(AiJobType::Part2Solve))->toHaveCount(2)
         ->and(array_column(part2Events(), 'id'))->toBe([$first->id, $second->id, $third->id])
         ->and($third->fresh()->status)->toBe(S::RecommendationGenerated);
+});
+
+it('regenerates a recommendation: the new version is current and the old one is REPLACED', function () {
+    config(['sanctum.stateful' => ['localhost:5173']]);
+    $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/'])->actingAs($this->staff, 'web');
+    $request = requestReadyForPart2('MSC Aurora');
+    $url = "/api/v1/berthing-requests/{$request->id}/recommendation";
+    usePortProfile();
+    askForSolve($request);
+    playLastSolve();
+    $first = $this->getJson($url)->assertOk()->json();
+
+    $this->postJson("{$url}/regenerate", ['version' => $first['version']])->assertStatus(202);
+    playLastSolve();
+
+    $second = $this->getJson($url)->assertOk()->json();
+    $replaced = AuditLog::query()->where('entity_type', 'recommendations')->where('entity_id', $first['recommendation_id'])->sole();
+
+    expect($second['recommendation_id'])->toBeGreaterThan($first['recommendation_id'])
+        ->and($second['version_no'])->toBe(2)
+        ->and(array_column($second['versions'], 'status', 'version_no'))->toBe([2 => 'PENDING_REVIEW', 1 => 'REPLACED'])
+        ->and($replaced->after_state['replaced_by_recommendation_id'])->toBe($second['recommendation_id'])
+        ->and($request->fresh()->status)->toBe(S::RecommendationGenerated)
+        ->and(array_column(part2Events(), 'recommendation_id'))->toBe([$first['recommendation_id'], $second['recommendation_id']]);
+});
+
+it('keeps the old version when the regeneration finds no plan', function () {
+    config(['sanctum.stateful' => ['localhost:5173']]);
+    $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/'])->actingAs($this->staff, 'web');
+    $request = requestReadyForPart2('MSC Aurora');
+    askForSolve($request);
+    playLastSolve();
+    $version = Recommendation::query()->sole();
+    Vessel::query()->whereKey($request->vessel_id)->update(['name' => 'MSC Aurora [MOCK:NO_FEASIBLE_PLAN]']);
+
+    $this->postJson("/api/v1/berthing-requests/{$request->id}/recommendation/regenerate", ['version' => VersionToken::of($version)])->assertStatus(202);
+    playLastSolve();
+
+    expect(Recommendation::query()->sole()->status)->toBe(RecommendationStatus::PendingReview)
+        ->and($request->fresh()->status)->toBe(S::RecommendationGenerated)
+        ->and(array_column(part2Events(), 'event'))->toBe(['RECOMMENDATION_READY', 'RUN_FAILED']);
 });
