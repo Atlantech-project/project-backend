@@ -363,19 +363,79 @@ it('keeps a tug of a confirmed plan out, and writes a delay re-plan next to that
     $replan = part2Options($request->id)->where('purpose', 'DELAY_REPLAN')->values();
 
     expect(solverRunRow($run->id)->status)->toBe('OPTIMAL')
+        ->and(part2VersionStatuses($request))->toBe(['CONFIRMED', 'PENDING_REVIEW'])
         ->and($replan)->not->toBeEmpty()
         ->and(part2TemplateCode($replan[0]))->toBe('BERTH_REPLAN');
 });
 
-it('refuses to solve a request that already has a current recommendation, like the real worker', function () {
+/**
+ * The statuses of a request's versions, oldest first.
+ *
+ * @return list<string>
+ */
+function part2VersionStatuses(BerthingRequest $request): array
+{
+    return DB::table('recommendations')->where('berthing_request_id', $request->id)->orderBy('id')->pluck('status')->all();
+}
+
+it('replaces the current version of a request that is solved again', function (string $previousStatus) {
     $request = part2Request();
     playPart2([$request]);
+    DB::table('recommendations')->update(['status' => $previousStatus]);
 
     [$runId] = playPart2([$request]);
 
-    expect(solverRunRow($runId)->status)->toBe('ERROR')
+    expect(solverRunRow($runId)->status)->toBe('OPTIMAL')
+        ->and(part2VersionStatuses($request))->toBe(['REPLACED', 'PENDING_REVIEW'])
+        ->and(DB::table('recommendations')->latest('id')->value('solver_run_id'))->toBe($runId);
+})->with(['PENDING_REVIEW', 'MODIFIED_BY_STAFF']);
+
+it('keeps the current version when the new solve writes none for the request', function (string $scenario, string $outcome) {
+    $request = part2Request();
+    playPart2([$request]);
+    DB::table('vessels')->where('id', $request->vessel_id)->update(['name' => "MSC Aurora [MOCK:{$scenario}]"]);
+
+    playPart2([$request]);
+
+    expect($this->completions->sent()[1]['outcome'])->toBe($outcome)
+        ->and(part2VersionStatuses($request))->toBe(['PENDING_REVIEW']);
+})->with([
+    'no plan' => ['NO_FEASIBLE_PLAN', 'NO_FEASIBLE_PLAN'],
+    'failure' => ['GENERATION_FAILED', 'GENERATION_FAILED'],
+]);
+
+it('replaces only the solved request of a PARTIALLY_SOLVED solve', function () {
+    $solved = part2Request('MSC Aurora [MOCK:PARTIALLY_SOLVED]');
+    $unsolved = part2Request('Nile Trader');
+    playPart2([$solved]);
+    playPart2([$unsolved]);
+
+    playPart2([$solved, $unsolved]);
+
+    expect($this->completions->sent()[2]['outcome'])->toBe('PARTIALLY_SOLVED')
+        ->and(part2VersionStatuses($solved))->toBe(['REPLACED', 'PENDING_REVIEW'])
+        ->and(part2VersionStatuses($unsolved))->toBe(['PENDING_REVIEW']);
+});
+
+it('rolls the whole solve back with PRECONDITION_FAILED when one version is confirmed', function () {
+    $pending = part2Request();
+    $confirmed = part2Request('Nile Trader');
+    playPart2([$pending, $confirmed]);
+    DB::table('recommendations')->where('berthing_request_id', $confirmed->id)->update(['status' => 'CONFIRMED']);
+
+    // The pending request is first, so its version is already replaced and its new one written when the solve fails.
+    [$runId, $result] = playPart2([$pending, $confirmed]);
+
+    $detail = json_decode(solverRunRow($runId)->result_detail, true);
+
+    expect($result)->toBe(MockWorkResult::Sent)
+        ->and(solverRunRow($runId)->status)->toBe('ERROR')
+        ->and($detail)->toMatchArray(['outcome' => 'GENERATION_FAILED', 'requests' => []])
+        ->and($detail['failure_reason']['error_category'])->toBe('PRECONDITION_FAILED')
         ->and($this->completions->sent()[1])->toMatchArray(['status' => 'FAILED', 'outcome' => 'GENERATION_FAILED', 'error_category' => 'PRECONDITION_FAILED'])
-        ->and(DB::table('recommendations')->count())->toBe(1);
+        ->and(part2VersionStatuses($pending))->toBe(['PENDING_REVIEW'])
+        ->and(part2VersionStatuses($confirmed))->toBe(['CONFIRMED'])
+        ->and(DB::table('recommendation_options')->join('recommendations as r', 'r.id', '=', 'recommendation_id')->where('r.solver_run_id', $runId)->count())->toBe(0);
 });
 
 it('fails with CONFIGURATION_ERROR when a rationale template is not seeded', function () {
