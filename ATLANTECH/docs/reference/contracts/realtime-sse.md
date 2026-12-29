@@ -74,12 +74,13 @@ Every `data` carries `entity`, `id` and `at`. The rest is listed per event.
 
 A notification of a domain event produces both events: for example `RECOMMENDATION_READY` refreshes the page, and `NOTIFICATION_CREATED` with `type = RECOMMENDATION_READY` updates the list on P-19.
 
-**The end of a Part 2 solve (v1.1).** A solve covers several requests, and each request gets its own event:
+**The end of a Part 2 solve (v1.1).** A solve covers several requests, and the result is sent per request:
 
 - `RECOMMENDATION_READY` when it has a new recommendation. A FIFO plan is also a recommendation.
 - `RUN_FAILED` with `run_type = PART2` when it has none. `error_category` says which case it is:
-  - `null`: the solve worked and found no feasible plan for this request. It is not a technical failure, so do not show it as one.
+  - `null`: the solve worked, but this request has no plan: no feasible plan was found, or the request was left out of the solve (CT-10 `NOT_SOLVED`, for example its BAPLIE was withdrawn). It is not a technical failure, so do not show it as one.
   - Any other value: the run failed (CT-08 list). A failed `PART2` run always has a category.
+- No event when the request changed status during the solve (for example it was cancelled), or for a delay re-plan proposal, which gets `REPLAN_PROPOSED` with P5-O7.
 
 This meaning of `null` is for `PART2` only. For `PART1` and `BAPLIE` the run always failed, and `null` means that the category is not known.
 
@@ -99,5 +100,5 @@ data: {"entity":"berthing_request","id":1550,"recommendation_id":880,"status":"R
 
 | Version | Date | Change |
 | --- | --- | --- |
-| v1.1 | 2026-12-29 | P4-K1: one event per request at the end of a Part 2 solve; `RUN_FAILED` with `error_category` null for `PART2` means no feasible plan |
+| v1.1 | 2026-12-29 | P4-K1: one event per request at the end of a Part 2 solve; `RUN_FAILED` with `error_category` null for `PART2` means no plan for this request, not a failure |
 | v1.0 | 2026-10-31 | First version: receivers, event shapes, 1 hour catch-up and `RESYNC` |
