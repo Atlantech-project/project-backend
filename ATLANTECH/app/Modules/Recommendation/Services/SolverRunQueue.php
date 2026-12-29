@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Queues a port-wide Part 2 solve, one at a time: no second solve while one is QUEUED or RUNNING (CT-10). Holding and
- * merging the triggers that arrive meanwhile is the caller's job (Phase 4). The new run is audited (FR-GL-02), with the
+ * Queues a port-wide Part 2 solve, one at a time: no second solve while one is QUEUED or RUNNING (CT-10). Its only caller is
+ * `Part2TriggerInbox`, which holds the triggers that arrive meanwhile. The new run is audited (FR-GL-02), with the
  * MANUAL user as the actor, or none for an automatic solve.
  */
 class SolverRunQueue
@@ -36,19 +36,9 @@ class SolverRunQueue
      */
     public function queue(array $triggers, CarbonInterface $horizonStart, CarbonInterface $horizonEnd): ?SolverRun
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('A run row is created in the same transaction as the change that causes it.');
-        }
+        $version = $this->lockVersion();
 
-        $version = PortSetting::query()->where('setting_key', self::VERSION_SETTING_KEY)->lockForUpdate()->first()
-            ?? throw new LogicException('The solver_version port setting is not seeded.');
-
-        $active = SolverRun::query()
-            ->whereIn('status', [SolverRunStatus::Queued, SolverRunStatus::Running])
-            ->lockForUpdate()
-            ->first(['id']);
-
-        if ($active !== null) {
+        if ($this->hasActiveRun()) {
             return null;
         }
 
@@ -67,5 +57,35 @@ class SolverRunQueue
         $this->dispatcher->queue(Part2SolveMessage::make($run->id, $triggers));
 
         return $run;
+    }
+
+    /**
+     * Lock the queue until the caller's transaction ends, and say whether a solve can be queued now.
+     *
+     * @throws LogicException Without an open transaction, or when the `solver_version` setting is not seeded.
+     */
+    public function lockIfIdle(): bool
+    {
+        $this->lockVersion();
+
+        return ! $this->hasActiveRun();
+    }
+
+    private function lockVersion(): PortSetting
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('The solve queue is locked in the transaction that creates the run row.');
+        }
+
+        return PortSetting::query()->where('setting_key', self::VERSION_SETTING_KEY)->lockForUpdate()->first()
+            ?? throw new LogicException('The solver_version port setting is not seeded.');
+    }
+
+    private function hasActiveRun(): bool
+    {
+        return SolverRun::query()
+            ->whereIn('status', [SolverRunStatus::Queued, SolverRunStatus::Running])
+            ->lockForUpdate()
+            ->first(['id']) !== null;
     }
 }
