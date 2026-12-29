@@ -506,11 +506,28 @@
             "CONTAINER_YARD",
             "TANK"
         ],
+        "sync_event_logs.reason_code": [
+            "PLAN_CANCELLED",
+            "ILLEGAL_TRANSITION",
+            "NOT_ASSIGNED",
+            "NOT_FOUND",
+            "INVALID_EVENT"
+        ],
+        "sync_event_logs.result": [
+            "APPLIED",
+            "DUPLICATE",
+            "REJECTED"
+        ],
         "tank_details.detail_kind": [
             "NONE",
             "WAREHOUSE",
             "CONTAINER_YARD",
             "TANK"
+        ],
+        "task_labels.label": [
+            "UPDATED",
+            "OVERRIDDEN",
+            "CANCELLED"
         ],
         "terminal_productivity_profiles.rate_unit": [
             "MOVES_PER_HOUR",

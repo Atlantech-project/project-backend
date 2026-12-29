@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "3eb057c6ee40faaa38b6a72cfb8a9b049a8d4ae2"
+      "sha1": "ca2864f31b1e13898056c4154049722a82670a25"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -74,7 +74,7 @@
     {
       "path": "contracts/status-vocabulary.json",
       "source": "Code Notes/contracts/status-vocabulary.json",
-      "sha1": "dbab130eddf23a1cb160d48a36e7e6fcaaf33fad"
+      "sha1": "a7a44dd6d07cc3bc4b09380f2744e5b75ef16760"
     },
     {
       "path": "contracts/readiness/TEMPLATE.md",
