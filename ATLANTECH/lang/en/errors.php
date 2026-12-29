@@ -33,6 +33,7 @@ return [
     'server_error' => 'Something went wrong on our side. Try again; if the problem continues, contact support.',
     'bad_request' => 'The request could not be processed. Check what you sent and try again.',
     'conflict' => 'This change conflicts with the current state of the record.',
+    'resource_unavailable' => 'A berth, tug or pilot is not available for the requested time.',
     'auth' => [
         'invalid_credentials' => 'The username or password is incorrect.',
     ],

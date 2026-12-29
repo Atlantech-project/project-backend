@@ -31,6 +31,7 @@ test('the catalogue holds exactly the agreed codes with their HTTP status', func
         'SERVER_ERROR' => 500,
         'BAD_REQUEST' => 400,
         'CONFLICT' => 409,
+        'RESOURCE_UNAVAILABLE' => 409,
     ]);
 });
 

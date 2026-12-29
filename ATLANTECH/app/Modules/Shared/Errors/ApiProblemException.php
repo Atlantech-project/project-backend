@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Errors;
 
+use App\Modules\Shared\Enums\ResourceKind;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -65,6 +66,20 @@ class ApiProblemException extends HttpException
     public static function conflict(string $messageKey, array $replace = []): self
     {
         return new self(ErrorCode::Conflict, __($messageKey, $replace), $replace, messageKey: $messageKey);
+    }
+
+    /**
+     * 409: a berth, tug or pilot is not available for the job (DEC-32 rule 6). The body names every such resource, and
+     * never the vessel or plan that holds it.
+     *
+     * @param  non-empty-list<array{type: ResourceKind, id: int}>  $resources
+     */
+    public static function resourceUnavailable(array $resources): self
+    {
+        return new self(ErrorCode::ResourceUnavailable, extensions: ['resources' => array_map(
+            fn (array $resource): array => ['type' => $resource['type']->value, 'id' => $resource['id']],
+            $resources,
+        )]);
     }
 
     /**

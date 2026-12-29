@@ -6341,6 +6341,7 @@ components:
         - SERVER_ERROR
         - BAD_REQUEST
         - CONFLICT
+        - RESOURCE_UNAVAILABLE
     Problem:
       type: object
       description: RFC 9457 problem body. `detail` is English; clients translate by `message_key`.
@@ -6395,6 +6396,27 @@ components:
                   type: integer
                 version:
                   $ref: '#/components/schemas/DateTime'
+    ResourceUnavailableProblem:
+      description: >-
+        409 RESOURCE_UNAVAILABLE; `resources` lists every berth, tug or pilot that is not available. `id` is `berths.id`,
+        `tugboats.id` or the pilot's `users.id`. The vessel that holds it is never named.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [resources]
+          properties:
+            resources:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [type, id]
+                properties:
+                  type:
+                    type: string
+                    enum: [BERTH, TUG, PILOT]
+                  id:
+                    type: integer
     AppUpdateRequiredProblem:
       description: 426 APP_UPDATE_REQUIRED; `min_app_version` is the port's minimum mobile version.
       allOf:
@@ -9328,6 +9350,22 @@ components:
             code: CONFLICT
             message_key: errors.conflict
             detail: 'This change conflicts with the current state of the record.'
+    ResourceUnavailable:
+      description: '409 RESOURCE_UNAVAILABLE'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ResourceUnavailableProblem'
+          example:
+            type: https://atlantech.io/errors/resource-unavailable
+            title: 'Resource unavailable'
+            status: 409
+            code: RESOURCE_UNAVAILABLE
+            message_key: errors.resource_unavailable
+            detail: 'A berth, tug or pilot is not available for the requested time.'
+            resources:
+              - type: TUG
+                id: 7
     ValidationFailed:
       description: '422 VALIDATION_FAILED'
       content:
