@@ -24,6 +24,7 @@ use App\Modules\Recommendation\Models\FeasibleWindow;
 use App\Modules\Recommendation\Models\Part2HeldTrigger;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Services\Part2TriggerInbox;
+use Database\Seeders\AiSeedSpecSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
@@ -44,6 +45,8 @@ beforeEach(function () {
     $this->bulkCarrier = VesselType::factory()->create(['code' => 'BULK_CARRIER']);
     DB::table('berth_terminals')->insert(['berth_id' => Berth::factory()->create(['status' => 'ACTIVE'])->id, 'terminal_id' => $this->terminal->id]);
     PortSetting::query()->updateOrCreate(['setting_key' => 'solver_version'], ['setting_value' => 'cp-sat-9', 'value_type' => 'STRING']);
+    // The mock needs the rationale templates and the objective terms.
+    $this->seed(AiSeedSpecSeeder::class);
 });
 
 afterEach(function () {
