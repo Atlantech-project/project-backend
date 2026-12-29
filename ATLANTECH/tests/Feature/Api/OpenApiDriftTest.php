@@ -127,8 +127,8 @@ it('documents Idempotency-Key and its 422 on every write that accepts a Bearer t
             ->only(['post', 'put', 'patch', 'delete'])
             ->mapWithKeys(fn (array $operation, string $method) => [$method.' '.$uri => $operation]))
         ->filter(fn (array $operation) => collect($operation['security'] ?? [])->contains(fn (array $scheme) => array_key_exists('bearerAuth', $scheme)))
-        // Sync events keep `client_event_id` instead of the header (CT-01 section 4, CT-07).
-        ->except('post /api/v1/sync/events');
+        // Sync events keep `client_event_id` instead of the header, and a channel signature is never replayed (CT-01 section 4).
+        ->except(['post /api/v1/sync/events', 'post /api/v1/broadcasting/auth']);
 
     expect($writes->keys()->all())->toContain('post /api/v1/auth/change-password', 'post /api/v1/auth/logout');
 
