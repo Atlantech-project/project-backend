@@ -1,9 +1,26 @@
 # Daily development (PHP runs in Herd):    docker compose up -d                  -> mysql, redis
-# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, scheduler, ai-consumer, nginx on http://localhost:8000
+# Port-server shape (CI, dev server, deploy): docker compose --profile server up -d --build  -> + app, scheduler, ai-consumer, reverb, nginx on http://localhost:8000
 # In daily development run the scheduler and the AI completion consumer yourself: php artisan schedule:work · php artisan ai:consume-results
+# Live updates for the mobile app are off in daily development; .env.example says how to turn them on (P5-N2).
 # Database browser when needed:            docker compose --profile tools up -d  -> + phpMyAdmin on http://localhost:8080
 # Published ports listen on 127.0.0.1 only: MySQL (empty root password) and Redis (no password) are for this machine.
 # A shared dev server or deployment (DEC-47, P6-R6) must set real passwords before exposing anything.
+
+# Reverb, the mobile WebSocket (P5-N2, CT-06). Every service that may send an event needs the same values.
+# Set REVERB_APP_KEY and REVERB_APP_SECRET in .env (random strings). There is no default on purpose: whoever knows the secret can
+# join any user's channel. Until both are set, live updates are off (`realtime` is null, the channel route answers 503).
+x-reverb-environment: &reverb-environment
+    BROADCAST_CONNECTION: reverb
+    REVERB_APP_ID: ${REVERB_APP_ID:-atlantech}
+    REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+    REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
+    REVERB_HOST: reverb
+    REVERB_PORT: 8081
+    REVERB_SCHEME: http
+    # What GET /api/v1/system/info tells the tablet: NGINX, on the port published below.
+    REVERB_PUBLIC_SCHEME: ws
+    REVERB_PUBLIC_PORT: 8000
+
 services:
     mysql:
         image: mysql:8.4
@@ -41,6 +58,7 @@ services:
             - path: .env
               required: false
         environment:
+            <<: *reverb-environment
             DB_HOST: mysql
             REDIS_HOST: redis
         depends_on:
@@ -64,6 +82,7 @@ services:
             - path: .env
               required: false
         environment:
+            <<: *reverb-environment
             DB_HOST: mysql
             REDIS_HOST: redis
         depends_on:
@@ -83,12 +102,41 @@ services:
             - path: .env
               required: false
         environment:
+            <<: *reverb-environment
             DB_HOST: mysql
             REDIS_HOST: redis
         depends_on:
             mysql: { condition: service_healthy }
             redis: { condition: service_healthy }
             app: { condition: service_started }
+
+    # The WebSocket server of the mobile app. One process holds every tablet's connection. No published port: tablets come through
+    # NGINX at /app/, and Laravel sends events to it inside this network. Restart it after a deployment, it keeps old code in memory.
+    reverb:
+        profiles: [server]
+        image: atlantech-app:local
+        pull_policy: never
+        restart: unless-stopped
+        command: ["php", "artisan", "reverb:start"]
+        # The image's own stop signal (SIGQUIT, for PHP-FPM) does not stop Reverb.
+        stop_signal: SIGTERM
+        env_file:
+            - path: .env
+              required: false
+        environment:
+            <<: *reverb-environment
+            REVERB_SERVER_HOST: 0.0.0.0
+            REVERB_SERVER_PORT: 8081
+            DB_HOST: mysql
+            REDIS_HOST: redis
+        depends_on:
+            redis: { condition: service_healthy }
+            app: { condition: service_started }
+        healthcheck:
+            test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/up') === false ? 1 : 0);"]
+            interval: 10s
+            timeout: 3s
+            retries: 10
 
     nginx:
         profiles: [server]

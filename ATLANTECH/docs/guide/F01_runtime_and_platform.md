@@ -13,7 +13,7 @@ It gives you:
 - **A module-based layout** where each module registers its own middleware aliases, gates and console commands through its own service provider.
 - **Configuration** for the database (strict MySQL, UTC), sessions, Sanctum, CORS, queues, cache and seeding.
 
-It does **not** give you: TLS (the port server's NGINX will add TLS 1.3 in P6-R6), the Reverb realtime server (P5-N2), AI worker supervision, or a deployment. Those are later tasks.
+It does **not** give you: TLS (the port server's NGINX will add TLS 1.3 in P6-R6), AI worker supervision, or a deployment. Those are later tasks.
 
 ## 2. How a request reaches the code
 
@@ -91,7 +91,7 @@ The three ways to run it:
 | Session | `SESSION_DRIVER=database`, `SESSION_LIFETIME=120`, `SESSION_COOKIE=atlantech_session`, `SESSION_PATH=/`, `SESSION_DOMAIN=null`, `SESSION_ENCRYPT=false` | Web sessions live in the `sessions` table, idle timeout 120 minutes. |
 | SPA | `SANCTUM_STATEFUL_DOMAINS=localhost:5173,atlantech.test`, `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://atlantech.test` | Which front-end origins may use cookie sign-in (F07). |
 | Redis, queue, cache | `REDIS_CLIENT=phpredis`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6379`, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis` | The `phpredis` extension (not the `predis` package). |
-| Other | `BROADCAST_CONNECTION=log`, `FILESYSTEM_DISK=local`, mail and AWS keys (framework defaults) | Broadcasting is logged only until Reverb (P5-N2). |
+| Other | `BROADCAST_CONNECTION=log`, `FILESYSTEM_DISK=local`, mail and AWS keys (framework defaults) | `log` in daily development; the `server` Compose profile sets `reverb` (P5-N2). |
 | Seeding | `DEMO_USER_PASSWORD=` | Shared password of the demo users (F13). Empty means nobody can sign in as a demo user. |
 
 ### 3.6 `composer.json` and scripts
@@ -246,6 +246,6 @@ Expect the five `atlantech:*` commands, three dev processes (`server`, `queue`, 
 
 - **Comment cleanup:** the AOF comment in `docker-compose.yml` (see gotchas).
 - **TLS 1.3, real passwords and the shared dev server:** P6-R6 (DEC-47 target: a shared dev server updated on every merge to `develop`, a demo server on every release).
-- **Reverb and the SSE endpoint:** `BROADCAST_CONNECTION=log` until P5-N2; the `Realtime` module is an empty shell.
+- **Reverb, the mobile WebSocket (P5-N2, CT-06):** the `reverb` service of the `server` profile runs `php artisan reverb:start`. NGINX forwards `/app/` to it; `/apps/`, where Laravel sends events, is not public. It needs `REVERB_APP_KEY` and `REVERB_APP_SECRET` in `.env`; without them live updates are off. It keeps old code in memory, so restart it after a deployment. In daily development it is off (`BROADCAST_CONNECTION=log`); `.env.example` says how to turn it on, on port 8081. The API works without it: a failed send is logged and the tablet reads `GET /sync/changes`.
 - **PHP constraint:** `composer.json` allows `^8.3`, but CI, the image and the docs use 8.4, and the README badge says 8.3. Treat 8.4 as the version; the badge is stale.
 - **Skeleton leftovers** (`welcome` route, Vite) can be removed in a cleanup task; nothing depends on them.

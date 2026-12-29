@@ -39,7 +39,25 @@ it('answers a guest with the port, the fixed licence fields and the minimum app 
             'license_mode' => 'FULL',
             'token_warning_days_left' => null,
             'min_app_version' => '1.2.0',
+            'realtime' => null,
         ]);
+});
+
+it('tells the tablet where the WebSocket is, and never the secret (CT-04 v1.3, P5-N2)', function () {
+    seedSystemInfoPort();
+    config([
+        'broadcasting.default' => 'reverb',
+        'broadcasting.connections.reverb.key' => 'test-key',
+        'broadcasting.connections.reverb.secret' => 'test-secret',
+        'broadcasting.connections.reverb.app_id' => 'test-app',
+        'realtime.mobile' => ['scheme' => 'wss', 'port' => 443],
+    ]);
+
+    $response = $this->getJson('/api/v1/system/info')
+        ->assertOk()
+        ->assertJsonPath('realtime', ['key' => 'test-key', 'scheme' => 'wss', 'port' => 443]);
+
+    expect($response->content())->not->toContain('test-secret');
 });
 
 it('answers port_code null when the port has none', function () {

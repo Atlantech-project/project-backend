@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.36.0'
+  version: '1.37.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -44,7 +44,9 @@ tags:
   - name: Users
     description: User administration, roles and devices for the Port Admin (FR-AC-09 to FR-AC-13).
   - name: Realtime
-    description: The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05).
+    description: >-
+      The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05), and the channel signature of the
+      mobile WebSocket (CT-06 `contracts/realtime-mobile.md`).
   - name: Mobile sync
     description: The field users' tasks and notifications for the mobile app (CT-07 `contracts/sync-events.md`).
 paths:
@@ -465,6 +467,52 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/broadcasting/auth:
+    post:
+      tags: [Realtime]
+      operationId: authorizeMobileChannel
+      summary: Sign the caller's own WebSocket channel
+      description: >-
+        CT-06 section 1, for the pilot, the tug master and the terminal supervisor. The app connects to the address in
+        `realtime` of `GET /api/v1/system/info`, gets a `socket_id`, and sends it here with its channel,
+        `private-user.{user_id}`. The answer goes into the Pusher `subscribe` message. 403 for any other channel; 401 also
+        when the device was revoked; 503 when this server has no live updates. `Idempotency-Key` is not used, and a
+        signature is never replayed.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelAuthRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChannelAuthRequest'
+      responses:
+        '200':
+          description: The signature that Reverb expects for this connection and channel.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auth]
+                properties:
+                  auth:
+                    type: string
+                    description: The Reverb key and the signature, joined by a colon.
+                    example: atlantech-key:2f0c6b1f5b7a4a0f8a5d3b9d1e7c6f4a2b8e0d9c7a6b5f4e3d2c1b0a9f8e7d6c
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/sync/changes:
     get:
       tags: [Mobile sync]
@@ -6616,8 +6664,8 @@ components:
           $ref: '#/components/schemas/UserProfile'
     SystemInfo:
       type: object
-      description: Public port information (CT-04 v1.1).
-      required: [port_id, port_code, port_name, license_mode, token_warning_days_left, min_app_version]
+      description: Public port information (CT-04 v1.3).
+      required: [port_id, port_code, port_name, license_mode, token_warning_days_left, min_app_version, realtime]
       properties:
         port_id:
           type: string
@@ -6646,6 +6694,40 @@ components:
           type: string
           description: The oldest mobile app version the port accepts (`x.y.z`); older apps get 426.
           example: 1.0.0
+        realtime:
+          type: object
+          nullable: true
+          description: >-
+            The mobile WebSocket (CT-06), on the same host as the API: `{scheme}://{API host}:{port}/app/{key}`. Null when
+            this server has no live updates.
+          required: [key, scheme, port]
+          properties:
+            key:
+              type: string
+              description: The Reverb app key. Not a secret.
+              example: atlantech-key
+            scheme:
+              type: string
+              enum: [ws, wss]
+              example: wss
+            port:
+              type: integer
+              example: 443
+    ChannelAuthRequest:
+      type: object
+      required: [socket_id, channel_name]
+      properties:
+        socket_id:
+          type: string
+          maxLength: 50
+          pattern: '^\d+\.\d+$'
+          description: The connection id from `pusher:connection_established`.
+          example: '1234.5678'
+        channel_name:
+          type: string
+          maxLength: 164
+          description: The caller's own channel.
+          example: private-user.41
     UserProfile:
       type: object
       description: The signed-in user (CT-03). One active role (DEC-36); `role` is null when the user has none.
