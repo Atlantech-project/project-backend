@@ -5605,6 +5605,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/berthing-requests/{berthingRequest}/part1-result:
+    get:
+      tags: [Berthing]
+      operationId: berthingRequestPart1Result
+      summary: Show the latest entry-window (Part 1) result of a request
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), CT-20. The latest Part 1 run of the request; 404 when it has none.
+        `run.outcome` tells `WINDOWS_FOUND`, `NO_FEASIBLE_WINDOW` and `ENV_DATA_UNAVAILABLE` apart (FR-EW-07); it is null while the run is `QUEUED` or `RUNNING` and when it `FAILED`.
+        `proposal` is null and every list is empty when the run stored no proposal. With `NO_FEASIBLE_WINDOW` the proposal has blocked periods and no windows, and there is nothing to confirm (DEC-07).
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The latest run and what it stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part1Result'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/containers:
     get:
       tags: [BAPLIE]
@@ -7469,6 +7504,101 @@ components:
         version:
           type: string
           example: '2026-11-27T10:15:04.123456Z'
+    Part1Result:
+      description: The latest Part 1 run of a berthing request (P4-J1, CT-20).
+      type: object
+      required: [run, proposal, windows, blocked_periods, data_sources]
+      properties:
+        run:
+          type: object
+          required: [id, status, outcome, finished_at]
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              enum: [QUEUED, RUNNING, DONE, FAILED, REPLACED]
+            outcome:
+              type: string
+              nullable: true
+              enum: [WINDOWS_FOUND, NO_FEASIBLE_WINDOW, ENV_DATA_UNAVAILABLE, null]
+            finished_at:
+              allOf:
+                - $ref: '#/components/schemas/DateTime'
+              nullable: true
+        proposal:
+          type: object
+          nullable: true
+          required: [id, version, status, peak_congestion_score]
+          properties:
+            id:
+              type: integer
+            version:
+              type: string
+              description: The CT-01 version token of the proposal.
+            status:
+              type: string
+              enum: [PROPOSED, CONFIRMED, REPLACED, REJECTED]
+            peak_congestion_score:
+              type: number
+              nullable: true
+        windows:
+          type: array
+          description: By `window_start`.
+          items:
+            type: object
+            required: [id, window_start, window_end, confidence]
+            properties:
+              id:
+                type: integer
+              window_start:
+                $ref: '#/components/schemas/DateTime'
+              window_end:
+                $ref: '#/components/schemas/DateTime'
+              confidence:
+                type: number
+                nullable: true
+        blocked_periods:
+          type: array
+          description: By `period_start`.
+          items:
+            type: object
+            required: [period_start, period_end, limiting_constraint]
+            properties:
+              period_start:
+                $ref: '#/components/schemas/DateTime'
+              period_end:
+                $ref: '#/components/schemas/DateTime'
+              limiting_constraint:
+                type: object
+                required: [id, code]
+                properties:
+                  id:
+                    type: integer
+                    description: '`constraint_types.id`.'
+                  code:
+                    type: string
+        data_sources:
+          type: array
+          description: Empty without a proposal; otherwise one `FORECAST` and one `TIDE` entry. The age is the time since `pulled_at`.
+          items:
+            type: object
+            required: [kind, source, provider_rank, pulled_at, data_stale]
+            properties:
+              kind:
+                type: string
+                enum: [FORECAST, TIDE]
+              source:
+                type: string
+                description: The weather provider, or the label of the tide constituent set.
+              provider_rank:
+                type: string
+                nullable: true
+                enum: [PRIMARY, SECONDARY, MANUAL, null]
+              pulled_at:
+                $ref: '#/components/schemas/DateTime'
+              data_stale:
+                type: boolean
     CustomsApprovalAccepted:
       description: The answer to customs approval (P3-I7).
       allOf:

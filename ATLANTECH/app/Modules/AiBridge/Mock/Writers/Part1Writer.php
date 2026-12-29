@@ -14,7 +14,7 @@ use RuntimeException;
  * request's `requested_eta`, so a request always gets the same windows.
  *
  * `NO_FEASIBLE_WINDOW` stores a proposal with no windows and links it from the run, because `blocked_periods.proposal_id`
- * is mandatory (DEC-07 option 1, recommendation agreed; the decision itself is still open).
+ * is mandatory (DEC-07, Option 1).
  */
 class Part1Writer extends AbstractRunWriter
 {
