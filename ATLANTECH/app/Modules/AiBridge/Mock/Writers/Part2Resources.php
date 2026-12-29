@@ -156,7 +156,7 @@ class Part2Resources
             ->pluck($this->db->raw(match ($kind) {
                 'berth' => 'pc.berth_id',
                 'tug' => 'pc.tugboat_id',
-                'pilot' => 'COALESCE(pc.assigned_user_id, chosen.pilot_user_id)',
+                'pilot' => 'COALESCE(pc.assigned_user_id, chosen.pilot_user_id) as pilot_id',
             }));
 
         $proposed = $this->db->table('recommendation_options as o')

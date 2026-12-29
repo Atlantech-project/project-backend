@@ -386,3 +386,23 @@ it('fails with CONFIGURATION_ERROR when a rationale template is not seeded', fun
     expect($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'error_category' => 'CONFIGURATION_ERROR'])
         ->and(DB::table('recommendations')->count())->toBe(0);
 });
+
+it('keeps the pilot of a confirmed plan out', function () {
+    $held = part2Pilot();
+    $request = part2Request();
+    playPart2([$request]);
+    $option = part2Options($request->id)[0];
+    DB::table('recommendations')->where('id', $option->recommendation_id)->update(['status' => 'CONFIRMED']);
+    $plan = OperationalPlan::factory()->create(['berthing_request_id' => $request->id, 'recommendation_id' => $option->recommendation_id, 'recommendation_option_id' => $option->id]);
+    PlanComponent::factory()->create([
+        'operational_plan_id' => $plan->id, 'component_type' => 'PILOT', 'berth_id' => null,
+        'assigned_user_id' => $held, 'assigned_by' => $this->staff->id, 'assigned_at' => now(),
+        'planned_start' => '2027-03-10 07:00:00', 'planned_end' => '2027-03-10 14:00:00',
+    ]);
+
+    $other = part2Request('Nile Trader');
+    [$runId] = playPart2([$other]);
+
+    expect(solverRunRow($runId)->status)->toBe('OPTIMAL')
+        ->and(part2Options($other->id)[0]->pilot_user_id)->toBeNull();
+});
