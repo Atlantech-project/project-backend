@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-12-27",
+  "syncedAt": "2026-12-29",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -29,7 +29,7 @@
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "927d474a69d2f1c187a7aae076836a2f7b352bac"
+      "sha1": "3eb057c6ee40faaa38b6a72cfb8a9b049a8d4ae2"
     },
     {
       "path": "contracts/api-conventions.md",
@@ -49,7 +49,7 @@
     {
       "path": "contracts/realtime-sse.md",
       "source": "Code Notes/contracts/realtime-sse.md",
-      "sha1": "1216886acfc959f2ab845d652cc3d4148cb6d6c3"
+      "sha1": "8b69ab2316447012033bbeb69d527396b95d8b04"
     },
     {
       "path": "contracts/realtime-mobile.md",
@@ -74,7 +74,7 @@
     {
       "path": "contracts/status-vocabulary.json",
       "source": "Code Notes/contracts/status-vocabulary.json",
-      "sha1": "cb142a77bdd8acc2df141ae1c8f4d0cfee9dc061"
+      "sha1": "dbab130eddf23a1cb160d48a36e7e6fcaaf33fad"
     },
     {
       "path": "contracts/readiness/TEMPLATE.md",

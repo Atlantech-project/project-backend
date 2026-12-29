@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| Version | v1.0 |
+| Version | v1.1 |
 | Status | Approved |
-| Approved by | Marwan (Backend lead), 2026-10-31, without team review |
+| Approved by | v1.1: Marwan (Backend lead), 2026-12-29, Frontend review pending · v1.0: Marwan (Backend lead), 2026-10-31, without team review |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
 | Built by | P3-I4 (endpoint) · P5-N1 (notifications) |
@@ -69,10 +69,19 @@ Every `data` carries `entity`, `id` and `at`. The rest is listed per event.
 | `YARD_RECOMMENDATION_READY` | A yard result is stored (FR-YD-03) | `TERMINAL_OFFICER` | `terminal_recommendation` | `berthing_request_id` |
 | `YARD_RECOMMENDATION_FAILED` | A yard run fails or times out (FR-YD-03) | `TERMINAL_OFFICER` | `terminal_recommendation` | `berthing_request_id` |
 | `DRIFT_ALERT` | Part 3 finds drift | `PORT_GM` | `drift_measurement` | none |
-| `RUN_FAILED` | A Part 1, Part 2 or BAPLIE run fails | `PORT_STAFF` | `berthing_request` | `run_type` (`PART1` · `PART2` · `BAPLIE`) · `error_category` |
+| `RUN_FAILED` | A Part 1, Part 2 or BAPLIE run fails, or a Part 2 solve ends without a recommendation for the request (below) | `PORT_STAFF` | `berthing_request` | `run_type` (`PART1` · `PART2` · `BAPLIE`) · `error_category` (may be null) |
 | `RESYNC` | Section 3 | The reconnecting client | none | Only `at` |
 
 A notification of a domain event produces both events: for example `RECOMMENDATION_READY` refreshes the page, and `NOTIFICATION_CREATED` with `type = RECOMMENDATION_READY` updates the list on P-19.
+
+**The end of a Part 2 solve (v1.1).** A solve covers several requests, and each request gets its own event:
+
+- `RECOMMENDATION_READY` when it has a new recommendation. A FIFO plan is also a recommendation.
+- `RUN_FAILED` with `run_type = PART2` when it has none. `error_category` says which case it is:
+  - `null`: the solve worked and found no feasible plan for this request. It is not a technical failure, so do not show it as one.
+  - Any other value: the run failed (CT-08 list). A failed `PART2` run always has a category.
+
+This meaning of `null` is for `PART2` only. For `PART1` and `BAPLIE` the run always failed, and `null` means that the category is not known.
 
 `type` is any value of `notification_logs.type`. `LICENSE_EXPIRY_WARNING` is deferred with the licence work (DEC-54).
 
@@ -90,4 +99,5 @@ data: {"entity":"berthing_request","id":1550,"recommendation_id":880,"status":"R
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.1 | 2026-12-29 | P4-K1: one event per request at the end of a Part 2 solve; `RUN_FAILED` with `error_category` null for `PART2` means no feasible plan |
 | v1.0 | 2026-10-31 | First version: receivers, event shapes, 1 hour catch-up and `RESYNC` |

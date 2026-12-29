@@ -21,7 +21,7 @@ test('schema.sql carries the header, the full structure and the worker roles, an
         $schema = file_get_contents($output);
 
         expect($schema)
-            ->toStartWith('-- ATLANTECH port database schema (CT-17 v1.0.1).')
+            ->toStartWith('-- ATLANTECH port database schema (CT-17 v1.0.2).')
             ->toContain('-- Last migration: 2026_12_28_100000_create_part2_held_triggers_table')
             ->toContain('CREATE TABLE `yard_runs`')
             ->toContain('CONSTRAINT `chk_br_ports` CHECK')

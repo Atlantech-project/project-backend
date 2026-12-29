@@ -222,7 +222,7 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
 | Between | Backend → Frontend |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
-| Status | Approved v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
+| Status | Approved v1.1 · 2026-12-29 by Marwan (Backend lead), Frontend review pending (P4-K1: `RUN_FAILED` with a null category for Part 2) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
 | Output | `contracts/realtime-sse.md`: the event list and the shape of each event |
 
 **Full text:** [`realtime-sse.md`](realtime-sse.md), which wins over this summary.
@@ -445,7 +445,7 @@ All seven fields are required; no other field is allowed (`additionalProperties:
 | Owner | Backend Team (sending) on the AI Team schema |
 | Reviewers | AI Team |
 | Output | `contracts/ai/c02-part2-solve.schema.json` (payload only) |
-| Status | Approved v1.3 · 2026-12-27 (DEC-02 amendment, INT-B11: `w_part2` replaces the previous version of a re-solved request; AI Team recommendation; decided by the Backend lead, AI Team review pending) · v1.2 · 2026-11-30 (DEC-28 follow-ups G-11 and G-12; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-26 (DEC-15) |
+| Status | Approved v1.3.1 · 2026-12-29 (wording: how the Backend sets the horizon, P4-K1; decided by the Backend lead, AI Team to be informed; no change to the message) · v1.3 · 2026-12-27 (DEC-02 amendment, INT-B11: `w_part2` replaces the previous version of a re-solved request; AI Team recommendation; decided by the Backend lead, AI Team review pending) · v1.2 · 2026-11-30 (DEC-28 follow-ups G-11 and G-12; AI Team approval recorded by the Backend lead, P3-I1) · v1.1 · 2026-10-27 (plural table names, CT-17) · v1.0 2026-10-26 (DEC-15) |
 | Proposed change | 2026-11-20 · AI-051 · add `PILOT_RANK_LIMIT` and `TUG_COUNT` to the STRUCTURAL `binding_constraints` list (minor change: v1.3, or folded into the pending v1.2 draft at the owner's choice) · Reason: B2 removes a request's candidates when no active pilot's rank may take its LOA (`pilot_rank_limits`) or when fewer eligible tugs are in service than AI-054's minimum (DEC-20); CT-13 already names both codes for overrides, but CT-10's closed list for `NO_FEASIBLE_PLAN` does not, so the reason could not be shown to staff · Evidence: `part2/filter/pairing.py` and `part2/filter/option.py`, tests in `tests/unit/part2/filter/` on branch `feature/AI-051-b2-constraint-filter`; CT-13 STRUCTURAL codes for `OVERRIDE` · Impact: AI-058 (writes `solver_runs.result_detail`; its merge waits for this approval), Backend Team (`NO_FEASIBLE_PLAN` display, P5-M1), Frontend Team (reason labels); no schema change (the payload schemas don't enumerate the codes) · Awaiting: Backend Team (owner), AI Team (reviewer) |
 
 The schema describes the **payload only**. `envelope.schema.json` (CT-08) references it with `if job_type = PART2_SOLVE then payload: { $ref: c02-part2-solve.schema.json }`. C-01, C-03 and C-04 follow the same pattern.
@@ -506,6 +506,8 @@ The schema describes the **payload only**. `envelope.schema.json` (CT-08) refere
 - The Backend validates every message against the schema before RPUSH.
 
 **Solve scope (DEC-06, Option 2):** the variable set is the union of `berthing_request_ids` across all entries. Every confirmed plan and every other pending recommendation is fixed and treated as occupied capacity.
+
+**Horizon (v1.3.1, P4-K1).** The Backend sets `solver_runs.horizon_start` to the time it queues the run. `horizon_end` is the latest confirmed `window_end` of the requests in the solve, or `horizon_start` if that is already past, plus 7 days. The 7 days is a Backend setting (`part2_horizon_buffer_days`) and an estimate: the AI Team can ask for another value.
 
 **Replacing the previous version (v1.3, DEC-02 amendment).** `uq_rec_active` allows one current `INITIAL` recommendation per request, so `w_part2` replaces the old one itself, in its result transaction:
 
@@ -1130,7 +1132,7 @@ FastAPI is cancelled (DEC-10):
 | Owner | Backend Team (single owner of migrations) |
 | Reviewers | AI Team |
 | Output | Migrations in `project-backend` · generated `contracts/db/schema.sql` · `contracts/db/table-names.md` |
-| Status | Approved v1.0.1 · 2026-12-27 (wording: DEC-07 is Closed, §7) · v1.0 · 2026-10-27 |
+| Status | Approved v1.0.2 · 2026-12-29 (wording: the Backend's own tables, §3, P4-K1) · v1.0.1 · 2026-12-27 (wording: DEC-07 is Closed, §7) · v1.0 · 2026-10-27 |
 
 **1. Source of truth.** Until the first migration: `PortSync.sql` (DB Edit Sheet applied) + `PortSync_base_ddl_fixes.sql` + Report A + Report B + FCM SQL changes + the additions in point 7. From the first migration PR: the Laravel migrations in `project-backend`. `contracts/db/schema.sql` is always generated; nobody edits it by hand (a mismatch found by the AI Team is raised as `ai-request`).
 
@@ -1147,7 +1149,7 @@ FastAPI is cancelled (DEC-10):
 | Time | Every `datetime` is UTC. Laravel and every worker connection set `time_zone = '+00:00'` (workers: `init_command` on the pool) |
 | Deletes | No `ON DELETE CASCADE` on tables a worker writes; the Backend deletes explicitly |
 
-**3. Laravel framework tables** (`cache`, `jobs`, `failed_jobs`, `sessions`, `personal_access_tokens`, `password_reset_tokens`, `migrations`) are Backend-only; no worker grants. Laravel's default `users` migration is replaced by the port `users` table.
+**3. Laravel framework tables** (`cache`, `jobs`, `failed_jobs`, `sessions`, `personal_access_tokens`, `password_reset_tokens`, `migrations`) are Backend-only; no worker grants. Laravel's default `users` migration is replaced by the port `users` table. Two more tables are Backend-only and not in the 92: `ai_job_dispatches` (P3-I2: the AI jobs to send) and `part2_held_triggers` (P4-K1: the Part 2 triggers that wait for the active solve, CT-10).
 
 **4. Migration layout.** One migration per table, ordered by module so foreign keys point to earlier tables. `…_create_<table>_table.php` / `…_alter_<table>_<change>.php`. After the first release, a `down()` must not drop **or rename** a column or table a worker uses.
 
