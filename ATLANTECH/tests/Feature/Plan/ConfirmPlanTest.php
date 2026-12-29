@@ -18,6 +18,7 @@ use App\Modules\Shared\Support\VersionToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Yaml\Yaml;
 
 /*
  * P4-L1: POST /api/v1/berthing-requests/{id}/recommendation/confirm (FR-PL-01 to FR-PL-03, SM-5, DEC-32, CT-05). The locks are
@@ -309,4 +310,14 @@ it('answers 404 for an unknown request and 422 for a bad body', function () {
         ->assertJsonStructure(['errors' => ['version', 'recommendation_option_id']]);
     confirmPlan($version, $option, ['version' => 'yesterday', 'recommendation_option_id' => 'first'])->assertStatus(422)
         ->assertJsonStructure(['errors' => ['version', 'recommendation_option_id']]);
+});
+
+it('matches the OperationalPlan schema of the OpenAPI file', function () {
+    $version = recommendedRequest($this->staff);
+
+    $body = confirmPlan($version, confirmableOption($version))->assertOk()->json();
+    $schema = Yaml::parseFile(base_path('openapi/port-api.yaml'))['components']['schemas']['OperationalPlan'];
+
+    expect(array_keys($body))->toEqualCanonicalizing($schema['required'])
+        ->and(array_keys($body['components'][0]))->toEqualCanonicalizing($schema['properties']['components']['items']['required']);
 });
