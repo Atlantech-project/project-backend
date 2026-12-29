@@ -54,7 +54,7 @@ class MyChanges
 
         $components = $own->concat($taken)->sortBy([['planned_start', 'asc'], ['id', 'asc']])->values();
         $statuses = ActualStatusUpdate::query()->whereIn('plan_component_id', $components->pluck('id'))
-            ->orderBy('reported_at')->orderBy('id')->get()->keyBy('plan_component_id');
+            ->orderBy('id')->get()->keyBy('plan_component_id');
         $vessels = $this->requests($components);
 
         $tasks = [];

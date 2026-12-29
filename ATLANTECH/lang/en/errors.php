@@ -124,6 +124,8 @@ return [
         'beam_not_below_loa' => 'The beam must be less than the length overall.',
     ],
     'berthing_requests' => [
+        'tasks_open' => 'The departure cannot be recorded: at least one task of this plan is not done.',
+        'yard_open' => 'The departure cannot be recorded: the yard work of this container ship is not finished.',
         'not_editable' => 'A request can be edited only before preliminary approval.',
         'net_tonnage_required' => 'Enter the net tonnage of the vessel before approving the request.',
         'moulded_depth_required' => 'Enter the moulded depth of the vessel before approving the request.',
