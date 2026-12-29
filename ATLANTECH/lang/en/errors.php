@@ -144,6 +144,10 @@ return [
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
         'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
     ],
+    'recommendations' => [
+        'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
+        'regeneration_pending' => 'A new recommendation for this berthing request is already on its way. Wait for its result.',
+    ],
     'sync' => [
         'token' => 'This sync token cannot be read. Fetch again without it.',
         'period_order' => 'The end of the period must be after its start.',
