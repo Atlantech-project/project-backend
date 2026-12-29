@@ -51,14 +51,17 @@ class Part2SolveCompletionHandler implements CompletionHandler
         foreach ($requests as $request) {
             $recommendation = $this->recommendationOf($request, $results[$request->id], $recommendations);
 
-            if ($recommendation === null) {
-                event(new Part2RequestResolved($run->id, $request->id, null, $errorCategory));
-            } elseif ($recommendation->purpose === RecommendationPurpose::DelayReplan) {
-                Log::notice('A DELAY_REPLAN proposal is not handled yet (P5-O7).', $this->logContext($request, $recommendation));
-            } else {
-                $this->auditReplacedVersion($recommendation);
-                $this->resolve($request, $recommendation);
+            if ($recommendation?->purpose === RecommendationPurpose::DelayReplan) {
+                Log::notice('A DELAY_REPLAN proposal is not handled yet (P5-O7).', $this->logContext($run, $request, $recommendation));
+
+                continue;
             }
+
+            if ($recommendation !== null) {
+                $this->auditReplacedVersion($recommendation);
+            }
+
+            $this->resolve($run, $request, $recommendation, $errorCategory);
         }
 
         $this->inbox->sendHeldAfterCommit();
@@ -104,19 +107,28 @@ class Part2SolveCompletionHandler implements CompletionHandler
     }
 
     /**
-     * The status is checked here and not left to `transition()`, which refuses with an exception.
+     * Move a solved request and announce the result. A request that left these two statuses during the solve is not waiting
+     * for one any more (Q6). The status is checked here and not left to `transition()`, which refuses with an exception.
      */
-    private function resolve(BerthingRequest $request, Recommendation $recommendation): void
+    private function resolve(SolverRun $run, BerthingRequest $request, ?Recommendation $recommendation, ?string $errorCategory): void
     {
-        if ($request->status === BerthingRequestStatus::EntryWindowConfirmed) {
-            $this->transitions->transition($request, BerthingRequestStatus::RecommendationGenerated, null, self::ROUTE);
-        } elseif ($request->status !== BerthingRequestStatus::RecommendationGenerated) {
-            Log::warning('A request changed status during its solve; the recommendation is not announced.', $this->logContext($request, $recommendation));
+        if (! in_array($request->status, [BerthingRequestStatus::EntryWindowConfirmed, BerthingRequestStatus::RecommendationGenerated], true)) {
+            Log::warning('The result of a solve is not announced: the request does not wait for one any more.', $this->logContext($run, $request, $recommendation));
 
             return;
         }
 
-        event(new Part2RequestResolved($recommendation->solver_run_id, $request->id, $recommendation->id));
+        if ($recommendation === null) {
+            event(new Part2RequestResolved($run->id, $request->id, null, $errorCategory));
+
+            return;
+        }
+
+        if ($request->status === BerthingRequestStatus::EntryWindowConfirmed) {
+            $this->transitions->transition($request, BerthingRequestStatus::RecommendationGenerated, null, self::ROUTE);
+        }
+
+        event(new Part2RequestResolved($run->id, $request->id, $recommendation->id));
     }
 
     /**
@@ -145,13 +157,13 @@ class Part2SolveCompletionHandler implements CompletionHandler
     /**
      * @return array<string, mixed>
      */
-    private function logContext(BerthingRequest $request, Recommendation $recommendation): array
+    private function logContext(SolverRun $run, BerthingRequest $request, ?Recommendation $recommendation): array
     {
         return [
-            'solver_run_id' => $recommendation->solver_run_id,
+            'solver_run_id' => $run->id,
             'berthing_request_id' => $request->id,
             'status' => $request->status->value,
-            'recommendation_id' => $recommendation->id,
+            'recommendation_id' => $recommendation?->id,
         ];
     }
 }

@@ -150,6 +150,19 @@ it('leaves a request that changed status during the solve and still handles the 
     Log::shouldHaveReceived('warning')->once();
 })->with(['window reopened' => S::CustomsApproved, 'cancelled' => S::Cancelled, 'plan confirmed' => S::PlanConfirmed]);
 
+it('announces nothing for a request without a plan that changed status during the solve', function (S $status, SolverRunStatus $end, string $outcome) {
+    [$moved, $waiting] = [solvedRequest($status), solvedRequest()];
+    $run = sentRun([$moved, $waiting]);
+    finishRun($run, $end, $outcome, []);
+    Log::spy();
+
+    expect(pollSolve($run))->toBe(RoutingResult::Handled)
+        ->and($moved->fresh()->status)->toBe($status)
+        ->and(array_column($this->resolved, 0))->toBe([$waiting->id]);
+    Log::shouldHaveReceived('warning')->once();
+})->with(['window reopened' => S::CustomsApproved, 'cancelled' => S::Cancelled, 'plan confirmed' => S::PlanConfirmed])
+    ->with(['no plan' => [SolverRunStatus::Infeasible, 'NO_FEASIBLE_PLAN'], 'failure' => [SolverRunStatus::Error, 'GENERATION_FAILED']]);
+
 it('moves only the solved requests of a partial solve and announces the others without a category', function () {
     [$solved, $unsolved, $unlisted] = [solvedRequest(), solvedRequest(), solvedRequest()];
     $run = sentRun([$solved, $unsolved, $unlisted]);
