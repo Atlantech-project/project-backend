@@ -4,8 +4,10 @@ namespace App\Modules\Recommendation;
 
 use App\Modules\AiBridge\Events\AiResultHandled;
 use App\Modules\AiBridge\Events\AiRunFailed;
+use App\Modules\Baplie\Events\BaplieFileActivated;
 use App\Modules\Recommendation\Listeners\PublishEntryWindowReady;
 use App\Modules\Recommendation\Listeners\PublishPart1RunFailed;
+use App\Modules\Recommendation\Listeners\SubmitSolveOnBaplieActivated;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -18,5 +20,6 @@ class RecommendationServiceProvider extends ServiceProvider
     {
         Event::listen(AiResultHandled::class, PublishEntryWindowReady::class);
         Event::listen(AiRunFailed::class, PublishPart1RunFailed::class);
+        Event::listen(BaplieFileActivated::class, SubmitSolveOnBaplieActivated::class);
     }
 }
