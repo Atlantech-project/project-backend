@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | v1.1 |
+| Version | v1.1.1 |
 | Status | Approved |
 | Approved by | v1.1: Marwan (Backend lead), 2026-12-27, without team review · v1.0: Marwan, 2026-10-31, without team review |
 | Owner | Backend Team |
@@ -57,7 +57,7 @@ Each row is one C-06 result (CT-14).
 | | `VIOLATIONS` | DONE | `VIOLATIONS` | No rows; broken constraints in `validation_result` |
 | | `NO_RESPONSE` | None | None | Nothing, so the Backend's "validation unavailable" case runs (CT-13) |
 
-**Regeneration:** when a `queue:part2` scenario writes a recommendation for a request that already has a current one, the mock first sets that one to `REPLACED` in the same transaction, as the real worker does (CT-10 v1.3). Scenarios that write none leave it current. Built with P4-K3; until then a regeneration on the mock fails on `uq_rec_active`.
+**Regeneration:** when a `queue:part2` scenario writes a recommendation for a request that already has a current one, the mock first sets that one to `REPLACED` in the same transaction, as the real worker does (CT-10 v1.3). Scenarios that write none leave it current. When the current one is `CONFIRMED`, the whole solve is rolled back and the run ends FAILED / `PRECONDITION_FAILED`. Built with P4-K3.
 
 **Drift:** Part 3 has no queue. To test `DRIFT_ALERT`, seed a `drift_measurements` row above its threshold; the poller handles it (CT-14).
 
@@ -65,5 +65,6 @@ Each row is one C-06 result (CT-14).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.1.1 | 2026-12-29 | The mock now replaces the previous version (built with P4-K3). Wording only |
 | v1.1 | 2026-12-27 | `NO_FEASIBLE_WINDOW` stores a proposal with no windows (DEC-07). A Part 2 regeneration replaces the previous version (DEC-02 amendment, INT-B11) |
 | v1.0 | 2026-10-31 | First version: scenario precedence and every outcome of CT-10 to CT-13 |

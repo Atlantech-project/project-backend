@@ -5,6 +5,7 @@ namespace App\Modules\AiBridge\Mock\Writers;
 use App\Modules\AiBridge\Enums\AiJobType;
 use App\Modules\AiBridge\Mock\MockJob;
 use App\Modules\AiBridge\Mock\MockOutcome;
+use App\Modules\AiBridge\Mock\MockRunFailed;
 use Carbon\CarbonImmutable;
 
 /**
@@ -13,8 +14,10 @@ use Carbon\CarbonImmutable;
  *
  * An AI recommendation has up to `solver_options_per_request` options, one hour apart inside the confirmed window; a FIFO
  * one has a single option. Templates follow the INT-Q4 rule of the real worker. Like the real worker, the run fails
- * before any write when a template is not seeded (`CONFIGURATION_ERROR`) or a request already has a current version
- * (`PRECONDITION_FAILED`, INT-B11).
+ * before any write when a template is not seeded (`CONFIGURATION_ERROR`).
+ *
+ * A new `INITIAL` version replaces the current one of its request in the same transaction. When that one is confirmed, the
+ * whole solve is rolled back (`PRECONDITION_FAILED`, CT-10 v1.3). A request that is not solved keeps its version.
  *
  * A request can be solved only when the mock finds what the row needs: the confirmed entry window of the request (its
  * `entry_window_proposal_id`) and an ACTIVE berth of the requested terminal. A request without them is
@@ -64,10 +67,6 @@ class Part2Writer extends AbstractRunWriter
         $source = $scenario === 'FIFO_FALLBACK' ? 'FIFO' : 'AI';
         $replanned = $this->replannedIds($job);
 
-        if ($this->hasCurrentVersion(array_values(array_diff($wanted, $replanned)))) {
-            return $this->fail($job, 'PRECONDITION_FAILED', 'A request already has a current recommendation (INT-B11)');
-        }
-
         $templates = $this->db()->table('rationale_templates')->whereIn('code', self::TEMPLATES)->where('is_active', true)
             ->get(['id', 'code', 'template_text'])->keyBy('code')->all();
         $terms = $this->db()->table('objective_terms')->whereIn('code', self::TERMS)->pluck('id', 'code')->all();
@@ -91,6 +90,11 @@ class Part2Writer extends AbstractRunWriter
 
             $purpose = in_array($requestId, $replanned, true) ? 'DELAY_REPLAN' : 'INITIAL';
             $options = $this->options($resources, $plan, $source, $purpose);
+
+            if ($purpose === 'INITIAL') {
+                $this->replaceCurrentVersion($requestId);
+            }
+
             $recommendationId = $this->recommendation($job, $requestId, $plan, $source, $purpose);
             $this->writeOptions($recommendationId, $plan, $options, $source, $templates, $terms);
             $requests[] = [
@@ -129,8 +133,12 @@ class Part2Writer extends AbstractRunWriter
             : MockOutcome::done($outcome);
     }
 
-    public function fail(MockJob $job, string $errorCategory, string $message = 'Mock worker failed on purpose'): MockOutcome
+    public function fail(MockJob $job, string $errorCategory, ?string $message = null): MockOutcome
     {
+        $message ??= $errorCategory === 'PRECONDITION_FAILED'
+            ? 'The current recommendation of a request can no longer be replaced'
+            : 'Mock worker failed on purpose';
+
         $this->finishRun($job, [
             'status' => 'ERROR',
             'result_detail' => json_encode([
@@ -176,12 +184,26 @@ class Part2Writer extends AbstractRunWriter
     }
 
     /**
-     * @param  list<int>  $requestIds
+     * The guarded update of CT-10 v1.3. A `CONFIRMED` version is read as current and never replaced, also when the plan was
+     * confirmed after the read: the update sees the latest status.
+     *
+     * @throws MockRunFailed
      */
-    private function hasCurrentVersion(array $requestIds): bool
+    private function replaceCurrentVersion(int $requestId): void
     {
-        return $this->db()->table('recommendations')->whereIn('berthing_request_id', $requestIds)->where('purpose', 'INITIAL')
-            ->whereIn('status', ['PENDING_REVIEW', 'MODIFIED_BY_STAFF', 'CONFIRMED'])->exists();
+        $previousId = $this->db()->table('recommendations')->where('berthing_request_id', $requestId)->where('purpose', 'INITIAL')
+            ->whereIn('status', ['PENDING_REVIEW', 'MODIFIED_BY_STAFF', 'CONFIRMED'])->value('id');
+
+        if ($previousId === null) {
+            return;
+        }
+
+        $replaced = $this->db()->table('recommendations')->where('id', $previousId)
+            ->whereIn('status', ['PENDING_REVIEW', 'MODIFIED_BY_STAFF'])->update(['status' => 'REPLACED']);
+
+        if ($replaced === 0) {
+            throw MockRunFailed::versionNotReplaceable($requestId, (int) $previousId);
+        }
     }
 
     /**
