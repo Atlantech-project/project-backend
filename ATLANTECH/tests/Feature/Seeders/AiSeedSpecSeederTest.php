@@ -76,3 +76,14 @@ it('accepts empty sections', function () {
 
     expect(ConstraintType::query()->count())->toBe($before);
 });
+
+it('seeds the published BERTH templates once, with the newest BERTH_FIFO text active', function () {
+    $this->seed(AiSeedSpecSeeder::class);
+    $this->seed(AiSeedSpecSeeder::class);
+
+    $templates = RationaleTemplate::query()->where('code', 'like', 'BERTH\_%')->get();
+
+    expect($templates)->toHaveCount(7)
+        ->and($templates->where('is_active', true)->pluck('code')->sort()->values()->all())->toBe(['BERTH_ALT_RESOURCES', 'BERTH_ALT_WAIT', 'BERTH_BEST_NO_WAIT', 'BERTH_BEST_WAIT', 'BERTH_FIFO', 'BERTH_REPLAN'])
+        ->and($templates->where('code', 'BERTH_FIFO')->where('is_active', true)->sole()->version)->toBe(2);
+});

@@ -110,9 +110,9 @@ test('every contract table has a model', function () {
         file_get_contents(base_path('docs/reference/contracts/db/table-names.md')),
         $matches,
     );
-    // The P3-I2 outbox and the P4-K1 held triggers are Backend-only tables outside the CT-17 list, like the framework tables.
+    // The P3-I2 outbox, the P4-K1 held triggers, the P5-O1 task labels and the P5-O2 event log are Backend-only tables outside the CT-17 list, like the framework tables.
     $modelled = collect(domainModels())->map(fn (string $class) => (new $class)->getTable())
-        ->reject(fn (string $table): bool => in_array($table, ['ai_job_dispatches', 'part2_held_triggers'], true));
+        ->reject(fn (string $table): bool => in_array($table, ['ai_job_dispatches', 'part2_held_triggers', 'task_labels', 'sync_event_logs'], true));
 
     expect($matches[1])->toHaveCount(92)
         ->and(array_values(array_diff($matches[1], $modelled->all())))->toBe([])

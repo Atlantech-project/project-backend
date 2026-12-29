@@ -16,3 +16,6 @@ Schedule::command('ai:poll-results')->everyThirtySeconds()->withoutOverlapping(5
 
 // P4-K1. The safety net of the Part 2 trigger inbox: triggers whose send after the commit failed (CT-10).
 Schedule::command('ai:send-held-triggers')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();
+
+// P5-O2 (DEC-63). Sync event log rows are kept 12 months.
+Schedule::command('sync:purge-events')->daily()->onOneServer();

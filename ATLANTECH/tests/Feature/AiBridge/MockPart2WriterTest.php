@@ -11,17 +11,25 @@ use App\Modules\AiBridge\Testing\FakeAiJobPublisher;
 use App\Modules\Berthing\Enums\BerthingRequestStatus as S;
 use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\MasterData\Models\Berth;
+use App\Modules\MasterData\Models\PilotProfile;
 use App\Modules\MasterData\Models\PortSetting;
+use App\Modules\MasterData\Models\PortShift;
 use App\Modules\MasterData\Models\Terminal;
+use App\Modules\MasterData\Models\Tugboat;
+use App\Modules\MasterData\Models\TugMasterProfile;
 use App\Modules\MasterData\Models\Vessel;
+use App\Modules\Plan\Models\OperationalPlan;
+use App\Modules\Plan\Models\PlanComponent;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\FeasibleWindow;
 use App\Modules\Recommendation\Services\SolverRunQueue;
+use Database\Seeders\AiSeedSpecSeeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /*
- * P3-I6: the Part 2 mock (`queue:part2`, CT-19 §3, CT-10): recommendations, one option per solved request and the
- * `result_detail` of the run.
+ * P3-I6: the Part 2 mock (`queue:part2`, CT-19 §3, CT-10): recommendations with their options, tugs, pilot and
+ * rationale, and the `result_detail` of the run.
  */
 
 beforeEach(function () {
@@ -36,6 +44,7 @@ beforeEach(function () {
     DB::table('berth_terminals')->insert(['berth_id' => $berth->id, 'terminal_id' => $this->terminal->id]);
     $this->berth = $berth;
     PortSetting::query()->updateOrCreate(['setting_key' => 'solver_version'], ['setting_value' => 'cp-sat-9', 'value_type' => 'STRING']);
+    test()->seed(AiSeedSpecSeeder::class);
 });
 
 afterEach(function () {
@@ -101,7 +110,7 @@ it('plays SOLVED with a recommendation and an option for every request', functio
         ->and($run->finished_at)->not->toBeNull()
         ->and($run->solver_version)->toBe('cp-sat-9')
         ->and(DB::table('recommendations')->where('solver_run_id', $runId)->count())->toBe(2)
-        ->and(DB::table('recommendation_options')->count())->toBe(2)
+        ->and(DB::table('recommendation_options')->where('option_rank', 1)->count())->toBe(2)
         ->and(DB::table('recommendation_options')->value('berth_id'))->toBe($this->berth->id)
         ->and(DB::table('recommendation_options')->value('planned_start'))->toBe('2027-03-10 08:00:00')
         ->and($detail['outcome'])->toBe('SOLVED')
@@ -178,4 +187,222 @@ it('cannot solve a request when its terminal has no ACTIVE berth, and says why',
     [$runId] = playPart2([part2Request()]);
 
     expect(json_decode(solverRunRow($runId)->result_detail, true)['requests'][0]['binding_constraints'][0]['constraint_type_code'])->toBe('BERTH_UNAVAILABLE');
+});
+
+/**
+ * A tug with its master, and a pilot, on a shift that covers the whole of 2027-03-10.
+ */
+function part2Shift(): PortShift
+{
+    return PortShift::query()->firstWhere('code', 'ALLDAY')
+        ?? PortShift::factory()->create(['code' => 'ALLDAY', 'start_time' => '00:00:00', 'end_time' => '23:59:00']);
+}
+
+function part2Tug(float $pull = 55, string $status = 'AVAILABLE', bool $onShift = true): int
+{
+    $tug = Tugboat::factory()->create(['tug_power' => $pull, 'status' => $status]);
+    $master = makeUserWithRole(Role::TugMaster);
+    TugMasterProfile::factory()->create(['user_id' => $master->id, 'assigned_tugboat_id' => $tug->id]);
+
+    if ($onShift) {
+        DB::table('tug_master_schedules')->insert(['tug_master_user_id' => $master->id, 'shift_date' => '2027-03-10', 'port_shift_id' => part2Shift()->id, 'created_by' => test()->staff->id]);
+    }
+
+    return $tug->id;
+}
+
+function part2Pilot(bool $onShift = true): int
+{
+    $pilot = makeUserWithRole(Role::MarinePilot);
+    PilotProfile::factory()->create(['user_id' => $pilot->id]);
+
+    if ($onShift) {
+        DB::table('pilot_schedules')->insert(['pilot_user_id' => $pilot->id, 'shift_date' => '2027-03-10', 'port_shift_id' => part2Shift()->id, 'created_by' => test()->staff->id]);
+    }
+
+    return $pilot->id;
+}
+
+function part2Options(int $requestId): Collection
+{
+    return DB::table('recommendation_options as o')->join('recommendations as r', 'r.id', '=', 'o.recommendation_id')
+        ->where('r.berthing_request_id', $requestId)->orderBy('o.option_rank')->get(['o.*', 'r.source', 'r.purpose', 'r.status']);
+}
+
+function part2TugIds(int $optionId): array
+{
+    return DB::table('recommendation_option_tugs')->where('option_id', $optionId)->orderBy('tugboat_id')->pluck('tugboat_id')->all();
+}
+
+function part2TemplateCode(object $option): string
+{
+    return DB::table('rationale_templates')->where('id', $option->rationale_template_id)->value('code');
+}
+
+function part2Vessel(BerthingRequest $request, float $loa): BerthingRequest
+{
+    DB::table('vessels')->where('id', $request->vessel_id)->update(['loa' => $loa]);
+
+    return $request;
+}
+
+it('writes three ranked options an hour apart, with tugs, a pilot, a rationale and factors', function () {
+    $tugs = [part2Tug(), part2Tug(), part2Tug()];
+    $pilot = part2Pilot();
+    $request = part2Vessel(part2Request(), 200);
+
+    playPart2([$request]);
+
+    $options = part2Options($request->id);
+    $best = $options[0];
+
+    expect($options->pluck('option_rank')->all())->toBe([1, 2, 3])
+        ->and($options->pluck('planned_start')->all())->toBe(['2027-03-10 08:00:00', '2027-03-10 09:00:00', '2027-03-10 10:00:00'])
+        ->and($options->pluck('pilot_user_id')->unique()->all())->toBe([$pilot])
+        ->and($best->pilot_end)->toBe('2027-03-10 10:00:00')
+        ->and(part2TugIds($best->id))->toBe([$tugs[0], $tugs[1]])
+        ->and(part2TugIds($options[2]->id))->toBe($tugs)
+        ->and($options->map(fn (object $option): string => part2TemplateCode($option))->all())->toBe(['BERTH_BEST_NO_WAIT', 'BERTH_ALT_WAIT', 'BERTH_ALT_RESOURCES'])
+        ->and(json_decode($best->rationale_params, true))->toBe(['etb' => '2027-03-10T08:00:00Z', 'berth' => $this->berth->code, 'vessel' => 'MSC Aurora'])
+        ->and(json_decode($options[2]->rationale_params, true))->toMatchArray(['tug_count' => 3, 'waiting_minutes' => 120]);
+
+    $factors = DB::table('recommendation_rationale_factors as f')->join('objective_terms as t', 't.id', '=', 'f.objective_term_id')
+        ->where('f.option_id', $options[2]->id)->orderBy('f.display_order')->get(['t.code', 'f.factor_value']);
+
+    expect($factors->pluck('code')->all())->toBe(['WAITING_TIME', 'RESOURCE_COST'])
+        ->and((float) $options[2]->objective_score)->toBe((float) $factors->sum('factor_value'));
+});
+
+it('writes as many options as the port setting asks for', function () {
+    PortSetting::query()->updateOrCreate(['setting_key' => 'solver_options_per_request'], ['setting_value' => '1', 'value_type' => 'INT']);
+    $request = part2Request();
+
+    [$runId] = playPart2([$request]);
+
+    expect(part2Options($request->id))->toHaveCount(1)
+        ->and(json_decode(solverRunRow($runId)->result_detail, true)['requests'][0]['options_count'])->toBe(1);
+});
+
+it('gives a FIFO plan one option, explained by BERTH_FIFO with no factors', function () {
+    $request = part2Request('MSC Aurora [MOCK:FIFO_FALLBACK]');
+
+    playPart2([$request]);
+
+    $options = part2Options($request->id);
+
+    expect($options)->toHaveCount(1)
+        ->and(part2TemplateCode($options[0]))->toBe('BERTH_FIFO')
+        ->and($options[0]->objective_score)->toBeNull()
+        ->and(DB::table('recommendation_rationale_factors')->count())->toBe(0);
+});
+
+it('uses only tugs and pilots that are on shift, in service and strong enough', function () {
+    part2Tug(status: 'MAINTENANCE');
+    part2Tug(onShift: false);
+    part2Tug(pull: 5);
+    part2Pilot(onShift: false);
+    $usable = part2Tug();
+    $request = part2Vessel(part2Request(), 200);
+
+    playPart2([$request]);
+
+    $best = part2Options($request->id)[0];
+
+    expect(part2TugIds($best->id))->toBe([$usable])
+        ->and($best->pilot_user_id)->toBeNull()
+        ->and($best->pilot_start)->toBeNull();
+});
+
+it('does not give two requests of one solve, or of a later one, the same tug or pilot at the same time', function () {
+    part2Tug();
+    part2Pilot();
+    $first = part2Request();
+    $second = part2Request('Nile Trader');
+
+    playPart2([$first, $second]);
+    $third = part2Request('Delta Hope');
+    playPart2([$third]);
+
+    expect(part2TugIds(part2Options($first->id)[0]->id))->toHaveCount(1)
+        ->and(part2Options($first->id)[0]->pilot_user_id)->not->toBeNull()
+        ->and(part2TugIds(part2Options($second->id)[0]->id))->toBe([])
+        ->and(part2Options($second->id)[0]->pilot_user_id)->toBeNull()
+        ->and(part2TugIds(part2Options($third->id)[0]->id))->toBe([])
+        ->and(part2Options($third->id)[0]->pilot_user_id)->toBeNull();
+});
+
+it('prefers a berth that no pending recommendation holds at that time', function () {
+    $free = Berth::factory()->create(['status' => 'ACTIVE']);
+    DB::table('berth_terminals')->insert(['berth_id' => $free->id, 'terminal_id' => $this->terminal->id]);
+    $first = part2Request();
+    playPart2([$first]);
+    $second = part2Request('Nile Trader');
+
+    playPart2([$second]);
+
+    expect(part2Options($second->id)[0]->berth_id)->not->toBe(part2Options($first->id)[0]->berth_id);
+});
+
+it('keeps a tug of a confirmed plan out, and writes a delay re-plan next to that plan', function () {
+    $held = part2Tug();
+    $free = part2Tug();
+    $request = part2Request();
+    playPart2([$request]);
+    $option = part2Options($request->id)[0];
+    DB::table('recommendations')->where('id', $option->recommendation_id)->update(['status' => 'CONFIRMED']);
+    $plan = OperationalPlan::factory()->create(['berthing_request_id' => $request->id, 'recommendation_id' => $option->recommendation_id, 'recommendation_option_id' => $option->id]);
+    PlanComponent::factory()->create(['operational_plan_id' => $plan->id, 'component_type' => 'TUG', 'berth_id' => null, 'tugboat_id' => $held, 'planned_start' => '2027-03-10 07:00:00', 'planned_end' => '2027-03-10 14:00:00']);
+
+    $other = part2Request('Nile Trader');
+    playPart2([$other]);
+    expect(part2TugIds(part2Options($other->id)[0]->id))->toBe([$free]);
+
+    $run = DB::transaction(fn () => app(SolverRunQueue::class)->queue([Part2Trigger::replan($request->id, $plan->id)], now(), now()->addDays(3)));
+    app(MockWorker::class)->process('queue:part2', json_encode(collect(app(AiJobPublisher::class)->published(AiJobType::Part2Solve))->last()));
+
+    $replan = part2Options($request->id)->where('purpose', 'DELAY_REPLAN')->values();
+
+    expect(solverRunRow($run->id)->status)->toBe('OPTIMAL')
+        ->and($replan)->not->toBeEmpty()
+        ->and(part2TemplateCode($replan[0]))->toBe('BERTH_REPLAN');
+});
+
+it('refuses to solve a request that already has a current recommendation, like the real worker', function () {
+    $request = part2Request();
+    playPart2([$request]);
+
+    [$runId] = playPart2([$request]);
+
+    expect(solverRunRow($runId)->status)->toBe('ERROR')
+        ->and($this->completions->sent()[1])->toMatchArray(['status' => 'FAILED', 'outcome' => 'GENERATION_FAILED', 'error_category' => 'PRECONDITION_FAILED'])
+        ->and(DB::table('recommendations')->count())->toBe(1);
+});
+
+it('fails with CONFIGURATION_ERROR when a rationale template is not seeded', function () {
+    DB::table('rationale_templates')->where('code', 'BERTH_BEST_WAIT')->update(['is_active' => false]);
+
+    playPart2([part2Request()]);
+
+    expect($this->completions->sent()[0])->toMatchArray(['status' => 'FAILED', 'error_category' => 'CONFIGURATION_ERROR'])
+        ->and(DB::table('recommendations')->count())->toBe(0);
+});
+
+it('keeps the pilot of a confirmed plan out', function () {
+    $held = part2Pilot();
+    $request = part2Request();
+    playPart2([$request]);
+    $option = part2Options($request->id)[0];
+    DB::table('recommendations')->where('id', $option->recommendation_id)->update(['status' => 'CONFIRMED']);
+    $plan = OperationalPlan::factory()->create(['berthing_request_id' => $request->id, 'recommendation_id' => $option->recommendation_id, 'recommendation_option_id' => $option->id]);
+    PlanComponent::factory()->create([
+        'operational_plan_id' => $plan->id, 'component_type' => 'PILOT', 'berth_id' => null,
+        'assigned_user_id' => $held, 'assigned_by' => $this->staff->id, 'assigned_at' => now(),
+        'planned_start' => '2027-03-10 07:00:00', 'planned_end' => '2027-03-10 14:00:00',
+    ]);
+
+    $other = part2Request('Nile Trader');
+    [$runId] = playPart2([$other]);
+
+    expect(solverRunRow($runId)->status)->toBe('OPTIMAL')
+        ->and(part2Options($other->id)[0]->pilot_user_id)->toBeNull();
 });

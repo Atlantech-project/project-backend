@@ -124,6 +124,8 @@ return [
         'beam_not_below_loa' => 'The beam must be less than the length overall.',
     ],
     'berthing_requests' => [
+        'tasks_open' => 'The departure cannot be recorded: at least one task of this plan is not done.',
+        'yard_open' => 'The departure cannot be recorded: the yard work of this container ship is not finished.',
         'not_editable' => 'A request can be edited only before preliminary approval.',
         'net_tonnage_required' => 'Enter the net tonnage of the vessel before approving the request.',
         'moulded_depth_required' => 'Enter the moulded depth of the vessel before approving the request.',
@@ -141,6 +143,11 @@ return [
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
         'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
+    ],
+    'sync' => [
+        'token' => 'This sync token cannot be read. Fetch again without it.',
+        'period_order' => 'The end of the period must be after its start.',
+        'period_length' => 'The period cannot be longer than :days days.',
     ],
     'baplie_files' => [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',
