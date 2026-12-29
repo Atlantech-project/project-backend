@@ -152,6 +152,7 @@ return [
         'option_not_in_version' => 'The chosen option does not belong to the current recommendation.',
         'option_incomplete' => 'This option has no pilot, so it cannot be confirmed. Choose another option or request a new recommendation.',
         'option_expired' => 'The start time of this option has passed. Choose another option or request a new recommendation.',
+        'regeneration_pending' => 'A new recommendation for this berthing request is already on its way. Wait for its result.',
     ],
     'sync' => [
         'token' => 'This sync token cannot be read. Fetch again without it.',

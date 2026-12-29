@@ -204,6 +204,19 @@ it('refuses a request that does not wait for a confirmation', function (Berthing
     expectNothingBooked($version, 'CONFLICT', str($key)->afterLast('.')->toString());
 })->with(array_filter(BerthingRequestStatus::cases(), fn (BerthingRequestStatus $status): bool => $status !== BerthingRequestStatus::RecommendationGenerated));
 
+it('answers a stale version before a confirmed plan, and a request without any version (FR-GL-01)', function () {
+    $version = recommendedRequest($this->staff);
+    $option = confirmableOption($version);
+    confirmPlan($version, $option)->assertOk();
+
+    // The confirmation changed the version, so a colleague who still shows the old one is told to reload.
+    confirmPlan($version, $option)->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT')->assertJsonPath('current.id', $version->id);
+
+    $unsolved = BerthingRequest::factory()->create();
+    $this->postJson("/api/v1/berthing-requests/{$unsolved->id}/recommendation/confirm", ['version' => VersionToken::of($version), 'recommendation_option_id' => $option->id])
+        ->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT')->assertJsonPath('current', ['id' => null, 'version' => null]);
+});
+
 it('refuses an option without a pilot, and one whose start has passed', function () {
     $version = recommendedRequest($this->staff);
 

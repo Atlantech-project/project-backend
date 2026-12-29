@@ -39,7 +39,7 @@
     {
       "path": "contracts/error-codes.md",
       "source": "Code Notes/contracts/error-codes.md",
-      "sha1": "04492e8f725366a8627929258a5111cd75123b91"
+      "sha1": "61efea3aa2cb8168eca471520f167a328625cd69"
     },
     {
       "path": "contracts/auth-web.md",
@@ -64,7 +64,7 @@
     {
       "path": "contracts/mock-workers.md",
       "source": "Code Notes/contracts/mock-workers.md",
-      "sha1": "a1fdc3b243e66d1e0b46382be3fa704cc226e294"
+      "sha1": "eba38daa5d61a7f22b3f209e3a2f3acaa31c9567"
     },
     {
       "path": "contracts/reference-seed.json",

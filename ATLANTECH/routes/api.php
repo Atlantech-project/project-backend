@@ -48,6 +48,7 @@ use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
 use App\Modules\Recommendation\Http\Controllers\RecommendationController;
+use App\Modules\Recommendation\Http\Controllers\RegenerateRecommendationController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
 use App\Modules\Yard\Http\Controllers\YardBlockController;
@@ -203,6 +204,7 @@ Route::middleware('port.api')->group(function () {
     Route::get('berthing-requests/{berthingRequest}/part1-result', Part1ResultController::class)->middleware('ability:entry-window.decide')->name('berthing-requests.part1-result');
     Route::get('berthing-requests/{berthingRequest}/recommendation', RecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation');
     Route::post('berthing-requests/{berthingRequest}/recommendation/confirm', ConfirmPlanController::class)->middleware('ability:plans.confirm')->name('berthing-requests.recommendation.confirm');
+    Route::post('berthing-requests/{berthingRequest}/recommendation/regenerate', RegenerateRecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation.regenerate');
     Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {

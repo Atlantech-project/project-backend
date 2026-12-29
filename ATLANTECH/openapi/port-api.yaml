@@ -5798,7 +5798,7 @@ paths:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/Problem'
-                  - $ref: '#/components/schemas/VersionConflictProblem'
+                  - $ref: '#/components/schemas/RecommendationVersionConflictProblem'
                   - $ref: '#/components/schemas/ResourceUnavailableProblem'
         '419':
           $ref: '#/components/responses/SessionExpired'
@@ -5810,6 +5810,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationProblem'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/recommendation/regenerate:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestRecommendationRegenerate
+      summary: Ask for a new recommendation before the plan is confirmed
+      description: >-
+        Port Authority Staff only (`recommendations.review`), FR-RC-15. Allowed while the request is
+        `RECOMMENDATION_GENERATED` or `ENTRY_WINDOW_CONFIRMED`. The answer is 202 with no run id: the solve is sent after
+        the commit, or later while another one is active, and its result arrives by SSE (`RECOMMENDATION_READY` or
+        `RUN_FAILED`). Until then the earlier version stays current; it becomes `REPLACED` only when a new version is
+        written, and stays current when the solve fails or finds no plan. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegenerateRecommendationRequest'
+      responses:
+        '202':
+          description: The request for a new recommendation is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationRegenerationAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 CONFLICT, by `message_key`: `errors.recommendations.plan_confirmed` (cancel the plan or use a delay
+            re-plan), `errors.berthing_requests.illegal_transition` (any other status) or
+            `errors.recommendations.regeneration_pending` (a solve for this request is already waiting or running). Or 409
+            VERSION_CONFLICT when `version` is not the current recommendation's.
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/RecommendationVersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/baplie-files/{baplieFile}/withdraw:
@@ -8027,6 +8086,44 @@ components:
               reservation_state:
                 type: string
                 enum: [RESERVED, RELEASED, CONSUMED]
+    RegenerateRecommendationRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          nullable: true
+          description: The `version` of the recommendation last read, not of the berthing request. Null when the request has no recommendation yet.
+        context_note:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Kept in the logs of the solve only. It does not change the result.
+    RecommendationRegenerationAccepted:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+          enum: [true]
+    RecommendationVersionConflictProblem:
+      description: 409 VERSION_CONFLICT; `current` is the current recommendation, with nulls when the request has none.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [current]
+          properties:
+            current:
+              type: object
+              required: [id, version]
+              properties:
+                id:
+                  type: integer
+                  nullable: true
+                version:
+                  type: string
+                  format: date-time
+                  nullable: true
     Recommendation:
       description: One recommendation version of a berthing request with the latest solve (P4-K2, CT-20).
       type: object

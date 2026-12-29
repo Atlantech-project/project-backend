@@ -73,9 +73,11 @@ class PlanConfirmation
         try {
             return DB::transaction(function () use ($request, $version, $option, $actor, $route): OperationalPlan {
                 $locked = $this->lock($request, $option);
-                $this->assertAwaitsConfirmation($locked);
 
+                // The version before the business rules (FR-GL-01).
                 $recommendation = $this->currentVersion($locked, $version);
+                $this->assertAwaitsConfirmation($locked);
+                $this->assertConfirmable($recommendation);
                 $this->assertReviewed($recommendation, $actor);
                 $option = $this->confirmableOption($option, $recommendation);
                 $this->assertResourcesAvailable($option, $locked);
@@ -113,9 +115,6 @@ class PlanConfirmation
         return $locked;
     }
 
-    /**
-     * Before the version check, so a request that already has a plan always gets its own message.
-     */
     private function assertAwaitsConfirmation(BerthingRequest $request): void
     {
         if ($request->status === BerthingRequestStatus::PlanConfirmed) {
@@ -128,22 +127,28 @@ class PlanConfirmation
     }
 
     /**
-     * The current version by the shared rule of P4-K2. That rule falls back to the newest version when none can be acted on,
-     * so the state is checked too. A `DELAY_REPLAN` proposal has its own confirmation (FR-PL-09).
+     * The version the GET shows as current (the shared rule of P4-K2) must be the one the user is looking at.
      */
     private function currentVersion(BerthingRequest $request, string $version): Recommendation
     {
         $current = $this->recommendations->current($this->recommendations->versions($request))
-            ?? throw ApiProblemException::conflict('errors.recommendations.not_confirmable');
+            ?? throw ApiProblemException::versionConflict(['id' => null, 'version' => null]);
 
         VersionToken::assertCurrent($current, $version);
 
-        if ($current->purpose !== RecommendationPurpose::Initial
-            || ! in_array($current->status, [RecommendationStatus::PendingReview, RecommendationStatus::ModifiedByStaff], true)) {
+        return $current;
+    }
+
+    /**
+     * The shared rule falls back to the newest version when none can be acted on, so its state is checked too. A
+     * `DELAY_REPLAN` proposal has its own confirmation (FR-PL-09).
+     */
+    private function assertConfirmable(Recommendation $recommendation): void
+    {
+        if ($recommendation->purpose !== RecommendationPurpose::Initial
+            || ! in_array($recommendation->status, [RecommendationStatus::PendingReview, RecommendationStatus::ModifiedByStaff], true)) {
             throw ApiProblemException::conflict('errors.recommendations.not_confirmable');
         }
-
-        return $current;
     }
 
     /**

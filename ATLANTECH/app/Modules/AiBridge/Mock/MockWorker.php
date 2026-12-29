@@ -129,23 +129,27 @@ class MockWorker
             Log::info('A mock worker rolled back: '.$exception->getMessage());
 
             return MockWorkResult::Abandoned;
+        } catch (MockRunFailed $exception) {
+            Log::info('A mock worker rolled back and fails the run: '.$exception->getMessage());
+
+            return $this->failAfterRollback($writer, $job, $exception->errorCategory);
         } catch (Throwable $exception) {
             report($exception);
 
-            return $this->failAfterError($writer, $job);
+            return $this->failAfterRollback($writer, $job, 'INTERNAL_ERROR');
         }
 
         return $this->send($job, $outcome);
     }
 
     /**
-     * The scenario threw: finish the run as FAILED / INTERNAL_ERROR so it does not wait for the sweeper. If even that fails
-     * the run stays RUNNING and the sweeper marks it (DEC-04).
+     * The scenario threw: finish the run as FAILED so it does not wait for the sweeper. If even that fails the run stays
+     * RUNNING and the sweeper marks it (DEC-04).
      */
-    private function failAfterError(MockResultWriter $writer, MockJob $job): MockWorkResult
+    private function failAfterRollback(MockResultWriter $writer, MockJob $job, string $errorCategory): MockWorkResult
     {
         try {
-            $outcome = $this->connection->for($job->type)->transaction(fn (): MockOutcome => $writer->fail($job, 'INTERNAL_ERROR'));
+            $outcome = $this->connection->for($job->type)->transaction(fn (): MockOutcome => $writer->fail($job, $errorCategory));
         } catch (Throwable $exception) {
             report($exception);
 
