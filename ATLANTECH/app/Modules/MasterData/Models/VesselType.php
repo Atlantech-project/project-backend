@@ -22,6 +22,11 @@ class VesselType extends Model
     use HasFactory;
 
     /**
+     * The `code` of the container vessel type: its requests need a BAPLIE before a Part 2 solve (CT-10).
+     */
+    public const string CONTAINER = 'CONTAINER';
+
+    /**
      * @return HasMany<SafetyConstraint, $this>
      */
     public function safetyConstraints(): HasMany

@@ -12,6 +12,7 @@ use App\Modules\MasterData\Models\ExternalSystem;
 use App\Modules\MasterData\Models\Terminal;
 use App\Modules\MasterData\Models\TerminalCargoType;
 use App\Modules\MasterData\Models\Vessel;
+use App\Modules\MasterData\Models\VesselType;
 use App\Modules\MasterData\Services\PortSettingBerthingRules;
 use App\Modules\MasterData\Services\VesselRegistry;
 use App\Modules\Shared\Audit\AuditService;
@@ -49,8 +50,6 @@ class BerthingRequestService
     ];
 
     private const array CARGO_ATTRIBUTES = ['cargo_type_id', 'operation', 'quantity', 'quantity_unit'];
-
-    private const string CONTAINER_VESSEL_TYPE = 'CONTAINER';
 
     private const array EDITABLE_STATUSES = [BerthingRequestStatus::Submitted, BerthingRequestStatus::NeedsRevision];
 
@@ -264,7 +263,7 @@ class BerthingRequestService
             $errors['arrival_draft'] = 'errors.berthing_requests.arrival_draft_exceeds_max';
         }
 
-        if ($vessel->vesselType->code !== self::CONTAINER_VESSEL_TYPE) {
+        if ($vessel->vesselType->code !== VesselType::CONTAINER) {
             if ($cargo === []) {
                 $errors['cargo'] = 'errors.berthing_requests.cargo_required';
             }
