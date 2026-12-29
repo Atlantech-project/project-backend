@@ -20,6 +20,7 @@ use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
+use App\Modules\Execution\Http\Controllers\SyncChangesController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
 use App\Modules\MasterData\Http\Controllers\ConstraintTypeController;
 use App\Modules\MasterData\Http\Controllers\EquipmentController;
@@ -65,6 +66,9 @@ Route::middleware('port.api')->group(function () {
 
     // The dashboard's live update stream (CT-05, DEC-05, P3-I4).
     Route::get('events', EventStreamController::class)->middleware('ability:events.read')->name('events.stream');
+
+    // The field user's tasks and notifications (CT-07 section 4, P5-O1).
+    Route::get('sync/changes', SyncChangesController::class)->middleware('ability:tasks.own.read')->name('sync.changes');
 
     Route::middleware('ability:users.manage')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
