@@ -8,11 +8,13 @@ use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
+use App\Modules\Plan\Enums\PlanComponentReservationState;
 use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
 use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Enums\ComponentType;
+use App\Modules\Shared\Enums\TerminalType;
 use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Errors\ErrorCode;
 use App\Modules\Shared\Support\VersionToken;
@@ -20,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Port Staff record that the vessel left (the Backend lead's rule): only then are the plan and the request
- * `COMPLETED`. All field tasks must be `DONE`, and for a container ship the yard part too.
+ * `COMPLETED`. All field tasks must be `DONE`, and for a container ship at a container terminal the yard part too.
  */
 class VesselDeparture
 {
@@ -74,27 +76,34 @@ class VesselDeparture
     }
 
     /**
-     * Nobody reports the `BERTH` component, so it is not a task.
+     * Nobody reports the `BERTH` component, so it is not a task. A component a re-plan `RELEASED` (FR-PL-09) is never
+     * done, so it does not count.
      */
     private function hasOpenTask(OperationalPlan $plan): bool
     {
         return PlanComponent::query()->where('operational_plan_id', $plan->id)
             ->where('component_type', '!=', ComponentType::Berth)
+            ->where('reservation_state', '!=', PlanComponentReservationState::Released)
             ->whereNotIn('id', ActualStatusUpdate::query()->select('plan_component_id')->where('status', 'DONE'))
             ->exists();
     }
 
     /**
-     * SM-5 and Coding Notes: a container call's yard part is done by the export to the TOS or by the terminal's own
-     * status (its `TERMINAL_OPS` task, already checked to be `DONE`). Other vessels have no yard part.
+     * SM-5 and Coding Notes: the yard part of a container ship at a container terminal is done by the export to the TOS
+     * or by the terminal's own status (its `TERMINAL_OPS` task, already checked to be `DONE`). Any other vessel or
+     * terminal has no yard part: no yard recommendation is ever requested for it.
      */
     private function yardIsOpen(BerthingRequest $request, OperationalPlan $plan): bool
     {
-        if ($request->vessel()->first()?->vesselType->code !== self::CONTAINER_VESSEL_TYPE) {
+        if ($request->vessel()->first()?->vesselType->code !== self::CONTAINER_VESSEL_TYPE
+            || $request->requestedTerminal()->first()?->terminal_type !== TerminalType::Container) {
             return false;
         }
 
-        if (PlanComponent::query()->where('operational_plan_id', $plan->id)->where('component_type', ComponentType::TerminalOps)->exists()) {
+        if (PlanComponent::query()->where('operational_plan_id', $plan->id)
+            ->where('component_type', ComponentType::TerminalOps)
+            ->where('reservation_state', '!=', PlanComponentReservationState::Released)
+            ->exists()) {
             return false;
         }
 
