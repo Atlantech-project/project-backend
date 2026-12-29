@@ -45,11 +45,12 @@ class RecommendationRegeneration
                 // First in the transaction: the plain reads below must see what was committed while this waited. Only the
                 // request is locked: the completion router holds the run and then waits for the request (P4-K1 F1).
                 $locked = BerthingRequest::query()->lockForUpdate()->findOrFail($request->id);
-                $this->assertBeforeConfirmation($locked);
-
                 $versions = $this->recommendations->versions($locked);
                 $current = $this->recommendations->current($versions);
+
+                // The version before the business rules (FR-GL-01).
                 $this->assertSameVersion($current, $version);
+                $this->assertBeforeConfirmation($locked);
                 $this->assertNoPendingSolve($locked, $versions);
 
                 $this->inbox->submit(Part2Trigger::manual([$locked->id], $actor->id, $contextNote));
@@ -66,9 +67,6 @@ class RecommendationRegeneration
         }
     }
 
-    /**
-     * Before the version check, so a confirmed plan always gets its own message.
-     */
     private function assertBeforeConfirmation(BerthingRequest $request): void
     {
         if ($request->status === BerthingRequestStatus::PlanConfirmed) {

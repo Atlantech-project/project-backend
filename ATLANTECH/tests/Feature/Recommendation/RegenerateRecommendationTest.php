@@ -193,11 +193,11 @@ it('stores and sends nothing when the audit row fails', function () {
     expectNothingRequested($this, $request);
 });
 
-it('refuses a confirmed plan with its own message, also when the version is stale', function (bool $stale) {
+it('refuses a confirmed plan with its own message', function () {
     $request = regenerableRequest(S::PlanConfirmed);
     $confirmed = regenerableVersion($request, RecommendationStatus::Confirmed);
 
-    regenerate($this, $request, ['version' => $stale ? VersionToken::format(now()->subDay()) : VersionToken::of($confirmed)])
+    regenerate($this, $request, ['version' => VersionToken::of($confirmed)])
         ->assertConflict()
         ->assertJsonPath('code', 'CONFLICT')
         ->assertJsonPath('message_key', 'errors.recommendations.plan_confirmed')
@@ -205,7 +205,20 @@ it('refuses a confirmed plan with its own message, also when the version is stal
 
     expectNothingRequested($this, $request);
     expect(regenerationRefusals($request))->toBe(['plan_confirmed']);
-})->with(['current version' => false, 'stale version' => true]);
+});
+
+it('answers a stale version before a confirmed plan (FR-GL-01)', function () {
+    $request = regenerableRequest(S::PlanConfirmed);
+    $confirmed = regenerableVersion($request, RecommendationStatus::Confirmed);
+
+    regenerate($this, $request, ['version' => VersionToken::format(now()->subDay())])
+        ->assertConflict()
+        ->assertJsonPath('code', 'VERSION_CONFLICT')
+        ->assertJsonPath('current.id', $confirmed->id);
+
+    expectNothingRequested($this, $request);
+    expect(regenerationRefusals($request))->toBe(['stale_version']);
+});
 
 it('refuses every other status', function () {
     foreach (S::cases() as $status) {
