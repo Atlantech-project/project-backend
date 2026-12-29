@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.31.0'
+  version: '1.32.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -493,6 +493,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SyncChanges'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/sync/events:
+    post:
+      tags: [Mobile sync]
+      operationId: sendSyncEvents
+      summary: Send the events made on the device, each applied once
+      description: >-
+        CT-07 sections 1 to 3. Up to 100 events in Outbox order, one result per event in the same order; a rejected one
+        does not stop the next. `client_event_id` replaces `Idempotency-Key`. 422 refuses the whole request.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/SyncEvent'
+      responses:
+        '200':
+          description: One result per event.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncEventResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+    get:
+      tags: [Mobile sync]
+      operationId: listSyncEvents
+      summary: The caller's own events of a period, newest first
+      description: >-
+        CT-07 section 5. `from` is included and `to` is not, compared with `reported_at`; at most 31 days. Events are
+        kept 12 months.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncEventHistory'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -5826,6 +5919,112 @@ components:
         type: string
         enum: ['true']
   schemas:
+    SyncEvent:
+      type: object
+      required: [client_event_id, type, payload, reported_at, client_sent_at, sync_source]
+      properties:
+        client_event_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [STATUS_UPDATE, ACKNOWLEDGE]
+        payload:
+          type: object
+          description: "`{plan_component_id, new_status}` for STATUS_UPDATE, `{notification_id}` for ACKNOWLEDGE."
+          properties:
+            plan_component_id:
+              type: integer
+            new_status:
+              type: string
+              enum: [STARTED, DONE]
+            notification_id:
+              type: integer
+        reported_at:
+          type: string
+          format: date-time
+        client_sent_at:
+          type: string
+          format: date-time
+        sync_source:
+          type: string
+          enum: [MOBILE, TABLET]
+    SyncEventResult:
+      type: object
+      required: [client_event_id, result]
+      properties:
+        client_event_id:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum: [APPLIED, DUPLICATE, REJECTED]
+        reason_code:
+          type: string
+          enum: [PLAN_CANCELLED, ILLEGAL_TRANSITION, NOT_ASSIGNED, NOT_FOUND, INVALID_EVENT]
+    SyncEventHistory:
+      type: object
+      required: [client_event_id, type, payload, result, reason_code, reported_at, received_at, sync_source, task]
+      properties:
+        client_event_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          nullable: true
+        payload:
+          type: object
+          nullable: true
+        result:
+          type: string
+          enum: [APPLIED, DUPLICATE, REJECTED]
+        reason_code:
+          type: string
+          nullable: true
+        reported_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        sync_source:
+          type: string
+          nullable: true
+        task:
+          type: object
+          nullable: true
+          required: [id, component_type, vessel, berth, terminal]
+          properties:
+            id:
+              type: integer
+            component_type:
+              type: string
+            vessel:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                imo_number:
+                  type: string
+                  nullable: true
+            berth:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: integer
+                code:
+                  type: string
+            terminal:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
     SyncChanges:
       type: object
       required: [tasks, notifications, removed, sync_token]

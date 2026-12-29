@@ -13,3 +13,6 @@ Schedule::command('ai:sweep-runs')->everyThirtySeconds()->withoutOverlapping(5)-
 
 // P3-I3. The completion poller: finished runs and drift rows whose C-06 never arrived (CT-14).
 Schedule::command('ai:poll-results')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();
+
+// P5-O2 (DEC-63). Sync event log rows are kept 12 months.
+Schedule::command('sync:purge-events')->daily()->onOneServer();

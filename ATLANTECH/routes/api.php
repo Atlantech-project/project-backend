@@ -21,6 +21,7 @@ use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\Execution\Http\Controllers\SyncChangesController;
+use App\Modules\Execution\Http\Controllers\SyncEventsController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
 use App\Modules\MasterData\Http\Controllers\ConstraintTypeController;
 use App\Modules\MasterData\Http\Controllers\EquipmentController;
@@ -69,6 +70,9 @@ Route::middleware('port.api')->group(function () {
 
     // The field user's tasks and notifications (CT-07 section 4, P5-O1).
     Route::get('sync/changes', SyncChangesController::class)->middleware('ability:tasks.own.read')->name('sync.changes');
+    // Mobile Outbox events and their history (CT-07 sections 1-3 and 5, P5-O2). `client_event_id` replaces Idempotency-Key.
+    Route::post('sync/events', [SyncEventsController::class, 'store'])->middleware('ability:tasks.own.update')->name('sync.events.store');
+    Route::get('sync/events', [SyncEventsController::class, 'index'])->middleware('ability:tasks.own.read')->name('sync.events.index');
 
     Route::middleware('ability:users.manage')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');

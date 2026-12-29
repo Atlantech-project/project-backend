@@ -2,20 +2,13 @@
 
 use App\Modules\Access\Enums\Role;
 use App\Modules\Access\Models\User;
-use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Dispatch\Models\NotificationLog;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Execution\Services\TaskLabels;
-use App\Modules\MasterData\Models\Berth;
 use App\Modules\MasterData\Models\Terminal;
 use App\Modules\MasterData\Models\Tugboat;
-use App\Modules\MasterData\Models\Vessel;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
-use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
-use App\Modules\Recommendation\Models\EntryWindowProposal;
-use App\Modules\Recommendation\Models\Recommendation;
-use App\Modules\Recommendation\Models\RecommendationOption;
 use App\Modules\Shared\Enums\ComponentType;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Support\Facades\DB;
@@ -39,43 +32,6 @@ afterEach(function () {
     DB::rollBack();
     DB::disconnect();
 });
-
-/**
- * A confirmed plan with a berth, a pilot task and one tug task.
- *
- * @return array{plan: OperationalPlan, request: BerthingRequest, berth: PlanComponent, pilot: PlanComponent, tug: PlanComponent}
- */
-function confirmedPlan(?User $pilot, ?User $master): array
-{
-    $terminal = Terminal::factory()->create();
-    $berth = Berth::factory()->create(['status' => 'ACTIVE']);
-    DB::table('berth_terminals')->insert(['berth_id' => $berth->id, 'terminal_id' => $terminal->id]);
-    $request = BerthingRequest::factory()->create([
-        'requested_terminal_id' => $terminal->id,
-        'vessel_id' => Vessel::factory()->create(['name' => 'MSC Aurora'])->id,
-    ]);
-    $proposal = EntryWindowProposal::factory()->create(['berthing_request_id' => $request->id]);
-    $recommendation = Recommendation::factory()->create(['berthing_request_id' => $request->id, 'terminal_id' => $terminal->id, 'entry_window_proposal_id' => $proposal->id, 'status' => 'CONFIRMED']);
-    $option = RecommendationOption::factory()->create(['recommendation_id' => $recommendation->id, 'terminal_id' => $terminal->id, 'berth_id' => $berth->id, 'option_rank' => 1]);
-    $plan = OperationalPlan::factory()->create(['berthing_request_id' => $request->id, 'recommendation_id' => $recommendation->id, 'recommendation_option_id' => $option->id]);
-
-    $component = fn (ComponentType $type, array $columns): PlanComponent => PlanComponent::factory()->create([
-        'operational_plan_id' => $plan->id,
-        'component_type' => $type,
-        'berth_id' => null,
-        'planned_start' => '2027-03-02 06:00:00',
-        'planned_end' => '2027-03-02 18:00:00',
-        ...$columns,
-    ]);
-
-    return [
-        'plan' => $plan,
-        'request' => $request,
-        'berth' => $component(ComponentType::Berth, ['berth_id' => $berth->id]),
-        'pilot' => $component(ComponentType::Pilot, ['assigned_user_id' => $pilot?->id, 'assigned_at' => now()]),
-        'tug' => $component(ComponentType::Tug, ['tugboat_id' => Tugboat::factory()->create()->id, 'assigned_user_id' => $master?->id, 'assigned_at' => now()]),
-    ];
-}
 
 function fetchChanges(User $user, ?string $since = null): TestResponse
 {
