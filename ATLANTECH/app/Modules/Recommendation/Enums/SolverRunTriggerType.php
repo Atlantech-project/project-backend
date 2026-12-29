@@ -3,7 +3,7 @@
 namespace App\Modules\Recommendation\Enums;
 
 /**
- * `solver_runs.trigger_type`.
+ * `solver_runs.trigger_type`, `part2_held_triggers.trigger_type`.
  */
 enum SolverRunTriggerType: string
 {
