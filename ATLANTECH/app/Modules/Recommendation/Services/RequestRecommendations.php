@@ -6,6 +6,7 @@ use App\Modules\Access\Models\User;
 use App\Modules\AiBridge\Enums\RunJobType;
 use App\Modules\AiBridge\Models\AiJobDispatch;
 use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\Recommendation\Enums\RecommendationPurpose;
 use App\Modules\Recommendation\Enums\RecommendationStatus;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Models\RecommendationReview;
@@ -37,13 +38,15 @@ class RequestRecommendations
     }
 
     /**
-     * The newest version that can still be acted on, or the newest version when there is none.
+     * The newest version that can still be acted on, or the newest version when there is none. A `DELAY_REPLAN` proposal
+     * does not replace the confirmed version until it is confirmed itself (CT-10); it is read by its `version_no`.
      *
      * @param  Collection<int, Recommendation>  $versions
      */
     public function current(Collection $versions): ?Recommendation
     {
-        return $versions->last(fn (Recommendation $version): bool => in_array($version->status, self::CURRENT_STATUSES, true))
+        return $versions->last(fn (Recommendation $version): bool => in_array($version->status, self::CURRENT_STATUSES, true)
+                && ($version->purpose !== RecommendationPurpose::DelayReplan || $version->status === RecommendationStatus::Confirmed))
             ?? $versions->last();
     }
 

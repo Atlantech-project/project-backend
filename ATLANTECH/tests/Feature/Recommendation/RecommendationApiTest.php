@@ -12,6 +12,7 @@ use App\Modules\MasterData\Models\PilotProfile;
 use App\Modules\MasterData\Models\PortProfile;
 use App\Modules\MasterData\Models\Tugboat;
 use App\Modules\Recommendation\Enums\RationaleFactorType;
+use App\Modules\Recommendation\Enums\RecommendationPurpose;
 use App\Modules\Recommendation\Enums\RecommendationSource;
 use App\Modules\Recommendation\Enums\RecommendationStatus;
 use App\Modules\Recommendation\Enums\SolverRunStatus;
@@ -240,6 +241,21 @@ it('returns the current version by default and an older one by version_no', func
     getRecommendation($this, '?version_no=3')->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
     getRecommendation($this, '?version_no=0')->assertUnprocessable();
     getRecommendation($this, '?version_no=abc')->assertUnprocessable();
+});
+
+it('keeps the confirmed version current until a delay re-plan is confirmed', function () {
+    $confirmed = recommendationVersionOf($this->request, ['status' => RecommendationStatus::Confirmed]);
+    $proposal = recommendationVersionOf($this->request, ['purpose' => RecommendationPurpose::DelayReplan]);
+
+    getRecommendation($this)->assertOk()
+        ->assertJsonPath('recommendation_id', $confirmed->id)
+        ->assertJsonPath('versions.0.recommendation_id', $proposal->id);
+    getRecommendation($this, '?version_no=2')->assertOk()->assertJsonPath('recommendation_id', $proposal->id);
+
+    $confirmed->forceFill(['status' => RecommendationStatus::Replaced])->save();
+    $proposal->forceFill(['status' => RecommendationStatus::Confirmed])->save();
+
+    getRecommendation($this)->assertOk()->assertJsonPath('recommendation_id', $proposal->id);
 });
 
 it('returns a FIFO fallback with the failed run and its outcome', function () {
