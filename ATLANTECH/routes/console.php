@@ -13,3 +13,6 @@ Schedule::command('ai:sweep-runs')->everyThirtySeconds()->withoutOverlapping(5)-
 
 // P3-I3. The completion poller: finished runs and drift rows whose C-06 never arrived (CT-14).
 Schedule::command('ai:poll-results')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();
+
+// P4-K1. The safety net of the Part 2 trigger inbox: triggers whose send after the commit failed (CT-10).
+Schedule::command('ai:send-held-triggers')->everyThirtySeconds()->withoutOverlapping(5)->onOneServer();

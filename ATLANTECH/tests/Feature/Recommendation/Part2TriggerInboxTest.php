@@ -18,6 +18,7 @@ use App\Modules\Recommendation\Models\FeasibleWindow;
 use App\Modules\Recommendation\Models\Part2HeldTrigger;
 use App\Modules\Recommendation\Models\SolverRun;
 use App\Modules\Recommendation\Services\Part2TriggerInbox;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -218,6 +219,29 @@ it('keeps the trigger and does not disturb the caller when the send fails', func
     submitTrigger(Part2Trigger::newRequest([$request->id]));
 
     expect(Part2HeldTrigger::query()->count())->toBe(1)->and(SolverRun::query()->count())->toBe(0);
+});
+
+it('sends a trigger whose send failed with the next ai:send-held-triggers', function () {
+    $request = requestFor();
+    PortSetting::query()->where('setting_key', 'solver_version')->delete();
+    submitTrigger(Part2Trigger::newRequest([$request->id]));
+    PortSetting::query()->create(['setting_key' => 'solver_version', 'setting_value' => 'cp-sat-9', 'value_type' => 'STRING']);
+
+    $this->artisan('ai:send-held-triggers')->expectsOutputToContain('was sent.')->assertSuccessful();
+    $this->artisan('ai:send-held-triggers')->expectsOutputToContain('No solve was sent.')->assertSuccessful();
+
+    expect(solvesSent())->toHaveCount(1)
+        ->and(solvesSent()[0]['triggers'][0]['berthing_request_ids'])->toBe([$request->id])
+        ->and(Part2HeldTrigger::query()->count())->toBe(0);
+});
+
+it('schedules ai:send-held-triggers every thirty seconds without overlapping', function () {
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'ai:send-held-triggers'));
+
+    expect($event)->not->toBeNull()
+        ->and($event->repeatSeconds)->toBe(30)
+        ->and($event->withoutOverlapping)->toBeTrue()
+        ->and($event->onOneServer)->toBeTrue();
 });
 
 it('refuses a trigger outside a transaction', function () {

@@ -8,6 +8,7 @@ use App\Modules\AiBridge\Events\AiResultHandled;
 use App\Modules\AiBridge\Events\AiRunFailed;
 use App\Modules\Baplie\Events\BaplieFileActivated;
 use App\Modules\Recommendation\Completion\Part2SolveCompletionHandler;
+use App\Modules\Recommendation\Console\SendHeldPart2Triggers;
 use App\Modules\Recommendation\Events\Part2RequestResolved;
 use App\Modules\Recommendation\Listeners\PublishEntryWindowReady;
 use App\Modules\Recommendation\Listeners\PublishPart1RunFailed;
@@ -29,5 +30,9 @@ class RecommendationServiceProvider extends ServiceProvider
         Event::listen(AiRunFailed::class, PublishPart1RunFailed::class);
         Event::listen(Part2RequestResolved::class, PublishPart2Result::class);
         Event::listen(BaplieFileActivated::class, SubmitSolveOnBaplieActivated::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendHeldPart2Triggers::class]);
+        }
     }
 }
