@@ -9,6 +9,7 @@ use App\Modules\AiBridge\Completion\CompletionValidator;
 use App\Modules\AiBridge\Completion\InvalidCompletionMessage;
 use App\Modules\AiBridge\Completion\RoutingResult;
 use App\Modules\AiBridge\Completion\RunOutcome;
+use App\Modules\AiBridge\Completion\ValidationCompletionHandler;
 use App\Modules\AiBridge\Completion\ValidationResults;
 use App\Modules\AiBridge\Enums\CompletionJobType;
 use App\Modules\AiBridge\Enums\RunJobType;
@@ -52,6 +53,10 @@ beforeEach(function () {
     useSchemaDatabase();
     useTestingTransactionManager();
     DB::beginTransaction();
+    // Only the bridge's own handler: the domain modules' handlers are not under test here.
+    $handlers = new CompletionHandlers;
+    $handlers->register(CompletionJobType::Validation, ValidationCompletionHandler::class);
+    app()->instance(CompletionHandlers::class, $handlers);
     RecordingCompletionHandler::$handled = [];
     RecordingCompletionHandler::$throw = false;
     $this->events = [];

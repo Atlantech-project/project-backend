@@ -20,6 +20,9 @@ use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
+use App\Modules\Execution\Http\Controllers\DepartureController;
+use App\Modules\Execution\Http\Controllers\SyncChangesController;
+use App\Modules\Execution\Http\Controllers\SyncEventsController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
 use App\Modules\MasterData\Http\Controllers\ConstraintTypeController;
 use App\Modules\MasterData\Http\Controllers\EquipmentController;
@@ -42,6 +45,7 @@ use App\Modules\MasterData\Http\Controllers\VesselController;
 use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
+use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
 use App\Modules\Recommendation\Http\Controllers\RecommendationController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
@@ -66,6 +70,12 @@ Route::middleware('port.api')->group(function () {
 
     // The dashboard's live update stream (CT-05, DEC-05, P3-I4).
     Route::get('events', EventStreamController::class)->middleware('ability:events.read')->name('events.stream');
+
+    // The field user's tasks and notifications (CT-07 section 4, P5-O1).
+    Route::get('sync/changes', SyncChangesController::class)->middleware('ability:tasks.own.read')->name('sync.changes');
+    // Mobile Outbox events and their history (CT-07 sections 1-3 and 5, P5-O2). `client_event_id` replaces Idempotency-Key.
+    Route::post('sync/events', [SyncEventsController::class, 'store'])->middleware('ability:tasks.own.update')->name('sync.events.store');
+    Route::get('sync/events', [SyncEventsController::class, 'index'])->middleware('ability:tasks.own.read')->name('sync.events.index');
 
     Route::middleware('ability:users.manage')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
@@ -182,11 +192,14 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
+    // Port Staff record that the vessel left: the plan and the request are completed (P5-O4).
+    Route::post('berthing-requests/{berthingRequest}/departure', DepartureController::class)->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.departure');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
     Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
     Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');
     Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
     Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
+    Route::get('berthing-requests/{berthingRequest}/part1-result', Part1ResultController::class)->middleware('ability:entry-window.decide')->name('berthing-requests.part1-result');
     Route::get('berthing-requests/{berthingRequest}/recommendation', RecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation');
     Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
