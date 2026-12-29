@@ -33,7 +33,9 @@ return [
 
         'provider' => 'config',
 
-        'apps' => [
+        // No app without both the key and the secret, so Reverb then refuses every connection: with an empty secret anyone could
+        // compute a valid channel signature.
+        'apps' => blank(env('REVERB_APP_KEY')) || blank(env('REVERB_APP_SECRET')) ? [] : [
             [
                 'key' => env('REVERB_APP_KEY'),
                 'secret' => env('REVERB_APP_SECRET'),
