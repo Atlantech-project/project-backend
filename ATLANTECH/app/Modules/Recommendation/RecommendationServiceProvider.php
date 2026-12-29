@@ -7,6 +7,7 @@ use App\Modules\AiBridge\Enums\CompletionJobType;
 use App\Modules\AiBridge\Events\AiResultHandled;
 use App\Modules\AiBridge\Events\AiRunFailed;
 use App\Modules\Baplie\Events\BaplieFileActivated;
+use App\Modules\Recommendation\Completion\Part1CompletionHandler;
 use App\Modules\Recommendation\Completion\Part2SolveCompletionHandler;
 use App\Modules\Recommendation\Console\SendHeldPart2Triggers;
 use App\Modules\Recommendation\Events\Part2RequestResolved;
@@ -24,6 +25,7 @@ class RecommendationServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->make(CompletionHandlers::class)->register(CompletionJobType::Part1Run, Part1CompletionHandler::class);
         $this->app->make(CompletionHandlers::class)->register(CompletionJobType::Part2Solve, Part2SolveCompletionHandler::class);
 
         Event::listen(AiResultHandled::class, PublishEntryWindowReady::class);
