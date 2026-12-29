@@ -8,8 +8,9 @@ use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Plan\Models\PlanComponent;
 
 /**
- * Labels the tasks an assignment or re-plan changes (CT-07 `system_label`) and tells their users' tablets (`TaskChanged`), so the code that writes `plan_components`
- * needs no extra call. It runs inside the writer's transaction. Only saves through Eloquent are seen.
+ * Labels the tasks an assignment or re-plan changes (CT-07 `system_label`) and tells their users' tablets (`TaskChanged`),
+ * so the code that writes `plan_components` needs no extra call. It runs inside the writer's transaction. Only saves through
+ * Eloquent are seen.
  */
 class PlanComponentObserver
 {
