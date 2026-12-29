@@ -154,7 +154,7 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
 | Between | Backend → Mobile |
 | Owner | Backend Team |
 | Reviewers | Mobile Team |
-| Status | Approved v1.2 · 2026-11-06 (DEC-60), approved by the Mobile Team in its reply to the Backend · Approved v1.1 · 2026-10-31 by Marwan (Backend lead); v1.1 agreed with the Mobile Team (DEC-58) |
+| Status | Approved v1.3 · 2026-12-29 by Marwan (Backend lead), Mobile review pending (P5-N2: `realtime` in system info) · Approved v1.2 · 2026-11-06 (DEC-60), approved by the Mobile Team in its reply to the Backend · Approved v1.1 · 2026-10-31 by Marwan (Backend lead); v1.1 agreed with the Mobile Team (DEC-58) |
 | Output | This section. The paths go into `port-api.yaml` when P1-C3 and P1-C5 build them (CT-02) |
 
 **System info.** `GET /api/v1/system/info` needs no sign-in and is never refused with 426, because the app reads `min_app_version` from it. The app also uses it as the connectivity check at the start of a sync cycle (FR-MB-03), so there is no `GET /system/ping` (DEC-58).
@@ -167,10 +167,12 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
   "port_name": "Damietta Port",
   "license_mode": "FULL",
   "token_warning_days_left": null,
-  "min_app_version": "1.0.0"
+  "min_app_version": "1.0.0",
+  "realtime": { "key": "atlantech-key", "scheme": "wss", "port": 443 }
 }
 ```
 
+- `realtime` (v1.3): how the app reaches the WebSocket of CT-06, on the same host as the API. It is null when this server has no live updates. The key is not a secret.
 - `port_id` is `port_profiles.public_id`. `port_code` may be null.
 - Until the licence work (DEC-54), `license_mode` is always `FULL` and `token_warning_days_left` is always `null`.
 
@@ -210,6 +212,7 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.3 | 2026-12-29 | `GET /system/info` gets `realtime`, additive (P5-N2, CT-06 v1.1) |
 | v1.2 | 2026-11-06 | Approved by the Mobile Team (no objection to the three changes, 2026-11-06): sign-in from a revoked device is refused with 403 `DEVICE_REVOKED` (DEC-60); Bearer requests must send `X-App-Version` (422); a password change revokes the other mobile tokens (P1-C3 review) |
 | v1.1 | 2026-10-31 | System info is the connectivity check, no `GET /system/ping` (DEC-58) |
 
@@ -238,12 +241,12 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
 | Between | Backend → Mobile |
 | Owner | Backend Team |
 | Reviewers | Mobile Team |
-| Status | Approved v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
+| Status | Approved v1.1 · 2026-12-29 by Marwan (Backend lead), Mobile review pending (P5-N2) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
 | Output | `contracts/realtime-mobile.md` |
 
 **Full text:** [`realtime-mobile.md`](realtime-mobile.md), which wins over this summary.
 
-One private channel per user, `private-user.{user_id}`, with two types: `TASK_UPDATED` and `NOTIFICATION_CREATED`. The app fetches content with `GET /api/v1/sync/changes`, ignores repeated `event_id` values and fetches after every reconnect.
+One private channel per user, `private-user.{user_id}`, with two types: `TASK_UPDATED` and `NOTIFICATION_CREATED`. The app fetches content with `GET /api/v1/sync/changes`, ignores repeated `event_id` values and fetches after every reconnect. The address and key come from `GET /api/v1/system/info` (CT-04 v1.3), and every event is named `user.event`.
 
 ---
 
