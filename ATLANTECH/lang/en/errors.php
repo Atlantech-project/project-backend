@@ -145,6 +145,14 @@ return [
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
         'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
     ],
+    'recommendations' => [
+        'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
+        'not_confirmable' => 'This recommendation can no longer be confirmed. Request a new one.',
+        'not_reviewed' => 'Open and review this recommendation before you confirm it.',
+        'option_not_in_version' => 'The chosen option does not belong to the current recommendation.',
+        'option_incomplete' => 'This option has no pilot, so it cannot be confirmed. Choose another option or request a new recommendation.',
+        'option_expired' => 'The start time of this option has passed. Choose another option or request a new recommendation.',
+    ],
     'sync' => [
         'token' => 'This sync token cannot be read. Fetch again without it.',
         'period_order' => 'The end of the period must be after its start.',
