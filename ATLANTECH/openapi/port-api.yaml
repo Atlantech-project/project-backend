@@ -5688,6 +5688,62 @@ paths:
           $ref: '#/components/responses/SessionExpired'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/entry-window-proposals/{entryWindowProposal}/reject:
+    post:
+      tags: [Berthing]
+      operationId: entryWindowProposalsReject
+      summary: Reject all entry windows of a proposal
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-12. The proposal of the latest Part 1 run becomes
+        `REJECTED` with the reason, also when it has no window; the request stays `CUSTOMS_APPROVED`. `version` is the
+        proposal's. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: entryWindowProposal
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryWindowReason'
+      responses:
+        '200':
+          description: The latest result, with the rejected proposal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part1Result'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 VERSION_CONFLICT for a stale `version`, or 409 CONFLICT by `message_key`:
+            `errors.entry_windows.not_open` (already decided or replaced), `errors.entry_windows.not_latest_result` (a
+            newer run exists) or `errors.berthing_requests.illegal_transition` (the request is not `CUSTOMS_APPROVED`).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/containers:
     get:
       tags: [BAPLIE]
@@ -8641,6 +8697,16 @@ components:
         version:
           type: string
           description: The `version` last read.
+    EntryWindowReason:
+      type: object
+      required: [version, reason]
+      properties:
+        version:
+          type: string
+          description: The `version` of the proposal in the Part 1 result.
+        reason:
+          type: string
+          maxLength: 500
     BerthingRequestReason:
       type: object
       required: [version, reason]
