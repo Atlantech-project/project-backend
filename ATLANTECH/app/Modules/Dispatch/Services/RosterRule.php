@@ -76,7 +76,8 @@ class RosterRule
     /**
      * Whether the present supervisor keeps the ship although they are not on shift. The officer's choice stands until the end of the
      * shift it was made for: the one in which the work is planned to start, or the one in which the officer chose when that was
-     * later or the work was already running. A supervisor of the roster who starts in a shift before the planned one keeps the ship
+     * later or the work was already running. When the ship comes more than one shift early, it ends with the shift in which the work
+     * started. A supervisor of the roster who starts in a shift before the planned one keeps the ship
      * until that shift ends, so it does not go to somebody else for the last minutes. Neither end moves as time passes.
      */
     private function stands(PlanComponent $task, CarbonInterface $now): bool
@@ -90,11 +91,32 @@ class RosterRule
         $isChosenWhileRunning = $startedAt !== null && $task->assigned_at->greaterThanOrEqualTo($startedAt);
 
         $decidedFor = match (true) {
-            $task->assigned_by !== null => $isChosenWhileRunning ? $task->assigned_at : $task->assigned_at->max($task->planned_start),
+            $task->assigned_by !== null => match (true) {
+                $isChosenWhileRunning => $task->assigned_at,
+                $startedAt !== null && $this->isShiftsAhead($startedAt, $task->planned_start) => $startedAt,
+                default => $task->assigned_at->max($task->planned_start),
+            },
             $startedAt !== null && ! $isChosenWhileRunning && $this->roster->shiftEndAfter($startedAt)?->lessThanOrEqualTo($task->planned_start) => $startedAt,
             default => null,
         };
 
         return $decidedFor !== null && ($this->roster->shiftEndAfter($decidedFor)?->greaterThan($now) ?? true);
+    }
+
+    /**
+     * Whether another shift lies between the one of the start, or the gap it fell in, and the planned one.
+     */
+    private function isShiftsAhead(CarbonInterface $startedAt, CarbonInterface $plannedStart): bool
+    {
+        $end = $this->roster->shiftEndAfter($startedAt);
+
+        if ($end === null) {
+            return false;
+        }
+
+        $nextShiftStart = $this->roster->shiftAt($end) !== null ? $end : $this->roster->shiftEndAfter($end);
+        $plannedShiftStart = $this->roster->shiftAt($plannedStart)?->interval->start ?? $plannedStart;
+
+        return $nextShiftStart->lessThan($plannedShiftStart);
     }
 }

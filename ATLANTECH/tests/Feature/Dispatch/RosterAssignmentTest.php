@@ -295,6 +295,37 @@ it('follows the shifts of a ship that came many hours early', function () {
     expect(onTheShip())->toBe(['Ali', null]);
 });
 
+it('ends the officer\'s choice with the shift of the start when the ship comes more than one shift early', function () {
+    $this->task->update(['planned_start' => CarbonImmutable::parse('2027-03-03 08:00', 'Africa/Cairo')->utc(), 'planned_end' => CarbonImmutable::parse('2027-03-03 20:00', 'Africa/Cairo')->utc()]);
+    rosterDay('2027-03-01', $this->evening, $this->samir);
+    officerPicks($this->omar);
+    atCairoTime('2027-03-01 12:00');
+    reportYardWork('STARTED');
+    runRoster();
+    expect(onTheShip())->toBe(['Omar', null]);
+
+    atCairoTime('2027-03-01 16:00');
+    expect(onTheShip())->toBe(['Omar', 'SHIFT_ENDED']);
+    runRoster();
+    expect(onTheShip())->toBe(['Samir', null]);
+});
+
+it('keeps the officer\'s choice for a ship that comes in the shift just before, whatever lies between the two', function (bool $hasGap, string $startedAt) {
+    $this->day->update(['is_active' => ! $hasGap]);
+    $this->task->update(['planned_start' => CarbonImmutable::parse('2027-03-02 17:00', 'Africa/Cairo')->utc()]);
+    rosterDay('2027-03-02', $this->day, $this->samir);
+    rosterDay('2027-03-02', $this->evening, $this->mahmoud);
+    officerPicks($this->omar);
+    atCairoTime("2027-03-02 {$startedAt}");
+    reportYardWork('STARTED');
+
+    foreach ([$startedAt, '15:59', '16:00', '23:59'] as $time) {
+        atCairoTime("2027-03-02 {$time}");
+        runRoster();
+        expect(onTheShip())->toBe(['Omar', null], $time);
+    }
+})->with(['back to back' => [false, '09:00'], 'a gap between, start in the shift' => [true, '07:00'], 'a gap between, start in the gap' => [true, '10:00']]);
+
 it('ends a choice made while the work already ran with that shift, for good', function () {
     officerPicks($this->ali);
     $this->travel(1)->minutes();
