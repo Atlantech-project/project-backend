@@ -24,21 +24,23 @@ class YardTasks
     ];
 
     /**
+     * @param  int|null  $terminalId  Null for every terminal.
      * @return Builder<PlanComponent>
      */
-    public function of(int $terminalId): Builder
+    public function of(?int $terminalId = null): Builder
     {
         return PlanComponent::query()
             ->where('plan_components.component_type', ComponentType::TerminalOps)
-            ->where('plan_components.terminal_id', $terminalId);
+            ->when($terminalId !== null, fn (Builder $tasks) => $tasks->where('plan_components.terminal_id', $terminalId));
     }
 
     /**
      * Work still to do: the plan stands, the component is booked, and nobody reported it `DONE`.
      *
+     * @param  int|null  $terminalId  Null for every terminal.
      * @return Builder<PlanComponent>
      */
-    public function open(int $terminalId): Builder
+    public function open(?int $terminalId = null): Builder
     {
         return $this->of($terminalId)
             ->where('plan_components.reservation_state', PlanComponentReservationState::Reserved)

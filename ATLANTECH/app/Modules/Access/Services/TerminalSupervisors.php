@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Dispatch\Services;
+namespace App\Modules\Access\Services;
 
 use App\Modules\Access\Enums\Role;
 use App\Modules\Access\Models\User;

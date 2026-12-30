@@ -23,6 +23,7 @@ class TerminalSupervisorResource extends JsonResource
             'name' => $this->resource->name,
             'is_active' => $this->resource->is_active,
             'open_tasks' => (int) $this->resource->getAttribute('open_tasks'),
+            'on_shift' => (bool) $this->resource->getAttribute('on_shift'),
         ];
     }
 }

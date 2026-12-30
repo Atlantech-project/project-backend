@@ -78,6 +78,7 @@ final class RolePermissions
                 Ability::EquipmentManage,
                 Ability::YardManage,
                 Ability::YardSlotStatusUpdate,
+                Ability::SupervisorRosterManage,
             ],
             Role::TerminalOfficer => [
                 Ability::PortStateRead,

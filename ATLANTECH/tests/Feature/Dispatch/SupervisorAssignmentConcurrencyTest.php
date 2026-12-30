@@ -2,15 +2,18 @@
 
 use App\Modules\Access\Enums\Role;
 use App\Modules\Access\Models\OrganizationUnit;
+use App\Modules\Access\Models\User;
+use App\Modules\Dispatch\Services\RosterAssignment;
 use App\Modules\Dispatch\Services\SupervisorAssignment;
+use App\Modules\Dispatch\Services\SupervisorRoster;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Execution\Services\SyncEvents;
+use App\Modules\MasterData\Models\PortShift;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Support\VersionToken;
 use Database\Seeders\ReferenceDataSeeder;
-use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -25,8 +28,9 @@ beforeEach(function () {
     $this->emptyTables = collect(DB::select('select table_name as name from information_schema.tables where table_schema = database() and table_type = ?', ['BASE TABLE']))
         ->pluck('name')->filter(fn (string $table): bool => DB::table($table)->doesntExist())->values()->all();
     $this->seed(ReferenceDataSeeder::class);
+    usePortProfile();
 
-    $unit = OrganizationUnit::factory()->create();
+    $unit = $this->unit = OrganizationUnit::factory()->create();
     $this->officer = makeUserWithRole(Role::TerminalOfficer, unit: $unit);
     $this->ali = makeUserWithRole(Role::TerminalSupervisor, unit: $unit);
     $this->samir = makeUserWithRole(Role::TerminalSupervisor, unit: $unit);
@@ -41,39 +45,6 @@ afterEach(function () {
     DB::statement('SET FOREIGN_KEY_CHECKS = 1');
     DB::disconnect();
 });
-
-/**
- * Another process that runs the statements in a transaction, holds its locks for 0.8 seconds and commits. Returns once it holds them.
- *
- * @param  list<string>  $statements
- */
-function heldElsewhere(array $statements): InvokedProcess
-{
-    $script = <<<'PHP'
-        [$dsn, $user, $password, $statements] = json_decode(base64_decode($argv[1]), true);
-        $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $pdo->beginTransaction();
-        foreach ($statements as $sql) { $pdo->query($sql)->closeCursor(); }
-        echo 'ready';
-        usleep(800000);
-        $pdo->commit();
-        echo ' committed';
-        PHP;
-    $database = config('database.connections.mysql');
-    $process = Process::start([PHP_BINARY, '-r', $script, base64_encode(json_encode([
-        "mysql:host={$database['host']};port={$database['port']};dbname={$database['database']}",
-        $database['username'], (string) $database['password'], $statements,
-    ]))]);
-    $deadline = microtime(true) + 10;
-
-    while (! str_contains($process->output(), 'ready') && microtime(true) < $deadline) {
-        usleep(20_000);
-    }
-
-    expect($process->output().$process->errorOutput())->toBe('ready');
-
-    return $process;
-}
 
 /**
  * The handover to Samir, with the version read before the other process commits.
@@ -166,4 +137,54 @@ it('does not give a ship to a supervisor who is being deactivated', function () 
     expect($other->wait()->output())->toBe('ready committed')
         ->and($answer)->toBeInstanceOf(ValidationException::class)
         ->and($this->task->fresh()->assigned_user_id)->toBe($this->ali->id);
+});
+
+/*
+ * The roster (P5-M5). The shift is the one in which the ship's work starts (06:00 UTC, 08:00 in Cairo).
+ */
+function onlySupervisorOnShift(User ...$supervisors): array
+{
+    test()->travelTo('2027-03-01 12:00:00');
+    PortShift::query()->update(['is_active' => false]);
+    $shift = PortShift::factory()->create(['start_time' => '08:00:00', 'end_time' => '16:00:00']);
+
+    return array_map(fn (User $supervisor): TerminalSupervisorSchedule => TerminalSupervisorSchedule::factory()->create([
+        'terminal_id' => test()->unit->terminal_id, 'supervisor_user_id' => $supervisor->id, 'shift_date' => '2027-03-02',
+        'port_shift_id' => $shift->id, 'created_by' => test()->officer->id,
+    ]), $supervisors);
+}
+
+it('does not take a ship from the supervisor an officer is choosing at that moment', function () {
+    onlySupervisorOnShift($this->samir);
+    $other = heldElsewhere([
+        "SELECT * FROM plan_components WHERE id = {$this->task->id} FOR UPDATE",
+        "UPDATE plan_components SET assigned_by = {$this->officer->id}, assigned_at = '2027-03-01 12:00:00', updated_at = now(6) WHERE id = {$this->task->id}",
+    ]);
+    $result = app(RosterAssignment::class)->run();
+
+    expect($other->wait()->output())->toBe('ready committed')
+        ->and($result)->toBe(['assigned' => 0, 'failed' => 0])
+        ->and($this->task->fresh()->assigned_user_id)->toBe($this->ali->id);
+});
+
+it('does not move a ship whose work is reported done at that moment', function () {
+    onlySupervisorOnShift($this->samir);
+    $other = heldElsewhere(reportStatements('STARTED', 'DONE'));
+    $result = app(RosterAssignment::class)->run();
+
+    expect($other->wait()->output())->toBe('ready committed')
+        ->and($result)->toBe(['assigned' => 0, 'failed' => 0])
+        ->and($this->task->fresh()->assigned_user_id)->toBe($this->ali->id);
+});
+
+it('never lets two removals at once empty a shift with yard work', function () {
+    [$ali, $samir] = onlySupervisorOnShift($this->ali, $this->samir);
+    $other = heldElsewhere([
+        "SELECT * FROM terminal_supervisor_schedules WHERE terminal_id = {$ali->terminal_id} AND shift_date = '2027-03-02' AND port_shift_id = {$ali->port_shift_id} ORDER BY id FOR UPDATE",
+        "DELETE FROM terminal_supervisor_schedules WHERE id = {$ali->id}",
+    ]);
+
+    expect(fn () => app(SupervisorRoster::class)->remove($samir, $this->officer, 'DELETE /x'))->toThrow(ApiProblemException::class)
+        ->and($other->wait()->output())->toBe('ready committed')
+        ->and(TerminalSupervisorSchedule::query()->pluck('id')->all())->toBe([$samir->id]);
 });

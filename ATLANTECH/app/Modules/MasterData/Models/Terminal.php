@@ -89,6 +89,14 @@ class Terminal extends Model
     }
 
     /**
+     * @return HasMany<TerminalSupervisorSchedule, $this>
+     */
+    public function supervisorSchedules(): HasMany
+    {
+        return $this->hasMany(TerminalSupervisorSchedule::class, 'terminal_id');
+    }
+
+    /**
      * @return HasMany<TerminalProductivityProfile, $this>
      */
     public function terminalProductivityProfiles(): HasMany

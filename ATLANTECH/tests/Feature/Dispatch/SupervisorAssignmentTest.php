@@ -30,6 +30,7 @@ beforeEach(function () {
     $this->seed(ReferenceDataSeeder::class);
     Redis::connection()->del(config('realtime.stream_key'));
 
+    usePortProfile();
     $this->travelTo('2027-03-01 08:00:00');
     $this->unit = OrganizationUnit::factory()->create();
     $this->terminalId = $this->unit->terminal_id;
@@ -191,13 +192,14 @@ it('tells the terminal\'s office of each changed task after the commit, and nobo
         ->and($event->audience->roles)->toContain('TERMINAL_OFFICER', 'TERMINAL_ADMIN');
 });
 
-it('writes nothing for a task the supervisor already has', function () {
+it('saves the officer\'s choice also when the task already has that supervisor, without a change on the tablet (P5-M5)', function () {
     $task = confirmedYardPlan($this->terminalId, $this->ali)['yard'];
-    $version = VersionToken::of($task);
 
-    assignSupervisor($this->ali->id, [$task])->assertOk()->assertJsonPath('data.0.version', $version);
+    assignSupervisor($this->ali->id, [$task])->assertOk()->assertJsonPath('data.0.assigned_by.id', $this->officer->id);
 
-    expect(AuditLog::query()->where('entity_type', 'plan_components')->count())->toBe(0);
+    expect($task->fresh())->assigned_user_id->toBe($this->ali->id)->assigned_by->toBe($this->officer->id)
+        ->and(AuditLog::query()->where('entity_type', 'plan_components')->count())->toBe(1)
+        ->and(DB::table('task_labels')->count())->toBe(0);
 });
 
 it('refuses a stale version, names the task, and saves none of the others', function () {

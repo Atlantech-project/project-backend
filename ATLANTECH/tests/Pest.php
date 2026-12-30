@@ -21,10 +21,12 @@ use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Models\RecommendationOption;
 use App\Modules\Shared\Enums\ComponentType;
+use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Foundation\Testing\DatabaseTransactionsManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -211,6 +213,39 @@ function confirmedYardPlan(int $terminalId, ?User $supervisor = null, ?User $pil
         'planned_start' => '2027-03-02 06:00:00',
         'planned_end' => '2027-03-03 02:00:00',
     ])->refresh()];
+}
+
+/**
+ * Another process that runs the statements in a transaction, holds its locks for 0.8 seconds and commits. Returns once it holds them.
+ *
+ * @param  list<string>  $statements
+ */
+function heldElsewhere(array $statements): InvokedProcess
+{
+    $script = <<<'PHP'
+        [$dsn, $user, $password, $statements] = json_decode(base64_decode($argv[1]), true);
+        $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->beginTransaction();
+        foreach ($statements as $sql) { $pdo->query($sql)->closeCursor(); }
+        echo 'ready';
+        usleep(800000);
+        $pdo->commit();
+        echo ' committed';
+        PHP;
+    $database = config('database.connections.mysql');
+    $process = Process::start([PHP_BINARY, '-r', $script, base64_encode(json_encode([
+        "mysql:host={$database['host']};port={$database['port']};dbname={$database['database']}",
+        $database['username'], (string) $database['password'], $statements,
+    ]))]);
+    $deadline = microtime(true) + 10;
+
+    while (! str_contains($process->output(), 'ready') && microtime(true) < $deadline) {
+        usleep(20_000);
+    }
+
+    expect($process->output().$process->errorOutput())->toBe('ready');
+
+    return $process;
 }
 
 /**

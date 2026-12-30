@@ -2,8 +2,8 @@
 
 namespace App\Modules\Dispatch\Http\Resources;
 
-use App\Modules\Dispatch\Enums\YardTaskAttention;
-use App\Modules\Dispatch\Services\TerminalSupervisors;
+use App\Modules\Access\Services\TerminalSupervisors;
+use App\Modules\Dispatch\Services\RosterRule;
 use App\Modules\Dispatch\Services\YardTasks;
 use App\Modules\Plan\Enums\PlanComponentDerivedStatus;
 use App\Modules\Plan\Models\PlanComponent;
@@ -13,9 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One yard task for the terminal's office (P5-M4), read with `YardTasks::withDetails()`.
+ * One yard task for the terminal's office (P5-M4), read with `YardTasks::withDetails()` and marked with `RosterRule::mark()`.
  *
  * @see YardTasks::withDetails()
+ * @see RosterRule::mark()
  *
  * @property PlanComponent $resource
  */
@@ -32,12 +33,11 @@ class YardTaskResource extends JsonResource
         $berth = $plan->planComponents->firstWhere('component_type', ComponentType::Berth)?->berth;
         $supervisor = $task->assignedUser;
         $isAvailable = $supervisor !== null && app(TerminalSupervisors::class)->includes($supervisor, (int) $task->terminal_id);
-        $status = $this->status();
 
         return [
             'id' => $task->id,
             'version' => VersionToken::of($task),
-            'status' => $status->value,
+            'status' => $this->status()->value,
             'vessel' => ['id' => $vessel->id, 'name' => $vessel->name],
             'berth' => $berth === null ? null : ['id' => $berth->id, 'code' => $berth->code],
             'planned_start' => VersionToken::format($task->planned_start),
@@ -47,12 +47,7 @@ class YardTaskResource extends JsonResource
             'supervisor' => $supervisor === null ? null : ['id' => $supervisor->id, 'name' => $supervisor->name, 'is_available' => $isAvailable],
             'assigned_by' => $task->assignedBy === null ? null : ['id' => $task->assignedBy->id, 'name' => $task->assignedBy->name],
             'assigned_at' => $task->assigned_at === null ? null : VersionToken::format($task->assigned_at),
-            'attention' => match (true) {
-                $status === PlanComponentDerivedStatus::Done => null,
-                $supervisor === null => YardTaskAttention::Unassigned->value,
-                ! $isAvailable => YardTaskAttention::SupervisorUnavailable->value,
-                default => null,
-            },
+            'attention' => $task->getAttribute('attention')?->value,
         ];
     }
 

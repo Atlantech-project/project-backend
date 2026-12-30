@@ -11,4 +11,5 @@ enum YardTaskAttention: string
 {
     case Unassigned = 'UNASSIGNED';
     case SupervisorUnavailable = 'SUPERVISOR_UNAVAILABLE';
+    case ShiftEnded = 'SHIFT_ENDED';
 }
