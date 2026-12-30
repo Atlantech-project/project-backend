@@ -136,7 +136,7 @@ What the existing panel does not cover, as we read `develop`:
 ## Order
 
 1. P5-M4: the list, the picker and the assignment. P-63 can be built on it, without `SHIFT_ENDED` and `on_shift`.
-2. P5-M5: the shifts, then those two additions. It waits for P4-L1 and P5-M4.
+2. P5-M5: the shifts, then those two additions. It is merged after P5-M4.
 
 Both are planned for Sprint 5. Both are built and neither is merged.
 

@@ -79,7 +79,7 @@ This is almost the Schedule tab of P-43. Please reuse it.
 
 **Content:** the shifts by day: date, shift, supervisors. Filters: from, to, supervisor, shift.
 
-**Actions:** add a supervisor to a shift for one or more days · remove a future entry.
+**Actions:** add a supervisor to a shift for one or more days · remove an entry of today or later.
 
 **What differs from P-43**
 
