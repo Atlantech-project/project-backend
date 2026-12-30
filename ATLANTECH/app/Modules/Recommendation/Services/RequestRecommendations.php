@@ -19,8 +19,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class RequestRecommendations
 {
-    /** A version in one of these states can still be the current one. */
-    private const array CURRENT_STATUSES = [
+    /** A version in one of these states can still be the current one; the same states hold `uq_rec_active`. */
+    public const array CURRENT_STATUSES = [
         RecommendationStatus::PendingReview,
         RecommendationStatus::ModifiedByStaff,
         RecommendationStatus::Confirmed,

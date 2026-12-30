@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Queues a port-wide Part 2 solve, one at a time: no second solve while one is QUEUED or RUNNING (CT-10). Its only caller is
- * `Part2TriggerInbox`, which holds the triggers that arrive meanwhile. The new run is audited (FR-GL-02), with the
+ * Queues a port-wide Part 2 solve, one at a time: no second solve while one is QUEUED or RUNNING (CT-10). Only
+ * `Part2TriggerInbox` queues, and holds the triggers that arrive meanwhile. The new run is audited (FR-GL-02), with the
  * MANUAL user as the actor, or none for an automatic solve.
  */
 class SolverRunQueue
@@ -57,6 +57,17 @@ class SolverRunQueue
         $this->dispatcher->queue(Part2SolveMessage::make($run->id, $triggers));
 
         return $run;
+    }
+
+    /**
+     * Keep every new solve out until the caller's transaction ends, without locking the runs. Call it before any other
+     * lock: a caller that already holds a request could deadlock (P4-K1 F1).
+     *
+     * @throws LogicException Without an open transaction, or when the `solver_version` setting is not seeded.
+     */
+    public function lock(): void
+    {
+        $this->lockVersion();
     }
 
     /**

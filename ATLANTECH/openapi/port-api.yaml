@@ -5797,6 +5797,64 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/reopen-window:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestReopenWindow
+      summary: Reopen a confirmed entry window
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-14, with a mandatory reason. While no plan is confirmed:
+        from `ENTRY_WINDOW_CONFIRMED` or `RECOMMENDATION_GENERATED` back to `CUSTOMS_APPROVED`. The confirmed proposal
+        becomes `REPLACED`, the current recommendation `INVALIDATED`, and a new Part 1 run is created `QUEUED`. The answer
+        is 202; the result arrives by SSE (`REQUEST_STATUS_CHANGED` now, then `ENTRY_WINDOW_READY` or `RUN_FAILED`).
+        `version` is the request's. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '202':
+          description: The request with its new `version` and its `status_history`, and the queued Part 1 run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomsApprovalAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 VERSION_CONFLICT for a stale `version`, or 409 CONFLICT by `message_key`:
+            `errors.entry_windows.plan_confirmed`, `errors.entry_windows.solve_running` (a solve of this request is
+            queued or running: wait for its result) or `errors.berthing_requests.illegal_transition` (any other status).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/containers:
     get:
       tags: [BAPLIE]

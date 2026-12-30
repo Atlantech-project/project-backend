@@ -147,6 +147,8 @@ return [
     ],
     'entry_windows' => [
         'not_open' => 'These entry windows are no longer open for a decision. Reload the result.',
+        'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan before reopening the entry window.',
+        'solve_running' => 'A recommendation for this berthing request is being calculated. Wait for its result, then reopen the entry window.',
         'not_latest_result' => 'A newer entry-window calculation exists. Reload the latest result.',
     ],
     'recommendations' => [
