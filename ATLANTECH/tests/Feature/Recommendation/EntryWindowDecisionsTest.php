@@ -415,3 +415,10 @@ it('changes nothing when the new run cannot be queued', function () {
         ->and($proposal->fresh()->status)->toBe(EntryWindowProposalStatus::Confirmed)
         ->and($current->fresh()->status)->toBe(RecommendationStatus::PendingReview);
 });
+
+it('answers 401 to a guest and 404 for an unknown request', function (string $action) {
+    $body = ['version' => VersionToken::of($this->request->fresh()), 'reason' => 'The vessel is delayed'];
+
+    $this->postJson("/api/v1/berthing-requests/{$this->request->id}/{$action}", $body)->assertUnauthorized();
+    $this->actingAs($this->staff, 'web')->postJson("/api/v1/berthing-requests/999999999/{$action}", $body)->assertNotFound();
+})->with(['recompute-windows', 'reopen-window']);
