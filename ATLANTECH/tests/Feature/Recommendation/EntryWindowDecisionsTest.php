@@ -73,7 +73,7 @@ function rejectWindows(mixed $test, EntryWindowProposal $proposal, array $body =
     );
 }
 
-function refusedAttempts(EntryWindowProposal $proposal): int
+function rejectRefusals(EntryWindowProposal $proposal): int
 {
     return AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)
         ->where('entity_type', 'entry_window_proposals')->where('entity_id', $proposal->id)->count();
@@ -115,7 +115,7 @@ it('refuses a stale version', function () {
         ->assertConflict()->assertJsonPath('code', 'VERSION_CONFLICT');
 
     expect($proposal->fresh()->status)->toBe(EntryWindowProposalStatus::Proposed)
-        ->and(refusedAttempts($proposal))->toBe(1);
+        ->and(rejectRefusals($proposal))->toBe(1);
 });
 
 it('refuses when there is nothing to reject', function (Closure $arrange, string $messageKey) {
@@ -127,7 +127,7 @@ it('refuses when there is nothing to reject', function (Closure $arrange, string
     rejectWindows($this, $proposal)->assertConflict()->assertJsonPath('message_key', $messageKey);
 
     expect($proposal->fresh()->status)->toBe($status)
-        ->and(refusedAttempts($proposal))->toBe(1);
+        ->and(rejectRefusals($proposal))->toBe(1);
 })->with([
     'already rejected' => [
         fn (EntryWindowProposal $proposal) => $proposal->update(['status' => EntryWindowProposalStatus::Rejected, 'rejection_reason' => 'Before', 'rejected_by' => $this->staff->id, 'rejected_at' => now()]),
@@ -260,7 +260,7 @@ function solveOf(array $requestIds, SolverRunStatus $status): SolverRun
     return $run;
 }
 
-function versionOf(EntryWindowProposal $proposal, RecommendationStatus $status): Recommendation
+function recommendationOfWindow(EntryWindowProposal $proposal, RecommendationStatus $status): Recommendation
 {
     $request = $proposal->berthingRequest;
 
@@ -322,8 +322,8 @@ it('reopens a confirmed window: back to CUSTOMS_APPROVED with a new run', functi
 
 it('invalidates the current recommendation, so the next solve can store a new one', function (RecommendationStatus $status) {
     $proposal = confirmedWindow($this, BerthingRequestStatus::RecommendationGenerated);
-    $replaced = versionOf($proposal, RecommendationStatus::Replaced);
-    $current = versionOf($proposal, $status);
+    $replaced = recommendationOfWindow($proposal, RecommendationStatus::Replaced);
+    $current = recommendationOfWindow($proposal, $status);
 
     reopenWindow($this)->assertStatus(202);
 
@@ -332,7 +332,7 @@ it('invalidates the current recommendation, so the next solve can store a new on
         ->and(AuditLog::query()->where('entity_type', 'recommendations')->where('entity_id', $current->id)->count())->toBe(1)
         ->and(AuditLog::query()->where('entity_type', 'recommendations')->where('entity_id', $replaced->id)->count())->toBe(0)
         // `uq_rec_active` allows one current version per request.
-        ->and(versionOf($proposal, RecommendationStatus::PendingReview)->exists)->toBeTrue();
+        ->and(recommendationOfWindow($proposal, RecommendationStatus::PendingReview)->exists)->toBeTrue();
 })->with([
     RecommendationStatus::PendingReview,
     RecommendationStatus::ModifiedByStaff,
@@ -406,7 +406,7 @@ it('refuses a reopen with a stale version or by another role', function () {
 
 it('changes nothing when the new run cannot be queued', function () {
     $proposal = confirmedWindow($this, BerthingRequestStatus::RecommendationGenerated);
-    $current = versionOf($proposal, RecommendationStatus::PendingReview);
+    $current = recommendationOfWindow($proposal, RecommendationStatus::PendingReview);
     $this->mock(Part1RunQueue::class)->shouldReceive('queue')->andThrow(new RuntimeException('No run'));
 
     reopenWindow($this)->assertServerError();
