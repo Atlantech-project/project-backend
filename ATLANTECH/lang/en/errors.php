@@ -33,6 +33,7 @@ return [
     'server_error' => 'Something went wrong on our side. Try again; if the problem continues, contact support.',
     'bad_request' => 'The request could not be processed. Check what you sent and try again.',
     'conflict' => 'This change conflicts with the current state of the record.',
+    'resource_unavailable' => 'A berth, tug or pilot is not available for the requested time.',
     'auth' => [
         'invalid_credentials' => 'The username or password is incorrect.',
     ],
@@ -146,6 +147,11 @@ return [
     ],
     'recommendations' => [
         'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
+        'not_confirmable' => 'This recommendation can no longer be confirmed. Request a new one.',
+        'not_reviewed' => 'Open and review this recommendation before you confirm it.',
+        'option_not_in_version' => 'The chosen option does not belong to the current recommendation.',
+        'option_incomplete' => 'This option has no pilot, so it cannot be confirmed. Choose another option or request a new recommendation.',
+        'option_expired' => 'The start time of this option has passed. Choose another option or request a new recommendation.',
         'regeneration_pending' => 'A new recommendation for this berthing request is already on its way. Wait for its result.',
     ],
     'sync' => [
