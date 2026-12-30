@@ -263,6 +263,20 @@ it('leaves a ship with the supervisor of the roster who starts it a little early
     }
 });
 
+it('follows a change of the roster during the shift, whether the work started early or not', function (string $startedAt) {
+    rosterDay('2027-03-02', $this->night, $this->ali);
+    runRoster();
+    atCairoTime("2027-03-02 {$startedAt}");
+    reportYardWork('STARTED');
+
+    atCairoTime('2027-03-02 06:10');
+    rosterDay('2027-03-02', $this->night, $this->samir);
+    TerminalSupervisorSchedule::query()->where('supervisor_user_id', $this->ali->id)->delete();
+    runRoster();
+
+    expect(onTheShip())->toBe(['Samir', null]);
+})->with(['before the planned 06:00' => ['05:50'], 'after it' => ['06:05']]);
+
 it('follows the shifts of a ship that came many hours early', function () {
     rosterDay('2027-03-02', $this->night, $this->ali);
     rosterDay('2027-03-01', $this->evening, $this->samir);

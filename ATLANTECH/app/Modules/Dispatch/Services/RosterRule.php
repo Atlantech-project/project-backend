@@ -76,8 +76,8 @@ class RosterRule
     /**
      * Whether the present supervisor keeps the ship although they are not on shift. The officer's choice stands until the end of the
      * shift it was made for: the one in which the work is planned to start, or the one in which the officer chose when that was
-     * later or the work was already running. A supervisor of the roster who starts early keeps the ship until the end of the shift
-     * in which they started, so it does not go to somebody else for the last minutes. Neither end moves as time passes.
+     * later or the work was already running. A supervisor of the roster who starts in a shift before the planned one keeps the ship
+     * until that shift ends, so it does not go to somebody else for the last minutes. Neither end moves as time passes.
      */
     private function stands(PlanComponent $task, CarbonInterface $now): bool
     {
@@ -91,7 +91,7 @@ class RosterRule
 
         $decidedFor = match (true) {
             $task->assigned_by !== null => $isChosenWhileRunning ? $task->assigned_at : $task->assigned_at->max($task->planned_start),
-            $startedAt !== null && ! $isChosenWhileRunning && $startedAt->lessThan($task->planned_start) => $startedAt,
+            $startedAt !== null && ! $isChosenWhileRunning && $this->roster->shiftEndAfter($startedAt)?->lessThanOrEqualTo($task->planned_start) => $startedAt,
             default => null,
         };
 
