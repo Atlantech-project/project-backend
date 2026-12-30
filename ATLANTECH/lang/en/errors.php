@@ -148,6 +148,11 @@ return [
         'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
         'regeneration_pending' => 'A new recommendation for this berthing request is already on its way. Wait for its result.',
     ],
+    'terminal_tasks' => [
+        'supervisor_unavailable' => 'This person is not an active supervisor of this terminal.',
+        'done' => 'The yard work of at least one ship is already done, so its supervisor cannot be changed.',
+        'not_open' => 'The plan of at least one ship was cancelled or completed, so its supervisor cannot be changed.',
+    ],
     'sync' => [
         'token' => 'This sync token cannot be read. Fetch again without it.',
         'period_order' => 'The end of the period must be after its start.',

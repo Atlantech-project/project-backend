@@ -19,6 +19,9 @@ use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
 use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
+use App\Modules\Dispatch\Http\Controllers\SupervisorAssignmentController;
+use App\Modules\Dispatch\Http\Controllers\TerminalSupervisorController;
+use App\Modules\Dispatch\Http\Controllers\YardTaskController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
 use App\Modules\Execution\Http\Controllers\DepartureController;
 use App\Modules\Execution\Http\Controllers\SyncChangesController;
@@ -149,6 +152,13 @@ Route::middleware('port.api')->group(function () {
             Route::put('yard-slots/{yardSlot}', [YardSlotController::class, 'update'])->middleware('version.token:yardSlot')->name('yard-slots.update');
             Route::post('yard-blocks/{yardBlock}/stack-status', [YardSlotController::class, 'stack'])->name('yard-blocks.stack-status');
         });
+    });
+
+    // Who is on the yard work of each ship (P5-M4).
+    Route::prefix('terminals/{terminal}')->name('terminals.')->group(function () {
+        Route::get('operations-tasks', YardTaskController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('operations-tasks.index');
+        Route::get('supervisors', TerminalSupervisorController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('supervisors.index');
+        Route::post('supervisor-assignments', SupervisorAssignmentController::class)->middleware(['ability:terminal-ops.assign', 'terminal.scope'])->name('supervisor-assignments.store');
     });
 
     Route::middleware('ability:equipment.manage')->group(function () {
