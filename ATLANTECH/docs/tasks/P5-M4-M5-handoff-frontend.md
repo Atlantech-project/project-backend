@@ -2,7 +2,7 @@
 
 **To:** Frontend Team · **From:** Backend Team · **Tasks:** P5-M4, P5-M5 · **Draft, 2026-12-30**
 
-> **Planned, not published.** Nothing here is in the OpenAPI file or built yet. Names may still change. When the API is merged, the OpenAPI file in PortHub is the contract, and this page is not.
+> **Not published yet.** The P5-M4 part is built on a Backend branch and waits for its merge. The P5-M5 part (shifts, `SHIFT_ENDED`, `at` and `on_shift`) is not built, and its names may change. Once merged, the OpenAPI file in PortHub is the contract, and this page is not.
 
 ## In short
 
@@ -40,7 +40,7 @@ Shifts come from the existing `GET /api/v1/port-shifts`. Lists use the usual `pa
 
 ### List of yard tasks
 
-`GET /operations-tasks?state=open&supervisor_user_id=&unassigned=&page=`. `state` is `open` (default) or `done`.
+`GET /operations-tasks?state=open&supervisor_user_id=41&page=1`. `state` is `open` (default) or `done`. `unassigned` is `1` (nobody on the task) or `0`. **Leave out a filter that is not set:** an empty one (`supervisor_user_id=`) is refused with 422.
 
 ```json
 {
@@ -67,7 +67,9 @@ Shifts come from the existing `GET /api/v1/port-shifts`. Lists use the usual `pa
 
 ### Supervisors to choose from
 
-`GET /supervisors?at=<time>` returns `id`, `name`, `is_active`, `open_tasks`, and with P5-M5 `on_shift` for the time `at` (default now). For a ship that has not started and whose start is ahead, send its `planned_start` as `at`.
+`GET /supervisors` returns `id`, `name`, `is_active`, `open_tasks`.
+
+With P5-M5 it also takes `at=<time>` (default now) and returns `on_shift` for that time. For a ship that has not started and whose start is ahead, send its `planned_start` as `at`.
 
 Somebody with `on_shift: false` may be chosen. Show a warning and do not block.
 
@@ -86,7 +88,7 @@ POST /supervisor-assignments
 }
 ```
 
-- 1 to 50 tasks. 200 returns the changed tasks in the list shape, with new versions.
+- 1 to 50 tasks. 200 returns every task you sent, in the same order and in the list shape, with its current version.
 - **All or nothing.** If one task is refused, none is saved.
 - Hand over a whole shift: filter by the old supervisor, select all, send the list. More than 50 needs more than one call.
 - A `STARTED` task can be moved and stays `STARTED`.
@@ -135,7 +137,7 @@ What the existing panel does not cover, as we read `develop`:
 1. P5-M4: the list, the picker and the assignment. P-63 can be built on it, without `SHIFT_ENDED` and `on_shift`.
 2. P5-M5: the shifts, then those two additions. It waits for P4-L1 and P5-M4.
 
-Both are planned for Sprint 5; neither is started.
+Both are planned for Sprint 5. P5-M4 is built and not merged; P5-M5 is not started.
 
 ## What we need from you
 

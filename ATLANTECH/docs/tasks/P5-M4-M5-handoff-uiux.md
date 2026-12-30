@@ -110,7 +110,7 @@ A ship stays from 06:00 to 02:00 the next day.
 
 1. The two pages, added to the Screens Specification with final numbers.
 2. English and Arabic texts, right-to-left included.
-3. The date you can deliver. The API is planned for Sprint 5; the date of the screens is not set yet.
+3. The date you can deliver. The API is planned for Sprint 5 (P-63's part is built, not merged yet); the date of the screens is not set.
 
 **Questions for you**
 
