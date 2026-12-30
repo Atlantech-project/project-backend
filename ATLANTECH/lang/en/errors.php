@@ -145,6 +145,12 @@ return [
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
         'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
     ],
+    'entry_windows' => [
+        'not_latest_result' => 'This window is not from the latest result of this berthing request. Reload the result.',
+        'not_open' => 'These windows can no longer be confirmed.',
+        'window_passed' => 'This window has already ended. Recompute to get new windows.',
+        'forecast_outdated' => 'The weather data behind this window is no longer the latest usable forecast. Recompute to get new windows.',
+    ],
     'recommendations' => [
         'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
         'not_confirmable' => 'This recommendation can no longer be confirmed. Request a new one.',
