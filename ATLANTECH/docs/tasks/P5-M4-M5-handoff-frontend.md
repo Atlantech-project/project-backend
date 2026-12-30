@@ -92,7 +92,7 @@ POST /supervisor-assignments
 - **All or nothing.** If one task is refused, none is saved.
 - Hand over a whole shift: filter by the old supervisor, select all, send the list. More than 50 needs more than one call.
 - A `STARTED` task can be moved and stays `STARTED`.
-- With P5-M5, the officer's choice stands until the end of the shift it was made for; then the shifts decide again. To keep the present supervisor for one more shift, the officer chooses them again, so let the picker accept the same person.
+- With P5-M5, the officer's choice stands until the end of the shift it was made for (a ship that comes more than one shift early: until the end of the shift in which its work started); then the shifts decide again. To keep the present supervisor for one more shift, the officer chooses them again, so let the picker accept the same person.
 - There is no call to remove a supervisor.
 
 | Answer | When | What to do |
