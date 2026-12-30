@@ -25,6 +25,7 @@ enum BerthingRequestStatus: string
     /**
      * The statuses SM-4 allows from this one. From `NEEDS_REVISION` only resubmit or cancel: the request is resubmitted
      * before a reviewer approves or rejects it (P3-G2 Q3; FR-BR-11 lists two more edges and is to be corrected).
+     * The entry window is reopened while no plan is confirmed, so also from `RECOMMENDATION_GENERATED` (FR-EW-14, P4-J4 Q1).
      * `PLAN_CANCELLED` leads back to `ENTRY_WINDOW_CONFIRMED` when the call continues; otherwise it stays there.
      *
      * @return list<self>
@@ -37,7 +38,7 @@ enum BerthingRequestStatus: string
             self::PreliminaryApproved => [self::CustomsApproved],
             self::CustomsApproved => [self::EntryWindowConfirmed],
             self::EntryWindowConfirmed => [self::CustomsApproved, self::RecommendationGenerated],
-            self::RecommendationGenerated => [self::PlanConfirmed],
+            self::RecommendationGenerated => [self::PlanConfirmed, self::CustomsApproved],
             self::PlanConfirmed => [self::PlanCancelled, self::Completed],
             self::PlanCancelled => [self::EntryWindowConfirmed],
             self::Completed, self::Rejected, self::Cancelled => [],
@@ -70,6 +71,7 @@ enum BerthingRequestStatus: string
             [self::Submitted, self::Cancelled],
             [self::NeedsRevision, self::Cancelled],
             [self::EntryWindowConfirmed, self::CustomsApproved],
+            [self::RecommendationGenerated, self::CustomsApproved],
             [self::PlanConfirmed, self::PlanCancelled] => true,
             default => false,
         };
