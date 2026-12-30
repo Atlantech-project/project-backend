@@ -6095,6 +6095,75 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/recommendation/confirm:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestRecommendationConfirm
+      summary: Confirm the plan from one option of the current recommendation
+      description: >-
+        Port Authority Staff only (`plans.confirm`), FR-PL-01 to FR-PL-03. The berth, the tugs and the pilot are locked,
+        checked again and booked, and the request becomes `PLAN_CONFIRMED`, all or nothing. The version must be the current
+        one, and this user must have read it (`GET .../recommendation` records that). On 409 RESOURCE_UNAVAILABLE choose
+        another option or ask for a new recommendation. Nobody is assigned yet. `PLAN_CONFIRMED` is sent by SSE. A Bearer
+        request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPlanRequest'
+      responses:
+        '200':
+          description: The confirmed plan with its reserved components.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationalPlan'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 RESOURCE_UNAVAILABLE with every berth, tug or pilot that is not available. 409 VERSION_CONFLICT when
+            `version` is not the current recommendation's. Or 409 CONFLICT, by `message_key`:
+            `errors.recommendations.plan_confirmed` (the request already has a plan),
+            `errors.berthing_requests.illegal_transition` (any other status), `errors.recommendations.not_reviewed` (this
+            user has not read the version), `errors.recommendations.not_confirmable` (the version was invalidated or
+            rejected), `errors.recommendations.option_incomplete` (no pilot) or `errors.recommendations.option_expired`
+            (its start has passed).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/RecommendationVersionConflictProblem'
+                  - $ref: '#/components/schemas/ResourceUnavailableProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          description: >-
+            422 VALIDATION_FAILED; `errors.recommendations.option_not_in_version` on `recommendation_option_id` when the
+            option is not one of the current version.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/recommendation/regenerate:
     post:
       tags: [Berthing]
@@ -6752,6 +6821,7 @@ components:
         - SERVER_ERROR
         - BAD_REQUEST
         - CONFLICT
+        - RESOURCE_UNAVAILABLE
     Problem:
       type: object
       description: RFC 9457 problem body. `detail` is English; clients translate by `message_key`.
@@ -6806,6 +6876,27 @@ components:
                   type: integer
                 version:
                   $ref: '#/components/schemas/DateTime'
+    ResourceUnavailableProblem:
+      description: >-
+        409 RESOURCE_UNAVAILABLE; `resources` lists every berth, tug or pilot that is not available. `id` is `berths.id`,
+        `tugboats.id` or the pilot's `users.id`. The vessel that holds it is never named.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [resources]
+          properties:
+            resources:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [type, id]
+                properties:
+                  type:
+                    type: string
+                    enum: [BERTH, TUG, PILOT]
+                  id:
+                    type: integer
     AppUpdateRequiredProblem:
       description: 426 APP_UPDATE_REQUIRED; `min_app_version` is the port's minimum mobile version.
       allOf:
@@ -8428,6 +8519,69 @@ components:
         message:
           type: string
           description: The parser's English text, shown as it is.
+    ConfirmPlanRequest:
+      type: object
+      required: [version, recommendation_option_id]
+      properties:
+        version:
+          type: string
+          description: The `version` of the recommendation last read, not of the berthing request.
+        recommendation_option_id:
+          type: integer
+          minimum: 1
+    OperationalPlan:
+      description: A confirmed plan with one component per booked resource (P4-L1, FR-PL-03).
+      type: object
+      required: [id, version, status, berthing_request_id, recommendation_id, recommendation_option_id, confirmed_by, confirmed_at, components]
+      properties:
+        id:
+          type: integer
+        version:
+          $ref: '#/components/schemas/DateTime'
+        status:
+          type: string
+          enum: [CONFIRMED, CANCELLED, COMPLETED]
+        berthing_request_id:
+          type: integer
+        recommendation_id:
+          type: integer
+        recommendation_option_id:
+          type: integer
+        confirmed_by:
+          type: integer
+          description: The user who confirmed it.
+        confirmed_at:
+          $ref: '#/components/schemas/DateTime'
+        components:
+          type: array
+          items:
+            type: object
+            required: [id, component_type, berth_id, tugboat_id, terminal_id, planned_start, planned_end, reservation_state]
+            properties:
+              id:
+                type: integer
+              component_type:
+                type: string
+                enum: [BERTH, PILOT, TUG, TERMINAL_OPS]
+                description: >-
+                  One `TUG` per tug. `PILOT` names no resource before the assignment: the pilot is the one of the option.
+                  `TERMINAL_OPS` only for a container ship at a container terminal.
+              berth_id:
+                type: integer
+                nullable: true
+              tugboat_id:
+                type: integer
+                nullable: true
+              terminal_id:
+                type: integer
+                nullable: true
+              planned_start:
+                $ref: '#/components/schemas/DateTime'
+              planned_end:
+                $ref: '#/components/schemas/DateTime'
+              reservation_state:
+                type: string
+                enum: [RESERVED, RELEASED, CONSUMED]
     RegenerateRecommendationRequest:
       type: object
       required: [version]
@@ -9921,6 +10075,22 @@ components:
             code: CONFLICT
             message_key: errors.conflict
             detail: 'This change conflicts with the current state of the record.'
+    ResourceUnavailable:
+      description: '409 RESOURCE_UNAVAILABLE'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ResourceUnavailableProblem'
+          example:
+            type: https://atlantech.io/errors/resource-unavailable
+            title: 'Resource unavailable'
+            status: 409
+            code: RESOURCE_UNAVAILABLE
+            message_key: errors.resource_unavailable
+            detail: 'A berth, tug or pilot is not available for the requested time.'
+            resources:
+              - type: TUG
+                id: 7
     ValidationFailed:
       description: '422 VALIDATION_FAILED'
       content:

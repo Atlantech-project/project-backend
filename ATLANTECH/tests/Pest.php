@@ -9,17 +9,23 @@ use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\MasterData\Enums\PilotRank;
 use App\Modules\MasterData\Models\Berth;
 use App\Modules\MasterData\Models\PilotProfile;
+use App\Modules\MasterData\Models\PilotSchedule;
 use App\Modules\MasterData\Models\PortProfile;
+use App\Modules\MasterData\Models\PortShift;
 use App\Modules\MasterData\Models\Terminal;
 use App\Modules\MasterData\Models\Tugboat;
 use App\Modules\MasterData\Models\TugMasterProfile;
+use App\Modules\MasterData\Models\TugMasterSchedule;
 use App\Modules\MasterData\Models\Vessel;
+use App\Modules\MasterData\Models\VesselType;
 use App\Modules\MasterData\Services\PortClock;
 use App\Modules\Plan\Models\OperationalPlan;
 use App\Modules\Plan\Models\PlanComponent;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Models\RecommendationOption;
+use App\Modules\Recommendation\Models\RecommendationOptionTug;
+use App\Modules\Recommendation\Models\RecommendationReview;
 use App\Modules\Shared\Enums\ComponentType;
 use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Foundation\Testing\DatabaseTransactionsManager;
@@ -308,4 +314,96 @@ function confirmedPlan(?User $pilot, ?User $master, ?int $terminalId = null): ar
         'pilot' => $component(ComponentType::Pilot, ['assigned_user_id' => $pilot?->id, 'assigned_at' => now()]),
         'tug' => $component(ComponentType::Tug, ['tugboat_id' => Tugboat::factory()->create()->id, 'assigned_user_id' => $master?->id, 'assigned_at' => now()]),
     ];
+}
+
+/**
+ * Put a pilot or a tug master on a shift, by default one that lasts almost the whole port-local day.
+ */
+function rosterOn(PilotProfile|TugMasterProfile $person, string $date = '2027-03-10', string $from = '00:01:00', string $to = '00:00:00'): void
+{
+    $shift = PortShift::query()->firstOrCreate(['code' => "S{$from}{$to}"], ['name' => "{$from} to {$to}", 'start_time' => $from, 'end_time' => $to]);
+    [$schedule, $column] = $person instanceof PilotProfile ? [PilotSchedule::class, 'pilot_user_id'] : [TugMasterSchedule::class, 'tug_master_user_id'];
+    $schedule::factory()->create([$column => $person->user_id, 'shift_date' => $date, 'port_shift_id' => $shift->id]);
+}
+
+/**
+ * A tug in service whose tug master works on 2027-03-10.
+ */
+function rosteredTug(): Tugboat
+{
+    $tug = Tugboat::factory()->create();
+    rosterOn(makeTugMaster($tug));
+
+    return $tug;
+}
+
+/**
+ * A pilot who works on 2027-03-10.
+ */
+function rosteredPilot(): PilotProfile
+{
+    $pilot = makePilot();
+    rosterOn($pilot);
+
+    return $pilot;
+}
+
+/**
+ * An option that can be confirmed: at a berth of its own from 08:00 to 16:00 UTC on 2027-03-10, with one tug and a pilot from
+ * 08:00 to 09:30.
+ *
+ * @param  array<string, mixed>  $attributes
+ * @param  ?list<Tugboat>  $tugs
+ */
+function confirmableOption(Recommendation $version, int $rank = 1, array $attributes = [], ?array $tugs = null): RecommendationOption
+{
+    $berthId = $attributes['berth_id'] ?? Berth::factory()->create()->id;
+    DB::table('berth_terminals')->insertOrIgnore(['berth_id' => $berthId, 'terminal_id' => $version->terminal_id]);
+
+    $option = RecommendationOption::factory()->create([
+        'recommendation_id' => $version->id,
+        'terminal_id' => $version->terminal_id,
+        'option_rank' => $rank,
+        'berth_id' => $berthId,
+        'planned_start' => '2027-03-10 08:00:00',
+        'planned_end' => '2027-03-10 16:00:00',
+        'pilot_start' => '2027-03-10 08:00:00',
+        'pilot_end' => '2027-03-10 09:30:00',
+        ...$attributes,
+        'pilot_user_id' => array_key_exists('pilot_user_id', $attributes) ? $attributes['pilot_user_id'] : rosteredPilot()->user_id,
+    ]);
+
+    foreach ($tugs ?? [rosteredTug()] as $tug) {
+        RecommendationOptionTug::factory()->create([
+            'option_id' => $option->id, 'tugboat_id' => $tug->id,
+            'planned_start' => '2027-03-10 08:00:00', 'planned_end' => '2027-03-10 09:30:00',
+        ]);
+    }
+
+    return $option->refresh();
+}
+
+/**
+ * A `RECOMMENDATION_GENERATED` request with a current version that `$reviewer` has read. Add its options with
+ * `confirmableOption()`. The port profile must exist (`usePortProfile()`).
+ */
+function recommendedRequest(?User $reviewer, string $vesselType = 'BULK_CARRIER', string $terminalType = 'NON_CONTAINER'): Recommendation
+{
+    $type = VesselType::query()->where('code', $vesselType)->first() ?? VesselType::factory()->create(['code' => $vesselType]);
+    $request = BerthingRequest::factory()->create([
+        'status' => 'RECOMMENDATION_GENERATED',
+        'vessel_id' => Vessel::factory()->create(['vessel_type_id' => $type->id])->id,
+        'requested_terminal_id' => Terminal::factory()->create(['terminal_type' => $terminalType])->id,
+    ]);
+    $version = Recommendation::factory()->create([
+        'berthing_request_id' => $request->id,
+        'terminal_id' => $request->requested_terminal_id,
+        'entry_window_proposal_id' => EntryWindowProposal::factory()->create(['berthing_request_id' => $request->id])->id,
+    ]);
+
+    if ($reviewer !== null) {
+        RecommendationReview::factory()->create(['recommendation_id' => $version->id, 'user_id' => $reviewer->id]);
+    }
+
+    return $version->refresh();
 }
