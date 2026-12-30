@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.38.0'
+  version: '1.40.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -5858,6 +5858,173 @@ paths:
           $ref: '#/components/responses/SessionExpired'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/entry-window-proposals/{entryWindowProposal}/reject:
+    post:
+      tags: [Berthing]
+      operationId: entryWindowProposalsReject
+      summary: Reject all entry windows of a proposal
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-12. The proposal of the latest Part 1 run becomes
+        `REJECTED` with the reason, also when it has no window; the request stays `CUSTOMS_APPROVED`. `version` is the
+        proposal's. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: entryWindowProposal
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryWindowReason'
+      responses:
+        '200':
+          description: The latest result, with the rejected proposal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part1Result'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 VERSION_CONFLICT for a stale `version`, or 409 CONFLICT by `message_key`:
+            `errors.entry_windows.not_open` (already decided or replaced), `errors.entry_windows.not_latest_result` (a
+            newer run exists) or `errors.berthing_requests.illegal_transition` (the request is not `CUSTOMS_APPROVED`).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/recompute-windows:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestRecomputeWindows
+      summary: Calculate the entry windows again
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-13. Only while the request is `CUSTOMS_APPROVED`. A new
+        Part 1 run is created `QUEUED`; a queued or running one becomes `REPLACED`. The answer is 202; the result arrives
+        by SSE (`ENTRY_WINDOW_READY` or `RUN_FAILED`). A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestVersion'
+      responses:
+        '202':
+          description: The request with its `status_history`, and the queued Part 1 run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomsApprovalAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '409 CONFLICT (`errors.berthing_requests.illegal_transition`) when the request is not `CUSTOMS_APPROVED`, or 409 VERSION_CONFLICT for a stale `version`.'
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/reopen-window:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestReopenWindow
+      summary: Reopen a confirmed entry window
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-14, with a mandatory reason. While no plan is confirmed:
+        from `ENTRY_WINDOW_CONFIRMED` or `RECOMMENDATION_GENERATED` back to `CUSTOMS_APPROVED`. The confirmed proposal
+        becomes `REPLACED`, the current recommendation `INVALIDATED`, and a new Part 1 run is created `QUEUED`. The answer
+        is 202; the result arrives by SSE (`REQUEST_STATUS_CHANGED` now, then `ENTRY_WINDOW_READY` or `RUN_FAILED`).
+        `version` is the request's. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestReason'
+      responses:
+        '202':
+          description: The request with its new `version` and its `status_history`, and the queued Part 1 run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomsApprovalAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 VERSION_CONFLICT for a stale `version`, or 409 CONFLICT by `message_key`:
+            `errors.entry_windows.plan_confirmed`, `errors.entry_windows.solve_running` (a solve of this request is
+            queued or running: wait for its result) or `errors.berthing_requests.illegal_transition` (any other status).
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/containers:
     get:
       tags: [BAPLIE]
@@ -6083,6 +6250,65 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/Problem'
                   - $ref: '#/components/schemas/RecommendationVersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/entry-window-proposals/{entryWindowProposal}/confirm:
+    post:
+      tags: [Berthing]
+      operationId: entryWindowProposalsConfirm
+      summary: Confirm one entry window of a Part 1 result
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-10, FR-EW-11. In one transaction the proposal becomes
+        `CONFIRMED`, the request `ENTRY_WINDOW_CONFIRMED`, and the Part 2 recommendation is asked for. It is sent after
+        the commit, or later while another solve is active or while a container ship has no `ACTIVE` BAPLIE, and its
+        result arrives by SSE. `version` is the proposal's, from `part1-result`. A Bearer request needs an
+        `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: entryWindowProposal
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEntryWindowRequest'
+      responses:
+        '200':
+          description: The request with its new `status` and its `status_history`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BerthingRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 CONFLICT, by `message_key`: `errors.entry_windows.not_latest_result` (not a window of the latest run's
+            proposal), `errors.entry_windows.not_open`, `errors.entry_windows.window_passed`,
+            `errors.entry_windows.forecast_outdated` (recompute) or `errors.berthing_requests.illegal_transition` (the
+            request is not `CUSTOMS_APPROVED`). Or 409 VERSION_CONFLICT for a stale `version`.
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
         '419':
           $ref: '#/components/responses/SessionExpired'
         '422':
@@ -8059,6 +8285,16 @@ components:
         version:
           type: string
           example: '2026-11-27T10:15:04.123456Z'
+    ConfirmEntryWindowRequest:
+      type: object
+      required: [window_id, version]
+      properties:
+        window_id:
+          type: integer
+          description: A window of the proposal, from `part1-result`.
+        version:
+          type: string
+          description: The proposal's `version`, from `part1-result`.
     Part1Result:
       description: The latest Part 1 run of a berthing request (P4-J1, CT-20).
       type: object
@@ -8918,6 +9154,16 @@ components:
         version:
           type: string
           description: The `version` last read.
+    EntryWindowReason:
+      type: object
+      required: [version, reason]
+      properties:
+        version:
+          type: string
+          description: The `version` of the proposal in the Part 1 result.
+        reason:
+          type: string
+          maxLength: 500
     BerthingRequestReason:
       type: object
       required: [version, reason]
