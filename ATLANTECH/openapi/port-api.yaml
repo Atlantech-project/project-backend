@@ -5744,6 +5744,59 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/berthing-requests/{berthingRequest}/recompute-windows:
+    post:
+      tags: [Berthing]
+      operationId: berthingRequestRecomputeWindows
+      summary: Calculate the entry windows again
+      description: >-
+        Port Authority Staff only (`entry-window.decide`), FR-EW-13. Only while the request is `CUSTOMS_APPROVED`. A new
+        Part 1 run is created `QUEUED`; a queued or running one becomes `REPLACED`. The answer is 202; the result arrives
+        by SSE (`ENTRY_WINDOW_READY` or `RUN_FAILED`). A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: berthingRequest
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BerthingRequestVersion'
+      responses:
+        '202':
+          description: The request with its `status_history`, and the queued Part 1 run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomsApprovalAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '409 CONFLICT (`errors.berthing_requests.illegal_transition`) when the request is not `CUSTOMS_APPROVED`, or 409 VERSION_CONFLICT for a stale `version`.'
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/containers:
     get:
       tags: [BAPLIE]

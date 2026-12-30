@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Access\Enums\Role;
+use App\Modules\AiBridge\Enums\AiJobType;
+use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\Berthing\Enums\BerthingRequestStatus;
 use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Recommendation\Enums\EntryWindowProposalStatus;
@@ -20,9 +22,11 @@ use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     useSchemaDatabase();
+    useTestingTransactionManager();
     DB::beginTransaction();
     config(['sanctum.stateful' => ['localhost:5173']]);
     $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+    $this->fake = AiJobPublisher::fake();
     $this->staff = makeUserWithRole(Role::PortStaff);
     $this->request = BerthingRequest::factory()->create(['status' => BerthingRequestStatus::CustomsApproved]);
 });
@@ -148,4 +152,66 @@ it('answers 401 to a guest and 404 for an unknown proposal', function () {
 
     $this->postJson("/api/v1/entry-window-proposals/{$proposal->id}/reject", [])->assertUnauthorized();
     $this->actingAs($this->staff, 'web')->postJson('/api/v1/entry-window-proposals/999999/reject', [])->assertNotFound();
+});
+
+function recomputeWindows(mixed $test, ?string $version = null): TestResponse
+{
+    $request = $test->request->fresh();
+
+    return $test->actingAs($test->staff, 'web')->postJson(
+        "/api/v1/berthing-requests/{$request->id}/recompute-windows",
+        ['version' => $version ?? VersionToken::of($request)],
+    );
+}
+
+it('queues a new run for the request and leaves its proposals', function (Part1RunOutcome $outcome) {
+    $proposal = decidableProposal($this->request, $outcome);
+
+    $response = recomputeWindows($this)->assertStatus(202)
+        ->assertJsonPath('status', 'CUSTOMS_APPROVED')
+        ->assertJsonPath('part1_run.status', 'QUEUED');
+
+    $run = Part1Run::query()->findOrFail($response->json('part1_run.id'));
+    $published = $this->fake->published(AiJobType::Part1Run);
+
+    expect($run->berthing_request_id)->toBe($this->request->id)
+        ->and($proposal->fresh()->status)->toBe(EntryWindowProposalStatus::Proposed)
+        ->and($published)->toHaveCount(1)
+        ->and($published[0])->toMatchArray([
+            'run_id' => $run->id,
+            'triggered_by_user_id' => $this->staff->id,
+            'payload' => ['berthing_request_id' => $this->request->id, 'reason' => 'RECOMPUTE'],
+        ]);
+})->with([Part1RunOutcome::WindowsFound, Part1RunOutcome::NoFeasibleWindow, Part1RunOutcome::EnvDataUnavailable]);
+
+it('replaces a run that is still queued or running', function (RunStatus $status) {
+    $older = Part1Run::factory()->create(['berthing_request_id' => $this->request->id]);
+    $older->forceFill(['status' => $status])->save();
+
+    recomputeWindows($this)->assertStatus(202);
+
+    expect($older->fresh()->status)->toBe(RunStatus::Replaced);
+})->with([RunStatus::Queued, RunStatus::Running]);
+
+it('refuses a recompute in another status', function (BerthingRequestStatus $status) {
+    BerthingRequest::changingStatus(fn () => $this->request->forceFill(['status' => $status])->save());
+
+    recomputeWindows($this)->assertConflict()->assertJsonPath('message_key', 'errors.berthing_requests.illegal_transition');
+
+    expect(Part1Run::query()->where('berthing_request_id', $this->request->id)->count())->toBe(0)
+        ->and($this->fake->published(AiJobType::Part1Run))->toBeEmpty()
+        ->and(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->where('entity_type', 'berthing_requests')->where('entity_id', $this->request->id)->count())->toBe(1);
+})->with([
+    BerthingRequestStatus::PreliminaryApproved,
+    BerthingRequestStatus::EntryWindowConfirmed,
+    BerthingRequestStatus::RecommendationGenerated,
+]);
+
+it('refuses a recompute with a stale version or by another role', function () {
+    recomputeWindows($this, '2020-01-01T00:00:00.000000Z')->assertConflict()->assertJsonPath('code', 'VERSION_CONFLICT');
+
+    $this->staff = makeUserWithRole(Role::PortGm);
+    recomputeWindows($this)->assertForbidden();
+
+    expect(Part1Run::query()->where('berthing_request_id', $this->request->id)->count())->toBe(0);
 });

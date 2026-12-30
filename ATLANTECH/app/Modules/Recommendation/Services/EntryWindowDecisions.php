@@ -3,8 +3,10 @@
 namespace App\Modules\Recommendation\Services;
 
 use App\Modules\Access\Models\User;
+use App\Modules\AiBridge\Enums\Part1RunReason;
 use App\Modules\Berthing\Enums\BerthingRequestStatus;
 use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\MasterData\Models\Vessel;
 use App\Modules\Recommendation\Enums\EntryWindowProposalStatus;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\Part1Run;
@@ -19,7 +21,44 @@ use App\Modules\Shared\Support\VersionToken;
  */
 class EntryWindowDecisions
 {
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly Part1RunQueue $part1Runs,
+    ) {}
+
+    /**
+     * Recompute (FR-EW-13, SM-4): a new Part 1 run of a `CUSTOMS_APPROVED` request. A queued or running one becomes
+     * `REPLACED` (`Part1RunQueue`). The proposals stay as they are until the new run brings one (P4-J2). One
+     * transaction; a refusal is audited after the rollback.
+     *
+     * @param  string  $version  Of the request.
+     * @param  string  $route  Method and path of the request, for the audit row of a refusal.
+     * @return array{request: BerthingRequest, run: Part1Run}
+     *
+     * @throws ApiProblemException 409 VERSION_CONFLICT, or CONFLICT when the request is not `CUSTOMS_APPROVED`.
+     */
+    public function recompute(BerthingRequest $request, string $version, User $actor, string $route): array
+    {
+        $outcome = $this->audit->transaction(function () use ($request, $version, $actor): ?array {
+            // The vessel first, as every write of a request (BerthingRequestDecisions).
+            Vessel::query()->sharedLock()->findOrFail($request->vessel_id);
+            $locked = VersionToken::lockAndAssert($request, $version);
+
+            if ($locked->status !== BerthingRequestStatus::CustomsApproved) {
+                return null;
+            }
+
+            return ['request' => $locked, 'run' => $this->part1Runs->queue($locked, Part1RunReason::Recompute, $actor)];
+        });
+
+        if ($outcome === null) {
+            $this->audit->rejectedAttempt($route, ErrorCode::Conflict, 'illegal_transition', $actor->id, $actor->username, $request->getTable(), $request->id);
+
+            throw ApiProblemException::conflict('errors.berthing_requests.illegal_transition');
+        }
+
+        return $outcome;
+    }
 
     /**
      * Reject all windows (FR-EW-12): the proposal becomes `REJECTED` with the reason; the request stays
