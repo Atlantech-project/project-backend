@@ -26,6 +26,26 @@ class SupervisorsOnShift
     public function __construct(private readonly TerminalSupervisors $supervisors) {}
 
     /**
+     * The end of the shift that covers the time or, between two shifts, the start of the next one. Null when no shift is active.
+     */
+    public function shiftEndAfter(CarbonInterface $time): ?CarbonImmutable
+    {
+        $worked = $this->shiftAt($time);
+
+        if ($worked !== null) {
+            return $worked->interval->end;
+        }
+
+        $localDay = CarbonImmutable::instance($time)->setTimezone($this->timezone);
+
+        return collect([$localDay, $localDay->addDay()])
+            ->crossJoin($this->shifts)
+            ->map(fn (array $pair): CarbonImmutable => ShiftInterval::of($pair[0]->toDateString(), $pair[1], $this->timezone)->start)
+            ->filter(fn (CarbonImmutable $start): bool => $start->greaterThan($time))
+            ->sort()->first();
+    }
+
+    /**
      * Null when no active shift covers the time. A shift includes its start and not its end, so consecutive shifts never both match.
      */
     public function shiftAt(CarbonInterface $time): ?WorkedShift

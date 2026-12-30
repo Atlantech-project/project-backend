@@ -73,8 +73,8 @@ class SupervisorRoster
     }
 
     /**
-     * An open yard task that runs during the shift, by its plan or because the ship is still there after its planned end. A shift
-     * that is already over has none.
+     * An open yard task that runs during the shift: by its plan, because the work started early, or because the ship is still there
+     * after its planned end. A shift that is already over has none.
      */
     private function hasYardWork(TerminalSupervisorSchedule $entry): bool
     {
@@ -85,7 +85,9 @@ class SupervisorRoster
         }
 
         return $this->tasks->open($entry->terminal_id)
-            ->where('plan_components.planned_start', '<', $shift->end)
+            ->where(fn (Builder $task) => $task
+                ->where('plan_components.planned_start', '<', $shift->end)
+                ->orWhereExists($this->tasks->report(...)))
             ->where(fn (Builder $task) => $task
                 ->where('plan_components.planned_end', '>', $shift->start)
                 ->when($shift->start->lessThanOrEqualTo(now()), fn (Builder $overdue) => $overdue->orWhere('plan_components.planned_end', '<=', now())))

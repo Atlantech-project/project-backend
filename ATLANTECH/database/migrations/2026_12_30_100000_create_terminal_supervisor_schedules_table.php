@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * P5-M5: who supervises the yard of a terminal on which shift. The terminal is kept on the row, so an entry stays true when the
- * supervisor moves to another terminal. Backend-only, like `task_labels`: no worker grant.
+ * P5-M5: who supervises the yard of a terminal on which shift. The terminal is kept on the row and is part of the key: the entries of
+ * a supervisor who moves to another terminal stay as they were and do not block the new terminal. Backend-only, like `task_labels`: no worker grant.
  */
 return new class extends Migration
 {
@@ -23,8 +23,8 @@ return new class extends Migration
             $table->unsignedBigInteger('port_shift_id');
             $table->unsignedBigInteger('created_by');
 
-            $table->unique(['supervisor_user_id', 'shift_date', 'port_shift_id'], 'uq_terminal_supervisor_schedule');
-            $table->index(['terminal_id', 'shift_date', 'port_shift_id'], 'idx_tss_terminal_shift');
+            $table->unique(['terminal_id', 'shift_date', 'port_shift_id', 'supervisor_user_id'], 'uq_terminal_supervisor_schedule');
+            $table->index(['supervisor_user_id'], 'fk_tss_supervisor');
             $table->index(['port_shift_id'], 'fk_tss_shift');
             $table->index(['created_by'], 'fk_tss_created_by');
 

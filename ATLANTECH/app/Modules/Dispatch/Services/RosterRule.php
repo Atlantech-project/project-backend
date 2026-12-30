@@ -6,6 +6,7 @@ use App\Modules\Access\Services\TerminalSupervisors;
 use App\Modules\Dispatch\Enums\YardTaskAttention;
 use App\Modules\MasterData\Services\SupervisorsOnShift;
 use App\Modules\Plan\Models\PlanComponent;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
@@ -28,7 +29,7 @@ class RosterRule
         // Work that runs belongs to the shift of now, however long the ship stays; work ahead to the shift it starts in.
         $onShift = $this->roster->userIds((int) $task->terminal_id, $this->roster->shiftAt($this->isUnderWay($task, $now) ? $now : $task->planned_start));
 
-        if ($this->isAvailable($task) && (in_array($task->assigned_user_id, $onShift, true) || $this->officerDecided($task, $now))) {
+        if ($this->isAvailable($task) && (in_array($task->assigned_user_id, $onShift, true) || $this->stands($task, $now))) {
             return null;
         }
 
@@ -42,7 +43,7 @@ class RosterRule
             $task->assigned_user_id === null => YardTaskAttention::Unassigned,
             ! $this->isAvailable($task) => YardTaskAttention::SupervisorUnavailable,
             $this->isUnderWay($task, $now)
-                && ! $this->officerDecided($task, $now)
+                && ! $this->stands($task, $now)
                 && ! in_array($task->assigned_user_id, $this->roster->userIds((int) $task->terminal_id, $this->roster->shiftAt($now)), true) => YardTaskAttention::ShiftEnded,
             default => null,
         };
@@ -73,18 +74,27 @@ class RosterRule
     }
 
     /**
-     * The officer's choice stands until the end of the shift it was made for: the one in which the work starts, or the one in
-     * which the officer chose when the work was already running. With no shift at that time, it stands until a shift runs again.
+     * Whether the present supervisor keeps the ship although they are not on shift. The officer's choice stands until the end of the
+     * shift it was made for: the one in which the work is planned to start, or the one in which the officer chose when that was
+     * later or the work was already running. A supervisor of the roster who starts early keeps the ship until the end of the shift
+     * in which they started, so it does not go to somebody else for the last minutes. Neither end moves as time passes.
      */
-    private function officerDecided(PlanComponent $task, CarbonInterface $now): bool
+    private function stands(PlanComponent $task, CarbonInterface $now): bool
     {
-        if ($task->assigned_by === null || $task->assigned_at === null) {
+        if ($task->assigned_at === null) {
             return false;
         }
 
-        $startedEarly = $this->isUnderWay($task, $now) && $task->planned_start->greaterThan($now);
-        $chosenFor = $this->roster->shiftAt($startedEarly ? $task->assigned_at : $task->assigned_at->max($task->planned_start));
+        $startedAt = $task->getAttribute('started_at');
+        $startedAt = $startedAt === null ? null : CarbonImmutable::parse($startedAt, 'UTC');
+        $isChosenWhileRunning = $startedAt !== null && $task->assigned_at->greaterThanOrEqualTo($startedAt);
 
-        return $chosenFor === null ? $this->roster->shiftAt($now) === null : $chosenFor->interval->end->greaterThan($now);
+        $decidedFor = match (true) {
+            $task->assigned_by !== null => $isChosenWhileRunning ? $task->assigned_at : $task->assigned_at->max($task->planned_start),
+            $startedAt !== null && ! $isChosenWhileRunning && $startedAt->lessThan($task->planned_start) => $startedAt,
+            default => null,
+        };
+
+        return $decidedFor !== null && ($this->roster->shiftEndAfter($decidedFor)?->greaterThan($now) ?? true);
     }
 }

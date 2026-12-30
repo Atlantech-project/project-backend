@@ -156,6 +156,29 @@ it('keeps the last supervisor of the running shift while a ship is late', functi
     roster('DELETE', '/'.rosterEntry($this->ali, $this->day)->id)->assertNoContent();
 });
 
+it('keeps the last supervisor of the running shift while a ship that came early is worked, and of the shifts until its plan', function () {
+    $task = confirmedYardPlan($this->unit->terminal_id, $this->ali)['yard'];
+    $task->update(['planned_start' => '2027-03-03 15:00:00', 'planned_end' => '2027-03-03 20:00:00']);
+    $entries = [rosterEntry($this->ali, $this->night), rosterEntry($this->ali, $this->day)];
+    DB::table('actual_status_updates')->insert(['client_event_id' => fake()->uuid(), 'plan_component_id' => $task->id, 'component_type' => ComponentType::TerminalOps->value, 'reported_by' => $this->ali->id, 'status' => 'STARTED', 'reported_at' => now(), 'client_sent_at' => now(), 'received_at' => now(), 'sync_source' => 'TABLET']);
+
+    foreach ($entries as $entry) {
+        roster('DELETE', "/{$entry->id}")->assertStatus(409);
+    }
+});
+
+it('is not blocked by the entries a supervisor has at the terminal they left', function () {
+    $old = rosterEntry($this->ali, $this->day, '2027-03-05');
+    $new = OrganizationUnit::factory()->create();
+    DB::table('user_role_assignments')->where('user_id', $this->ali->id)->update(['organization_unit_id' => $new->id]);
+    app('auth')->forgetGuards();
+
+    $this->actingAs(makeUserWithRole(Role::TerminalAdmin, unit: $new), 'web')
+        ->postJson("/api/v1/terminals/{$new->terminal_id}/supervisor-schedules", ['entries' => [['user_id' => $this->ali->id, 'shift_date' => '2027-03-05', 'port_shift_id' => $this->day->id]]])
+        ->assertCreated();
+    expect($old->fresh())->not->toBeNull();
+});
+
 it('refuses to remove a past entry, an unknown one and one of another terminal', function () {
     roster('DELETE', '/'.rosterEntry($this->ali, $this->day, '2027-03-01')->id)->assertStatus(422)->assertJsonPath('errors.shift_date', ['errors.schedules.past_date']);
     roster('DELETE', '/999999')->assertNotFound();

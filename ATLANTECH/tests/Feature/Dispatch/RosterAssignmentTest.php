@@ -15,6 +15,8 @@ use App\Modules\Shared\Models\AuditLog;
 use App\Modules\Shared\Support\VersionToken;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
@@ -231,17 +233,88 @@ it('keeps the present supervisor for one more shift when the officer chooses the
     expect(onTheShip())->toBe(['Mahmoud', null]);
 });
 
-it('counts the shift in which the officer chose when the ship started before its plan', function () {
-    rosterDay('2027-03-01', $this->evening, $this->samir);
+it('keeps the officer\'s choice for its shift when that person starts a little early', function (bool $isOnTheRoster) {
+    $this->task->update(['planned_start' => CarbonImmutable::parse('2027-03-02 08:00', 'Africa/Cairo')->utc()]);
+    rosterDay('2027-03-02', $this->night, $this->ali);
+    rosterDay('2027-03-02', $this->day, $this->samir, ...($isOnTheRoster ? [$this->omar] : []));
     officerPicks($this->omar);
+
+    atCairoTime('2027-03-02 07:50');
+    reportYardWork('STARTED');
+    foreach (['07:51', '08:00', '15:59'] as $time) {
+        atCairoTime("2027-03-02 {$time}");
+        runRoster();
+        expect(onTheShip())->toBe(['Omar', null], $time);
+    }
+})->with(['one of two on the shift' => [true], 'not on the roster' => [false]]);
+
+it('leaves a ship with the supervisor of the roster who starts it a little early', function () {
+    $this->task->update(['planned_start' => CarbonImmutable::parse('2027-03-02 08:00', 'Africa/Cairo')->utc()]);
+    rosterDay('2027-03-02', $this->night, $this->ali);
+    rosterDay('2027-03-02', $this->day, $this->samir);
+    runRoster();
+
+    atCairoTime('2027-03-02 07:50');
+    reportYardWork('STARTED');
+    foreach (['07:51', '08:00'] as $time) {
+        atCairoTime("2027-03-02 {$time}");
+        runRoster();
+        expect(onTheShip())->toBe(['Samir', null], $time);
+    }
+});
+
+it('follows the shifts of a ship that came many hours early', function () {
+    rosterDay('2027-03-02', $this->night, $this->ali);
+    rosterDay('2027-03-01', $this->evening, $this->samir);
+    runRoster();
+    $this->travel(1)->minutes();
     reportYardWork('STARTED');
     runRoster();
-    expect(onTheShip())->toBe(['Omar', null]);
+    expect(onTheShip())->toBe(['Ali', null]);
 
     atCairoTime('2027-03-01 16:00');
     runRoster();
     expect(onTheShip())->toBe(['Samir', null]);
+
+    atCairoTime('2027-03-02 00:00');
+    runRoster();
+    expect(onTheShip())->toBe(['Ali', null]);
 });
+
+it('ends a choice made while the work already ran with that shift, for good', function () {
+    officerPicks($this->ali);
+    $this->travel(1)->minutes();
+    reportYardWork('STARTED');
+    $this->travel(1)->minutes();
+    officerPicks($this->omar);
+    expect(onTheShip())->toBe(['Omar', null]);
+
+    foreach (['2027-03-01 16:00', '2027-03-02 05:59', '2027-03-02 06:00', '2027-03-02 07:59'] as $time) {
+        atCairoTime($time);
+        expect(onTheShip())->toBe(['Omar', 'SHIFT_ENDED'], $time);
+    }
+});
+
+it('follows a shift over midnight, also on the nights the clock changes', function (string $evening, string $lastMinute, string $morning) {
+    PortShift::query()->update(['is_active' => false]);
+    $overnight = PortShift::factory()->create(['start_time' => '22:00:00', 'end_time' => '06:00:00']);
+    $day = PortShift::factory()->create(['start_time' => '06:00:00', 'end_time' => '14:00:00']);
+    $start = CarbonImmutable::parse($evening, 'UTC');
+    $this->task->update(['planned_start' => $start, 'planned_end' => $start->addDay()]);
+    $date = $start->setTimezone('Africa/Cairo');
+    rosterDay($date->toDateString(), $overnight, $this->ali);
+    rosterDay($date->addDay()->toDateString(), $day, $this->samir);
+
+    foreach ([[$evening, 'Ali'], [$lastMinute, 'Ali'], [$morning, 'Samir']] as [$time, $name]) {
+        $this->travelTo(CarbonImmutable::parse($time, 'UTC'));
+        runRoster();
+        expect(onTheShip())->toBe([$name, null], $time);
+    }
+})->with([
+    'eight hours' => ['2027-03-02 20:00', '2027-03-03 03:59', '2027-03-03 04:00'],
+    'seven hours, the clock goes forward' => ['2027-04-29 20:00', '2027-04-30 02:59', '2027-04-30 03:00'],
+    'nine hours, the clock goes back' => ['2027-10-28 19:00', '2027-10-29 03:59', '2027-10-29 04:00'],
+]);
 
 it('gives the ship of a supervisor who left to the one on shift, also after an officer chose them', function () {
     rosterDay('2027-03-02', $this->night, $this->ali, $this->samir);
@@ -304,6 +377,18 @@ it('changes nothing while no shift runs, and lets the officer\'s choice stand un
     expect(onTheShip())->toBe(['Mahmoud', null]);
 });
 
+it('does not bring back a choice made between two shifts when the next day has the same gap', function () {
+    $this->day->update(['is_active' => false]);
+    atCairoTime('2027-03-02 09:00');
+    officerPicks($this->omar);
+    expect(onTheShip())->toBe(['Omar', null]);
+
+    foreach (['2027-03-02 16:00', '2027-03-03 09:00'] as $time) {
+        atCairoTime($time);
+        expect(onTheShip())->toBe(['Omar', 'SHIFT_ENDED'], $time);
+    }
+});
+
 it('goes on with the other ships when one fails, reports the failure and ends as failed', function () {
     Exceptions::fake();
     $other = shipAtBerth('2027-03-02 07:00');
@@ -322,5 +407,7 @@ it('goes on with the other ships when one fails, reports the failure and ends as
 });
 
 it('runs every minute', function () {
-    $this->artisan('schedule:list')->expectsOutputToContain('terminal-ops:assign-from-roster')->assertSuccessful();
+    $event = collect(app(Schedule::class)->events())->sole(fn (Event $event): bool => str_contains((string) $event->command, 'terminal-ops:assign-from-roster'));
+
+    expect($event->expression)->toBe('* * * * *')->and($event->withoutOverlapping)->toBeTrue()->and($event->onOneServer)->toBeTrue();
 });

@@ -13,6 +13,7 @@ use App\Modules\MasterData\Models\TugMasterSchedule;
 use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Enums\ResourceKind;
 use App\Modules\Shared\Events\ResourceChanged;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -130,6 +131,7 @@ class ShiftScheduleService
                     ->where($userColumn, $entry['user_id'])
                     ->where('shift_date', $entry['shift_date'])
                     ->where('port_shift_id', $entry['port_shift_id'])
+                    ->when($terminalId !== null, fn (Builder $entries) => $entries->where('terminal_id', $terminalId))
                     ->exists();
 
                 if ($exists || isset($seen[$key])) {
