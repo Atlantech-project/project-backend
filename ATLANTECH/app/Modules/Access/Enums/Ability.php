@@ -59,6 +59,7 @@ enum Ability: string
     // Terminal planning (own terminal)
     case YardRecommendationsDecide = 'yard-recommendations.decide';
     case TosExportRecord = 'tos-export.record';
+    case TerminalOpsAssign = 'terminal-ops.assign';
 
     // Field execution
     case TasksOwnRead = 'tasks.own.read';
