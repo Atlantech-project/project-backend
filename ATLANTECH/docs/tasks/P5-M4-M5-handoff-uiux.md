@@ -49,7 +49,7 @@ So the main job of P-63 is to show quickly **which ships need the officer now**.
 - *Hand over* for several ships to one supervisor.
 - There is no "remove supervisor": a ship can only be given to somebody else.
 - Executed ships cannot be changed.
-- The officer's choice stands until the end of that shift; then the shifts decide again. To keep the same person for one more shift, the officer chooses them again.
+- The officer's choice stands until the end of that shift (when a ship comes more than one shift early: until the end of the shift in which its work started); then the shifts decide again. To keep the same person for one more shift, the officer chooses them again.
 
 **The supervisor picker**
 
