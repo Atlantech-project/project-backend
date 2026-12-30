@@ -147,10 +147,11 @@ it('reads a page with the same number of queries however many ships it holds', f
 
         return count(DB::getQueryLog());
     };
-    confirmedYardPlan($this->terminalId, $this->ali);
+    confirmedYardPlan($this->terminalId, $this->ali)['yard']->update(['assigned_by' => $this->officer->id]);
     $count(); // The first call also reads the officer's role, once per instance.
     $one = $count();
-    confirmedYardPlan($this->terminalId, makeUserWithRole(Role::TerminalSupervisor, unit: $this->unit));
+    confirmedYardPlan($this->terminalId, makeUserWithRole(Role::TerminalSupervisor, unit: $this->unit))['yard']
+        ->update(['assigned_by' => makeUserWithRole(Role::TerminalOfficer, unit: $this->unit)->id]);
     confirmedYardPlan($this->terminalId, $this->ali);
 
     expect($count())->toBe($one);

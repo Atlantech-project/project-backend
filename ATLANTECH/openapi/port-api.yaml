@@ -1787,9 +1787,9 @@ paths:
       operationId: terminalOperationsTasksList
       summary: List the yard tasks of a terminal
       description: >-
-        One task per container ship whose plan is confirmed at this container terminal (ability `port-state.read`); a
-        terminal-scoped role gets 403 for another terminal. `state=open` (default) lists the work still to do, the next
-        ship first; `state=done` lists the executed work, the latest first. A report from the tablet changes `status`
+        The yard work of container ships at this container terminal, one task per plan (ability `port-state.read`); a
+        terminal-scoped role gets 403 for another terminal. `state=open` (default) lists the work still to do of confirmed
+        plans, the next ship first; `state=done` lists every executed task, whatever became of its plan, the latest first. A report from the tablet changes `status`
         without a new `version`, and no live event tells about it.
       security:
         - cookieAuth: []

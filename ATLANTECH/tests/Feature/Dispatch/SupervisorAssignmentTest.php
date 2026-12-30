@@ -112,15 +112,25 @@ it('puts a supervisor on a yard task that has none, with the officer, the time a
 it('hands several ships over at once, and a started one stays started with its first reporter', function () {
     $first = confirmedYardPlan($this->terminalId, $this->ali)['yard'];
     $second = confirmedYardPlan($this->terminalId, $this->ali)['yard'];
+    $previousOfficer = makeUserWithRole(Role::TerminalOfficer, unit: $this->unit);
+    PlanComponent::query()->whereKey([$first->id, $second->id])->update(['assigned_by' => $previousOfficer->id, 'assigned_at' => '2027-03-01 07:00:00', 'updated_at' => $first->updated_at]);
     reportFromTablet($this->ali, $first, 'STARTED')->assertJsonPath('results.0.result', 'APPLIED');
 
     $response = assignSupervisor($this->samir->id, [$second, $first])->assertOk();
 
     expect($response->json('data.*.id'))->toBe([$second->id, $first->id])
         ->and($response->json('data.*.status'))->toBe(['ASSIGNED', 'STARTED'])
-        ->and(PlanComponent::query()->whereKey([$first->id, $second->id])->pluck('assigned_user_id')->all())->toBe([$this->samir->id, $this->samir->id])
         ->and(ActualStatusUpdate::query()->sole()->reported_by)->toBe($this->ali->id)
         ->and(AuditLog::query()->where('entity_type', 'plan_components')->count())->toBe(2);
+
+    foreach ([$first, $second] as $task) {
+        $audit = AuditLog::query()->where('entity_type', 'plan_components')->where('entity_id', $task->id)->sole();
+
+        expect($task->fresh())->assigned_user_id->toBe($this->samir->id)->assigned_by->toBe($this->officer->id)
+            ->and($task->fresh()->assigned_at->toDateTimeString())->toBe('2027-03-01 08:01:00')
+            ->and($audit->before_state)->toMatchArray(['assigned_user_id' => $this->ali->id, 'assigned_by' => $previousOfficer->id])
+            ->and($audit->after_state)->toMatchArray(['assigned_user_id' => $this->samir->id, 'assigned_by' => $this->officer->id]);
+    }
 });
 
 it('lets the new supervisor finish on the tablet, refuses the old one, and the ship can depart', function () {
@@ -142,6 +152,10 @@ it('lets the new supervisor finish on the tablet, refuses the old one, and the s
         ->and(tabletTasks($pilot)[0]['system_label'])->toBeNull()
         ->and(tabletTasks($master)[0]['system_label'])->toBeNull();
     reportFromTablet($this->ali, $ship['yard'], 'DONE')->assertJsonPath('results.0.reason_code', 'NOT_ASSIGNED');
+    app('auth')->forgetGuards();
+    $history = $this->actingAs($this->ali, 'web')->getJson('/api/v1/sync/events?from=2027-03-01T00:00:00Z&to=2027-03-02T00:00:00Z')->assertOk();
+    expect($history->json('data.*.result'))->toBe(['REJECTED', 'APPLIED'])
+        ->and($history->json('data.0.task.id'))->toBe($ship['yard']->id);
 
     foreach ([[$pilot, 'pilot'], [$master, 'tug']] as [$user, $part]) {
         reportFromTablet($user, $ship[$part], 'STARTED')->assertJsonPath('results.0.result', 'APPLIED');
@@ -199,6 +213,16 @@ it('refuses a stale version, names the task, and saves none of the others', func
     expect($fresh->fresh()->assigned_user_id)->toBeNull()
         ->and($stale->fresh()->assigned_user_id)->toBe($this->ali->id)
         ->and(refusedAttempts())->toBe([['type' => 'plan_components', 'id' => $stale->id, 'reason' => 'stale_version']]);
+});
+
+it('checks the version before the person and the state of the task (FR-GL-01)', function () {
+    $stale = confirmedYardPlan($this->terminalId)['yard'];
+    $this->travel(1)->minutes();
+    assignSupervisor($this->ali->id, [$stale])->assertOk();
+    reportFromTablet($this->ali, $stale, 'STARTED');
+    reportFromTablet($this->ali, $stale, 'DONE');
+
+    assignSupervisor(999_999, [$stale])->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
 });
 
 it('refuses a task whose work or plan has ended, and saves none of the others', function (string $case, string $reason) {

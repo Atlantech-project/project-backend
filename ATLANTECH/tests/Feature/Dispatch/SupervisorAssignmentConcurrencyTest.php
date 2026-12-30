@@ -144,6 +144,18 @@ it('lets one of two officers win', function () {
         ->and($this->task->fresh()->assigned_user_id)->toBe($this->officer->id);
 });
 
+it('waits for a cancellation of the plan and then refuses', function () {
+    $other = heldElsewhere([
+        "SELECT * FROM operational_plans WHERE id = {$this->task->operational_plan_id} FOR UPDATE",
+        "UPDATE operational_plans SET status = 'CANCELLED' WHERE id = {$this->task->operational_plan_id}",
+    ]);
+    $answer = handOver();
+
+    expect($other->wait()->output())->toBe('ready committed')
+        ->and($answer?->messageKey)->toBe('errors.terminal_tasks.not_open')
+        ->and($this->task->fresh()->assigned_user_id)->toBe($this->ali->id);
+});
+
 it('does not give a ship to a supervisor who is being deactivated', function () {
     $other = heldElsewhere([
         "SELECT * FROM users WHERE id = {$this->samir->id} FOR UPDATE",

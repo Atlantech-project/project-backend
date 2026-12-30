@@ -9,8 +9,9 @@ use App\Modules\Dispatch\Services\YardTasks;
 use App\Modules\MasterData\Models\Terminal;
 
 /**
- * GET /api/v1/terminals/{terminal}/operations-tasks (P5-M4): the yard work of the confirmed plans at this terminal, `state` `open`
- * (default, next first) or `done` (latest first); filters `supervisor_user_id` and `unassigned`; 401, 403, 404, 422.
+ * GET /api/v1/terminals/{terminal}/operations-tasks (P5-M4): `state` `open` (default) is the work still to do of the confirmed plans at
+ * this terminal, next first; `done` is every executed task, whatever became of its plan, latest first. Filters
+ * `supervisor_user_id` and `unassigned`; 401, 403, 404, 422.
  */
 class YardTaskController extends Controller
 {
