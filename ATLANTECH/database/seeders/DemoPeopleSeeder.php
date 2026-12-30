@@ -10,6 +10,7 @@ use App\Modules\MasterData\Models\PilotSchedule;
 use App\Modules\MasterData\Models\PortProfile;
 use App\Modules\MasterData\Models\PortShift;
 use App\Modules\MasterData\Models\Terminal;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\MasterData\Models\Tugboat;
 use App\Modules\MasterData\Models\TugMasterProfile;
 use App\Modules\MasterData\Models\TugMasterSchedule;
@@ -117,6 +118,10 @@ class DemoPeopleSeeder extends Seeder
         $masterIds = User::query()->whereIn('username', array_column($people['tugs'], 'master_username'))->orderBy('username')->pluck('id')->values();
         $pilotsBy = User::query()->where('username', $people['scheduled_by']['pilots'])->value('id');
         $mastersBy = User::query()->where('username', $people['scheduled_by']['tug_masters'])->value('id');
+        $supervisors = collect($people['role_users'])->where('role', 'TERMINAL_SUPERVISOR');
+        $supervisorIds = User::query()->whereIn('username', $supervisors->pluck('username'))->orderBy('username')->pluck('id')->values();
+        $supervisorsBy = User::query()->where('username', $people['scheduled_by']['supervisors'])->value('id');
+        $terminalId = Terminal::query()->where('code', $supervisors->first()['unit'])->value('id');
 
         for ($day = 0; $day < $people['schedule_days']; $day++) {
             $date = $start->copy()->addDays($day)->toDateString();
@@ -126,6 +131,16 @@ class DemoPeopleSeeder extends Seeder
                     ['pilot_user_id' => $id, 'shift_date' => $date, 'port_shift_id' => $shiftIds[($index + $day) % $shiftIds->count()]],
                     ['created_by' => $pilotsBy],
                 );
+            }
+
+            foreach ($supervisorIds as $index => $id) {
+                // On every second day the first supervisor also works the next shift, so that shift has two people to choose from.
+                foreach ($index === 0 && $day % 2 === 1 ? [0, 1] : [0] as $extra) {
+                    TerminalSupervisorSchedule::query()->firstOrCreate(
+                        ['supervisor_user_id' => $id, 'shift_date' => $date, 'port_shift_id' => $shiftIds[($index + $day + $extra) % $shiftIds->count()]],
+                        ['terminal_id' => $terminalId, 'created_by' => $supervisorsBy],
+                    );
+                }
             }
 
             foreach ($masterIds as $index => $id) {

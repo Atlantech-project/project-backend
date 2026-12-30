@@ -5,6 +5,7 @@ use App\Modules\Access\Models\User;
 use App\Modules\Access\Models\UserRoleAssignment;
 use App\Modules\MasterData\Models\PilotProfile;
 use App\Modules\MasterData\Models\PilotSchedule;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\MasterData\Models\Tugboat;
 use App\Modules\MasterData\Models\TugMasterProfile;
 use App\Modules\MasterData\Models\TugMasterSchedule;
@@ -54,6 +55,8 @@ it('schedules every pilot and tug master for 7 days, one shift a day', function 
 
     expect(PilotSchedule::query()->count())->toBe(12 * 7)
         ->and(TugMasterSchedule::query()->count())->toBe(10 * 7)
+        ->and(TerminalSupervisorSchedule::query()->where('shift_date', '2026-11-10')->distinct('port_shift_id')->count('port_shift_id'))->toBe(3)
+        ->and(TerminalSupervisorSchedule::query()->count())->toBe(3 * 7 + 3)
         ->and(PilotSchedule::query()->min('shift_date'))->toBe('2026-11-10')
         ->and(PilotSchedule::query()->max('shift_date'))->toBe('2026-11-16')
         ->and(PilotSchedule::query()->where('shift_date', '2026-11-10')->distinct('port_shift_id')->count('port_shift_id'))->toBe(3);

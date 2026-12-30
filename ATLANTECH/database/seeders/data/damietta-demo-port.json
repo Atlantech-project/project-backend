@@ -771,7 +771,8 @@
     "schedule_days": 7,
     "scheduled_by": {
       "pilots": "pilotage.officer",
-      "tug_masters": "tug.officer"
+      "tug_masters": "tug.officer",
+      "supervisors": "terminal.admin"
     }
   }
 }
