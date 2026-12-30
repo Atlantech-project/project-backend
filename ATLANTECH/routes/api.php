@@ -46,6 +46,7 @@ use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Plan\Http\Controllers\ConfirmPlanController;
 use App\Modules\Realtime\Http\Controllers\BroadcastingAuthController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
+use App\Modules\Recommendation\Http\Controllers\ConfirmEntryWindowController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Recommendation\Http\Controllers\EntryWindowRunController;
 use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
@@ -211,6 +212,7 @@ Route::middleware('port.api')->group(function () {
     Route::post('entry-window-proposals/{entryWindowProposal}/reject', RejectEntryWindowsController::class)->middleware(['ability:entry-window.decide', 'version.token:entryWindowProposal'])->name('entry-window-proposals.reject');
     Route::post('berthing-requests/{berthingRequest}/recompute-windows', [EntryWindowRunController::class, 'recompute'])->middleware(['ability:entry-window.decide', 'version.token:berthingRequest'])->name('berthing-requests.recompute-windows');
     Route::post('berthing-requests/{berthingRequest}/reopen-window', [EntryWindowRunController::class, 'reopen'])->middleware(['ability:entry-window.decide', 'version.token:berthingRequest'])->name('berthing-requests.reopen-window');
+    Route::post('entry-window-proposals/{entryWindowProposal}/confirm', ConfirmEntryWindowController::class)->middleware(['ability:entry-window.decide', 'version.token:entryWindowProposal'])->name('entry-window-proposals.confirm');
     Route::get('berthing-requests/{berthingRequest}/recommendation', RecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation');
     Route::post('berthing-requests/{berthingRequest}/recommendation/confirm', ConfirmPlanController::class)->middleware('ability:plans.confirm')->name('berthing-requests.recommendation.confirm');
     Route::post('berthing-requests/{berthingRequest}/recommendation/regenerate', RegenerateRecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation.regenerate');

@@ -12,6 +12,8 @@ use App\Modules\AiBridge\Mock\MockWorkResult;
 use App\Modules\AiBridge\Publishing\AiJobPublisher;
 use App\Modules\Berthing\Enums\BerthingRequestStatus as S;
 use App\Modules\Berthing\Models\BerthingRequest;
+use App\Modules\Environment\Enums\ForecastRunPullType;
+use App\Modules\Environment\Models\ForecastRun;
 use App\Modules\MasterData\Models\Berth;
 use App\Modules\MasterData\Models\PortSetting;
 use App\Modules\MasterData\Models\Terminal;
@@ -22,9 +24,11 @@ use App\Modules\Realtime\Sse\SseEventStore;
 use App\Modules\Recommendation\Enums\RecommendationStatus;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
 use App\Modules\Recommendation\Models\FeasibleWindow;
+use App\Modules\Recommendation\Models\Part1Run;
 use App\Modules\Recommendation\Models\Part2HeldTrigger;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Services\Part2TriggerInbox;
+use App\Modules\Shared\Enums\RunStatus;
 use App\Modules\Shared\Models\AuditLog;
 use App\Modules\Shared\Support\VersionToken;
 use Database\Seeders\AiSeedSpecSeeder;
@@ -184,4 +188,31 @@ it('keeps the old version when the regeneration finds no plan', function () {
     expect(Recommendation::query()->sole()->status)->toBe(RecommendationStatus::PendingReview)
         ->and($request->fresh()->status)->toBe(S::RecommendationGenerated)
         ->and(array_column(part2Events(), 'event'))->toBe(['RECOMMENDATION_READY', 'RUN_FAILED']);
+});
+
+it('ends in a generated recommendation after a window confirmation', function () {
+    PortSetting::query()->updateOrCreate(['setting_key' => 'part1_stored_data_max_age_hours'], ['setting_value' => '48', 'value_type' => 'INT']);
+    $request = BerthingRequest::factory()->create([
+        'status' => S::CustomsApproved,
+        'requested_terminal_id' => $this->terminal->id,
+        'vessel_id' => Vessel::factory()->create(['name' => 'MSC Aurora', 'vessel_type_id' => $this->bulkCarrier->id])->id,
+    ]);
+    $forecast = ForecastRun::factory()->create([
+        'berthing_request_id' => $request->id, 'pull_type' => ForecastRunPullType::OnDemand,
+        'pulled_at' => now(), 'horizon_start' => now(), 'horizon_end' => now()->addDays(5),
+    ]);
+    $proposal = EntryWindowProposal::factory()->create(['berthing_request_id' => $request->id, 'forecast_run_id' => $forecast->id])->fresh();
+    $window = FeasibleWindow::factory()->create([
+        'proposal_id' => $proposal->id, 'window_start' => now()->addDay(), 'window_end' => now()->addDay()->addHours(4),
+    ]);
+    Part1Run::factory()->create(['berthing_request_id' => $request->id, 'status' => RunStatus::Done, 'entry_window_proposal_id' => $proposal->id]);
+    config(['sanctum.stateful' => ['localhost:5173']]);
+
+    $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/'])
+        ->actingAs($this->staff, 'web')
+        ->postJson("/api/v1/entry-window-proposals/{$proposal->id}/confirm", ['window_id' => $window->id, 'version' => VersionToken::of($proposal)])
+        ->assertOk();
+    playLastSolve();
+
+    expect($request->fresh()->status)->toBe(S::RecommendationGenerated);
 });
