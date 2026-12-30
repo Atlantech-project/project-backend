@@ -47,6 +47,21 @@ it('tells the new pilot, the old one and the others on the plan when the pilot i
     ]);
 });
 
+it('tells the old and the new yard supervisor and nobody else, and labels no other task (P5-M4)', function () {
+    $old = makeUserWithRole(Role::TerminalSupervisor);
+    $new = makeUserWithRole(Role::TerminalSupervisor);
+    $plan = confirmedYardPlan($old->accessScope()->terminalIds[0], $old, $this->pilot, $this->master);
+    $this->sent = [];
+
+    $plan['yard']->update(['assigned_user_id' => $new->id]);
+
+    expect($this->sent)->toEqualCanonicalizing([
+        "TASK_UPDATED {$old->id}:{$plan['yard']->id}",
+        "TASK_UPDATED {$new->id}:{$plan['yard']->id}",
+    ])->and(DB::table('task_labels')->get(['plan_component_id', 'user_id', 'label'])->map(fn ($row) => (array) $row)->all())
+        ->toBe([['plan_component_id' => $plan['yard']->id, 'user_id' => $old->id, 'label' => 'OVERRIDDEN']]);
+});
+
 it('tells only the task\'s own user when its time moves', function () {
     $this->plan['pilot']->update(['planned_start' => '2027-03-02 07:00:00']);
 
