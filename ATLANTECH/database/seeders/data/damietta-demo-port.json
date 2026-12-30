@@ -600,6 +600,18 @@
         "name": "Ali Fathy",
         "role": "TERMINAL_SUPERVISOR",
         "unit": "DCT"
+      },
+      {
+        "username": "terminal.supervisor.02",
+        "name": "Samir Adel",
+        "role": "TERMINAL_SUPERVISOR",
+        "unit": "DCT"
+      },
+      {
+        "username": "terminal.supervisor.03",
+        "name": "Mahmoud Gaber",
+        "role": "TERMINAL_SUPERVISOR",
+        "unit": "DCT"
       }
     ],
     "pilots": [
