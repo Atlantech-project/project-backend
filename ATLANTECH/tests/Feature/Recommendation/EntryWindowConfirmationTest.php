@@ -173,6 +173,12 @@ it('refuses with the reason and changes nothing', function (string $reason, Clos
         return [];
     }],
     'a window of another proposal' => ['not_latest_result', fn (): array => ['window' => FeasibleWindow::factory()->create()]],
+    'the latest result has no feasible window' => ['not_latest_result', function (array $case): array {
+        $empty = EntryWindowProposal::factory()->create(['berthing_request_id' => $case['request']->id, 'forecast_run_id' => $case['proposal']->forecast_run_id]);
+        confirmationPart1Run($case['request'], ['outcome' => Part1RunOutcome::NoFeasibleWindow, 'entry_window_proposal_id' => $empty->id]);
+
+        return ['proposal' => $empty->fresh()];
+    }],
     'all windows rejected' => ['not_open', function (array $case): array {
         DB::table('entry_window_proposals')->where('id', $case['proposal']->id)->update([
             'status' => 'REJECTED', 'rejection_reason' => 'Swell', 'rejected_by' => test()->staff->id, 'rejected_at' => now(),
@@ -196,6 +202,18 @@ it('refuses with the reason and changes nothing', function (string $reason, Clos
         return [];
     }],
 ]);
+
+it('confirms only once', function () {
+    $case = confirmableCase();
+    postWindowConfirmation($this, $case)->assertOk();
+
+    postWindowConfirmation($this, $case)->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
+    postWindowConfirmation($this, ['proposal' => $case['proposal']->fresh()] + $case)
+        ->assertStatus(409)
+        ->assertJsonPath('message_key', 'errors.berthing_requests.illegal_transition');
+
+    expect($this->publisher->published(AiJobType::Part2Solve))->toHaveCount(1);
+});
 
 it('refuses a stale version once', function () {
     $case = confirmableCase();
