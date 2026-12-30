@@ -55,7 +55,7 @@ afterEach(function () {
  *
  * @return array{request: BerthingRequest, proposal: EntryWindowProposal, window: FeasibleWindow}
  */
-function confirmable(string $vesselTypeCode = 'BULK_CARRIER'): array
+function confirmableCase(string $vesselTypeCode = 'BULK_CARRIER'): array
 {
     $type = VesselType::query()->where('code', $vesselTypeCode)->first() ?? VesselType::factory()->create(['code' => $vesselTypeCode]);
     $request = BerthingRequest::factory()->create([
@@ -70,7 +70,7 @@ function confirmable(string $vesselTypeCode = 'BULK_CARRIER'): array
     $window = FeasibleWindow::factory()->create([
         'proposal_id' => $proposal->id, 'window_start' => now()->addDay(), 'window_end' => now()->addDay()->addHours(4),
     ]);
-    part1RunOf($request, ['outcome' => Part1RunOutcome::WindowsFound, 'entry_window_proposal_id' => $proposal->id]);
+    confirmationPart1Run($request, ['outcome' => Part1RunOutcome::WindowsFound, 'entry_window_proposal_id' => $proposal->id]);
 
     return ['request' => $request->fresh(), 'proposal' => $proposal->fresh(), 'window' => $window->fresh()];
 }
@@ -78,7 +78,7 @@ function confirmable(string $vesselTypeCode = 'BULK_CARRIER'): array
 /**
  * @param  array<string, mixed>  $attributes
  */
-function part1RunOf(BerthingRequest $request, array $attributes = []): Part1Run
+function confirmationPart1Run(BerthingRequest $request, array $attributes = []): Part1Run
 {
     return Part1Run::factory()->create($attributes + ['berthing_request_id' => $request->id, 'status' => RunStatus::Done]);
 }
@@ -86,7 +86,7 @@ function part1RunOf(BerthingRequest $request, array $attributes = []): Part1Run
 /**
  * @param  array<string, mixed>  $body
  */
-function confirmWindow(mixed $test, array $case, array $body = []): TestResponse
+function postWindowConfirmation(mixed $test, array $case, array $body = []): TestResponse
 {
     return $test->actingAs($test->staff, 'web')->postJson(
         "/api/v1/entry-window-proposals/{$case['proposal']->id}/confirm",
@@ -94,7 +94,7 @@ function confirmWindow(mixed $test, array $case, array $body = []): TestResponse
     );
 }
 
-function expectNotConfirmed(mixed $test, array $case, S $status = S::CustomsApproved): void
+function expectWindowNotConfirmed(mixed $test, array $case, S $status = S::CustomsApproved): void
 {
     expect($case['proposal']->fresh()->confirmed_window_id)->toBeNull()
         ->and($case['request']->fresh()->status)->toBe($status)
@@ -103,9 +103,9 @@ function expectNotConfirmed(mixed $test, array $case, S $status = S::CustomsAppr
 }
 
 it('confirms the window and asks for the recommendation after the commit', function () {
-    $case = confirmable();
+    $case = confirmableCase();
 
-    confirmWindow($this, $case)->assertOk()->assertJsonPath('status', 'ENTRY_WINDOW_CONFIRMED');
+    postWindowConfirmation($this, $case)->assertOk()->assertJsonPath('status', 'ENTRY_WINDOW_CONFIRMED');
 
     $proposal = $case['proposal']->fresh();
     $run = SolverRun::query()->latest('id')->first();
@@ -125,19 +125,19 @@ it('confirms the window and asks for the recommendation after the commit', funct
 });
 
 it('holds the trigger while another solve is active', function () {
-    $case = confirmable();
+    $case = confirmableCase();
     SolverRun::factory()->create(['status' => SolverRunStatus::Running]);
 
-    confirmWindow($this, $case)->assertOk();
+    postWindowConfirmation($this, $case)->assertOk();
 
     expect(Part2HeldTrigger::query()->count())->toBe(1);
     $this->publisher->assertNothingPublished();
 });
 
 it('confirms a container ship without a BAPLIE and starts no solve', function () {
-    $case = confirmable('CONTAINER');
+    $case = confirmableCase('CONTAINER');
 
-    confirmWindow($this, $case)->assertOk();
+    postWindowConfirmation($this, $case)->assertOk();
 
     expect($case['request']->fresh()->status)->toBe(S::EntryWindowConfirmed)
         ->and(SolverRun::query()->count())->toBe(0);
@@ -145,30 +145,30 @@ it('confirms a container ship without a BAPLIE and starts no solve', function ()
 });
 
 it('refuses with the reason and changes nothing', function (string $reason, Closure $arrange) {
-    $case = confirmable();
+    $case = confirmableCase();
     $case = $arrange($case) + $case;
 
-    confirmWindow($this, $case)
+    postWindowConfirmation($this, $case)
         ->assertStatus(409)
         ->assertJsonPath('message_key', $reason === 'illegal_transition' ? 'errors.berthing_requests.illegal_transition' : "errors.entry_windows.{$reason}");
 
     $audit = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->where('entity_type', 'entry_window_proposals')->sole();
 
     expect($audit->after_state['reason'])->toBe($reason);
-    expectNotConfirmed($this, $case, $case['request']->fresh()->status);
+    expectWindowNotConfirmed($this, $case, $case['request']->fresh()->status);
 })->with([
     'a later run failed' => ['not_latest_result', function (array $case): array {
-        part1RunOf($case['request'], ['status' => RunStatus::Failed]);
+        confirmationPart1Run($case['request'], ['status' => RunStatus::Failed]);
 
         return [];
     }],
     'a later run is queued' => ['not_latest_result', function (array $case): array {
-        part1RunOf($case['request'], ['status' => RunStatus::Queued]);
+        confirmationPart1Run($case['request'], ['status' => RunStatus::Queued]);
 
         return [];
     }],
     'a later run had no data' => ['not_latest_result', function (array $case): array {
-        part1RunOf($case['request'], ['outcome' => Part1RunOutcome::EnvDataUnavailable]);
+        confirmationPart1Run($case['request'], ['outcome' => Part1RunOutcome::EnvDataUnavailable]);
 
         return [];
     }],
@@ -198,37 +198,37 @@ it('refuses with the reason and changes nothing', function (string $reason, Clos
 ]);
 
 it('refuses a stale version once', function () {
-    $case = confirmable();
+    $case = confirmableCase();
 
-    confirmWindow($this, $case, ['version' => '2020-01-01T00:00:00.000000Z'])->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
+    postWindowConfirmation($this, $case, ['version' => '2020-01-01T00:00:00.000000Z'])->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
 
     expect(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->count())->toBe(1);
-    expectNotConfirmed($this, $case);
+    expectWindowNotConfirmed($this, $case);
 });
 
 it('is for Port Authority Staff only', function () {
-    $case = confirmable();
+    $case = confirmableCase();
     $this->staff = makeUserWithRole(Role::MarineSafetyOfficer);
 
-    confirmWindow($this, $case)->assertForbidden();
+    postWindowConfirmation($this, $case)->assertForbidden();
 
-    expectNotConfirmed($this, $case);
+    expectWindowNotConfirmed($this, $case);
 });
 
 it('validates the window', function (mixed $windowId) {
-    $case = confirmable();
+    $case = confirmableCase();
 
-    confirmWindow($this, $case, ['window_id' => $windowId])->assertStatus(422)->assertJsonValidationErrors('window_id');
+    postWindowConfirmation($this, $case, ['window_id' => $windowId])->assertStatus(422)->assertJsonValidationErrors('window_id');
 
-    expectNotConfirmed($this, $case);
+    expectWindowNotConfirmed($this, $case);
 })->with(['missing' => null, 'unknown' => 999999, 'not a number' => 'first']);
 
 it('stores nothing when the trigger cannot be stored', function () {
-    $case = confirmable();
+    $case = confirmableCase();
     $this->mock(Part2TriggerInbox::class)->shouldReceive('submit')->andThrow(new RuntimeException('no inbox'));
 
-    confirmWindow($this, $case)->assertStatus(500);
+    postWindowConfirmation($this, $case)->assertStatus(500);
 
     expect($case['proposal']->fresh()->status)->toBe(EntryWindowProposalStatus::Proposed);
-    expectNotConfirmed($this, $case);
+    expectWindowNotConfirmed($this, $case);
 });

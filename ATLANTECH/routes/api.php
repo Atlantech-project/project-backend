@@ -46,6 +46,7 @@ use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Plan\Http\Controllers\ConfirmPlanController;
 use App\Modules\Realtime\Http\Controllers\BroadcastingAuthController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
+use App\Modules\Recommendation\Http\Controllers\ConfirmEntryWindowController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
 use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
 use App\Modules\Recommendation\Http\Controllers\RecommendationController;
@@ -206,6 +207,7 @@ Route::middleware('port.api')->group(function () {
     Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
     Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
     Route::get('berthing-requests/{berthingRequest}/part1-result', Part1ResultController::class)->middleware('ability:entry-window.decide')->name('berthing-requests.part1-result');
+    Route::post('entry-window-proposals/{entryWindowProposal}/confirm', ConfirmEntryWindowController::class)->middleware(['ability:entry-window.decide', 'version.token:entryWindowProposal'])->name('entry-window-proposals.confirm');
     Route::get('berthing-requests/{berthingRequest}/recommendation', RecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation');
     Route::post('berthing-requests/{berthingRequest}/recommendation/confirm', ConfirmPlanController::class)->middleware('ability:plans.confirm')->name('berthing-requests.recommendation.confirm');
     Route::post('berthing-requests/{berthingRequest}/recommendation/regenerate', RegenerateRecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation.regenerate');
