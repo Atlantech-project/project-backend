@@ -85,6 +85,7 @@ final class RolePermissions
                 Ability::YardSlotStatusUpdate,
                 Ability::YardRecommendationsDecide,
                 Ability::TosExportRecord,
+                Ability::TerminalOpsAssign,
             ],
             Role::TerminalSupervisor => [
                 Ability::TasksOwnRead,

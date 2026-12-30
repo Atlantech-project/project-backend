@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.39.0'
+  version: '1.40.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -47,6 +47,8 @@ tags:
     description: >-
       The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05), and the channel signature of the
       mobile WebSocket (CT-06 `contracts/realtime-mobile.md`).
+  - name: Dispatch
+    description: Who works on each part of a confirmed plan. Today the yard supervisors of a container terminal (P5-M4).
   - name: Mobile sync
     description: The field users' tasks and notifications for the mobile app (CT-07 `contracts/sync-events.md`).
 paths:
@@ -1777,6 +1779,174 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/terminals/{terminal}/operations-tasks:
+    get:
+      tags: [Dispatch]
+      operationId: terminalOperationsTasksList
+      summary: List the yard tasks of a terminal
+      description: >-
+        The yard work of container ships at this container terminal, one task per plan (ability `port-state.read`); a
+        terminal-scoped role gets 403 for another terminal. `state=open` (default) lists the work still to do of confirmed
+        plans, the next ship first; `state=done` lists every executed task, whatever became of its plan, the latest first. A report from the tablet changes `status`
+        without a new `version`, and no live event tells about it.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, done]
+            default: open
+        - name: supervisor_user_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: unassigned
+          in: query
+          required: false
+          description: '`1` for the tasks with nobody on them, `0` for the others.'
+          schema:
+            type: integer
+            enum: [0, 1]
+      responses:
+        '200':
+          description: A page of yard tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/YardTask'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/terminals/{terminal}/supervisors:
+    get:
+      tags: [Dispatch]
+      operationId: terminalSupervisorsList
+      summary: List the supervisors of a terminal
+      description: >-
+        The active users with the role TERMINAL_SUPERVISOR at this terminal, by name (ability `port-state.read`): who may be
+        put on a yard task. A terminal-scoped role gets 403 for another terminal.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of supervisors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TerminalSupervisor'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/terminals/{terminal}/supervisor-assignments:
+    post:
+      tags: [Dispatch]
+      operationId: terminalSupervisorAssignmentsCreate
+      summary: Put a supervisor on one or more yard tasks
+      description: >-
+        CT Operation Planner of the terminal (ability `terminal-ops.assign`). The first assignment, a change on one ship and
+        the handover of a whole shift are this same call. All tasks are saved, or none. A STARTED task may be handed over and
+        stays STARTED. A task that already has this supervisor is returned unchanged. A supervisor may have several ships, and
+        a task cannot be left with nobody. The old and the new supervisor get `TASK_UPDATED` (CT-06), and the office gets
+        `ASSIGNMENT_CHANGED` (CT-05) for each changed task. A Bearer request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignSupervisorRequest'
+      responses:
+        '200':
+          description: The tasks in the order they were sent, with their new `version`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/YardTask'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            409 VERSION_CONFLICT when a task changed since it was read (`current` names the first one), or 409 CONFLICT:
+            `errors.terminal_tasks.done` (the work is executed), `errors.terminal_tasks.not_open` (the plan was cancelled or
+            completed) or `errors.terminals.terminal_inactive`.
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/VersionConflictProblem'
+                  - $ref: '#/components/schemas/Problem'
+        '422':
+          description: >-
+            `errors.terminal_tasks.supervisor_unavailable` on `supervisor_user_id` when the person is not an active supervisor
+            of this terminal; `validation.exists` on `tasks.N.id` when it is not a yard task of this terminal.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/terminals/{terminal}/equipment:
@@ -7310,6 +7480,113 @@ components:
           type: string
         unit:
           $ref: '#/components/schemas/CapabilityUnit'
+    YardTask:
+      type: object
+      required: [id, version, status, vessel, berth, planned_start, planned_end, berthing_request_id, operational_plan_id, supervisor, assigned_by, assigned_at, attention]
+      properties:
+        id:
+          type: integer
+          description: The plan component, the same id as on the supervisor's tablet (CT-07).
+        version:
+          type: string
+          example: '2026-12-29T18:20:00.123456Z'
+        status:
+          type: string
+          enum: [UNASSIGNED, ASSIGNED, STARTED, DONE]
+        vessel:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        berth:
+          type: object
+          nullable: true
+          required: [id, code]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+        planned_start:
+          $ref: '#/components/schemas/DateTime'
+        planned_end:
+          $ref: '#/components/schemas/DateTime'
+        berthing_request_id:
+          type: integer
+        operational_plan_id:
+          type: integer
+        supervisor:
+          description: Null when nobody is assigned.
+          type: object
+          nullable: true
+          required: [id, name, is_available]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            is_available:
+              type: boolean
+              description: False when the account is off, or no longer a supervisor of this terminal.
+        assigned_by:
+          description: The officer who assigned the supervisor.
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        assigned_at:
+          type: string
+          format: date-time
+          nullable: true
+        attention:
+          type: string
+          nullable: true
+          description: Why an open task needs the officer. More values may be added; treat an unknown one as "needs attention".
+          enum: [UNASSIGNED, SUPERVISOR_UNAVAILABLE, null]
+    TerminalSupervisor:
+      type: object
+      required: [id, name, is_active, open_tasks]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_active:
+          type: boolean
+          description: Always true; only active supervisors are listed.
+        open_tasks:
+          type: integer
+          description: How many open yard tasks this supervisor has now.
+    AssignSupervisorRequest:
+      type: object
+      required: [supervisor_user_id, tasks]
+      properties:
+        supervisor_user_id:
+          type: integer
+          minimum: 1
+        tasks:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: Each task once.
+          items:
+            type: object
+            required: [id, version]
+            additionalProperties: false
+            properties:
+              id:
+                type: integer
+                minimum: 1
+              version:
+                type: string
+                description: The `version` of the task as it was read.
     Equipment:
       type: object
       required: [id, terminal_id, equipment_category, quantity, maintenance_quantity, blocked_quantity, available_quantity, capabilities, version]

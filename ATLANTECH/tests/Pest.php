@@ -199,6 +199,27 @@ function makeTugMaster(?Tugboat $tugboat = null, array $attributes = []): TugMas
 }
 
 /**
+ * A confirmed plan with a pilot and a tug task (`confirmedPlan`) and the yard task of a ship at `$terminal` (P5-M4).
+ *
+ * @return array{plan: OperationalPlan, request: BerthingRequest, berth: PlanComponent, pilot: PlanComponent, tug: PlanComponent, yard: PlanComponent}
+ */
+function confirmedYardPlan(int $terminalId, ?User $supervisor = null, ?User $pilot = null, ?User $master = null): array
+{
+    $plan = confirmedPlan($pilot, $master, $terminalId);
+
+    return [...$plan, 'yard' => PlanComponent::factory()->create([
+        'operational_plan_id' => $plan['plan']->id,
+        'component_type' => ComponentType::TerminalOps,
+        'berth_id' => null,
+        'terminal_id' => $terminalId,
+        'assigned_user_id' => $supervisor?->id,
+        'assigned_at' => $supervisor === null ? null : now(),
+        'planned_start' => '2027-03-02 06:00:00',
+        'planned_end' => '2027-03-03 02:00:00',
+    ])->refresh()];
+}
+
+/**
  * A C-06 completion message as a worker pushes it to queue:ai-results (CT-14), valid against `c06-completion.schema.json`
  * for a `PART1_RUN` DONE · WINDOWS_FOUND unless `$fields` changes it; `$without` names fields to leave out.
  *
@@ -228,9 +249,9 @@ function completionJson(array $fields = [], array $without = []): string
  *
  * @return array{plan: OperationalPlan, request: BerthingRequest, berth: PlanComponent, pilot: PlanComponent, tug: PlanComponent}
  */
-function confirmedPlan(?User $pilot, ?User $master): array
+function confirmedPlan(?User $pilot, ?User $master, ?int $terminalId = null): array
 {
-    $terminal = Terminal::factory()->create();
+    $terminal = $terminalId === null ? Terminal::factory()->create() : Terminal::query()->findOrFail($terminalId);
     $berth = Berth::factory()->create(['status' => 'ACTIVE']);
     DB::table('berth_terminals')->insert(['berth_id' => $berth->id, 'terminal_id' => $terminal->id]);
     $request = BerthingRequest::factory()->create([

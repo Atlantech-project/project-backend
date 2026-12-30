@@ -63,7 +63,7 @@ it('forces a password change and gives nobody a usable password when none is con
     $this->seed(DemoPeopleSeeder::class);
 
     expect(User::query()->where('must_change_password', false)->count())->toBe(0)
-        ->and(User::query()->count())->toBe(32)
+        ->and(User::query()->count())->toBe(34)
         ->and(Hash::check('', User::query()->where('username', 'port.gm')->value('password_hash')))->toBeFalse()
         ->and(User::query()->distinct('password_hash')->count('password_hash'))->toBe(1);
 });
@@ -82,8 +82,8 @@ it('does not duplicate anyone when it runs twice', function () {
     $this->seed(DemoPeopleSeeder::class);
     $this->seed(DemoPeopleSeeder::class);
 
-    expect(User::query()->count())->toBe(32)
-        ->and(UserRoleAssignment::query()->count())->toBe(32)
+    expect(User::query()->count())->toBe(34)
+        ->and(UserRoleAssignment::query()->count())->toBe(34)
         ->and(PilotSchedule::query()->count())->toBe(84);
 });
 
@@ -105,7 +105,7 @@ it('loads the demo port only when the config allows it', function () {
     $this->seed(DatabaseSeeder::class);
 
     expect(DB::table('berths')->count())->toBe(36)
-        ->and(User::query()->count())->toBe(33);
+        ->and(User::query()->count())->toBe(35);
 });
 
 it('refuses to run any demo seeder by class name when demo seeding is off', function (string $seeder) {
