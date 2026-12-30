@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  */
 class PublishRoleMatrix extends Command
 {
-    private const string VERSION = 'v1.4';
+    private const string VERSION = 'v1.5';
 
     /**
      * Add a line here, with a new VERSION, whenever the matrix changes.
@@ -26,6 +26,7 @@ class PublishRoleMatrix extends Command
         ['v1.2', '2026-11-27', '29 abilities. New `yard-slot-status.update` for `TERMINAL_ADMIN` and `TERMINAL_OFFICER`: block or unblock yard slots and stacks of their own terminal (DEC-29 rule 11, P2-F4). Changing the yard structure stays with `yard.manage`.'],
         ['v1.3', '2026-12-10', '30 abilities. New `events.read` for the nine web office roles (the CT-05 Office group and `MARINE_SAFETY_OFFICER`): the live update stream `GET /api/v1/events` (P3-I4, DEC-05). The field roles use CT-06 and do not get it.'],
         ['v1.4', '2026-12-30', '31 abilities. New `terminal-ops.assign` for `TERMINAL_OFFICER`: put a supervisor on the yard task of a ship at their own terminal, and hand it over at a shift change (P5-M4).'],
+        ['v1.5', '2026-12-30', '32 abilities. New `supervisor-roster.manage` for `TERMINAL_ADMIN`: which yard supervisor of their own terminal works which shift (P5-M5).'],
     ];
 
     /**

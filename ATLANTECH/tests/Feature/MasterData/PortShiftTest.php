@@ -3,6 +3,7 @@
 use App\Modules\Access\Enums\Role;
 use App\Modules\MasterData\Models\PilotSchedule;
 use App\Modules\MasterData\Models\PortShift;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\MasterData\Models\TugMasterSchedule;
 use App\Modules\Shared\Enums\AuditLogAction;
 use App\Modules\Shared\Models\AuditLog;
@@ -135,6 +136,13 @@ it('refuses with 409 in_use a time change or a deactivation while a schedule fro
     'pilot schedule, new times' => [PilotSchedule::class, ['start_time' => '07:00']],
     'tug master schedule, deactivate' => [TugMasterSchedule::class, ['is_active' => false]],
 ]);
+
+it('refuses it for a shift that yard supervisors are planned on too (P5-M5)', function () {
+    $shift = PortShift::factory()->create(['start_time' => '08:00:00', 'end_time' => '16:00:00']);
+    TerminalSupervisorSchedule::factory()->create(['shift_date' => '2026-12-02', 'port_shift_id' => $shift->id]);
+
+    patchPortShift($this, $shift, ['start_time' => '07:00'])->assertStatus(409)->assertJsonPath('message_key', 'errors.port_shifts.in_use');
+});
 
 it('allows a rename while the shift is in use, and a time change when only dates before today in port time use it', function () {
     $shift = PortShift::factory()->create(['start_time' => '08:00:00', 'end_time' => '16:00:00']);

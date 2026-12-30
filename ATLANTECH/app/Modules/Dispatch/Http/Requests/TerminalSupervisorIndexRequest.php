@@ -3,6 +3,8 @@
 namespace App\Modules\Dispatch\Http\Requests;
 
 use App\Modules\Shared\Http\Pagination\PageRequest;
+use App\Modules\Shared\Http\Validation\ZonedDateTime;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -20,7 +22,15 @@ class TerminalSupervisorIndexRequest extends FormRequest
      */
     public function rules(): array
     {
-        return PageRequest::rules();
+        return [
+            ...PageRequest::rules(),
+            'at' => ['sometimes', ...ZonedDateTime::rules()],
+        ];
+    }
+
+    public function at(): CarbonImmutable
+    {
+        return $this->has('at') ? ZonedDateTime::toUtc($this->validated('at')) : CarbonImmutable::now();
     }
 
     public function page(): PageRequest

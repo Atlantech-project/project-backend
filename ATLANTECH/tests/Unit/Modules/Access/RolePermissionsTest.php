@@ -40,6 +40,7 @@ function expectedRoleMatrix(): array
         'equipment.manage' => ['TERMINAL_ADMIN'],
         'yard.manage' => ['TERMINAL_ADMIN'],
         'yard-slot-status.update' => ['TERMINAL_ADMIN', 'TERMINAL_OFFICER'],
+        'supervisor-roster.manage' => ['TERMINAL_ADMIN'],
         'yard-recommendations.decide' => ['TERMINAL_OFFICER'],
         'tos-export.record' => ['TERMINAL_OFFICER'],
         'terminal-ops.assign' => ['TERMINAL_OFFICER'],
@@ -51,7 +52,7 @@ function expectedRoleMatrix(): array
 
 it('lists every ability in the expected table and nothing else', function () {
     expect(array_keys(expectedRoleMatrix()))->toEqualCanonicalizing(array_map(fn (Ability $a) => $a->value, Ability::cases()))
-        ->and(Ability::cases())->toHaveCount(31)
+        ->and(Ability::cases())->toHaveCount(32)
         ->and(Role::cases())->toHaveCount(12);
 });
 

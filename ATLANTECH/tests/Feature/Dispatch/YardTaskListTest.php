@@ -21,6 +21,7 @@ beforeEach(function () {
     useSchemaDatabase();
     DB::beginTransaction();
     $this->seed(ReferenceDataSeeder::class);
+    usePortProfile();
     $this->unit = OrganizationUnit::factory()->create();
     $this->terminalId = $this->unit->terminal_id;
     $this->officer = makeUserWithRole(Role::TerminalOfficer, unit: $this->unit);
@@ -132,8 +133,8 @@ it('lists the active supervisors of the terminal by name, with the open tasks ea
 
     officeReads('supervisors')->assertOk()->assertExactJson([
         'data' => [
-            ['id' => $adel->id, 'name' => 'Adel', 'is_active' => true, 'open_tasks' => 0],
-            ['id' => $this->ali->id, 'name' => 'Ali', 'is_active' => true, 'open_tasks' => 2],
+            ['id' => $adel->id, 'name' => 'Adel', 'is_active' => true, 'open_tasks' => 0, 'on_shift' => false],
+            ['id' => $this->ali->id, 'name' => 'Ali', 'is_active' => true, 'open_tasks' => 2, 'on_shift' => false],
         ],
         'meta' => ['page' => 1, 'per_page' => 25, 'total' => 2],
     ]);

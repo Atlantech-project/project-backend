@@ -5,6 +5,7 @@ namespace App\Modules\Dispatch\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Dispatch\Http\Requests\YardTaskIndexRequest;
 use App\Modules\Dispatch\Http\Resources\YardTaskCollection;
+use App\Modules\Dispatch\Services\RosterRule;
 use App\Modules\Dispatch\Services\YardTasks;
 use App\Modules\MasterData\Models\Terminal;
 
@@ -15,7 +16,7 @@ use App\Modules\MasterData\Models\Terminal;
  */
 class YardTaskController extends Controller
 {
-    public function __invoke(YardTaskIndexRequest $request, Terminal $terminal, YardTasks $tasks): YardTaskCollection
+    public function __invoke(YardTaskIndexRequest $request, Terminal $terminal, YardTasks $tasks, RosterRule $roster): YardTaskCollection
     {
         $filters = $request->validated();
         $isDone = ($filters['state'] ?? 'open') === 'done';
@@ -28,6 +29,9 @@ class YardTaskController extends Controller
             ->orderBy('planned_start', $isDone ? 'desc' : 'asc')
             ->orderBy('id', $isDone ? 'desc' : 'asc');
 
-        return new YardTaskCollection($request->page()->paginate($tasks->withDetails($query)));
+        $page = $request->page()->paginate($tasks->withDetails($query));
+        $roster->mark($page->items());
+
+        return new YardTaskCollection($page);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Dispatch\Services;
 
 use App\Modules\Access\Models\User;
+use App\Modules\Access\Services\TerminalSupervisors;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Plan\Enums\PlanComponentReservationState;
 use App\Modules\Plan\Models\OperationalPlan;
@@ -11,6 +12,7 @@ use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Errors\ErrorCode;
 use App\Modules\Shared\Support\VersionToken;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Puts one supervisor on one or more yard tasks of a terminal (P5-M4): the first assignment, a change on one ship, and the
- * handover of a whole shift are the same write. All tasks are saved, or none.
+ * handover of a whole shift are the same write. All tasks are saved, or none. The roster assigns through the same locks (P5-M5).
  */
 class SupervisorAssignment
 {
@@ -70,9 +72,8 @@ class SupervisorAssignment
                         throw ApiProblemException::conflict('errors.terminal_tasks.'.($this->hasEnded($task) ? 'not_open' : 'done'));
                     }
 
-                    if ($task->assigned_user_id !== $supervisor->id) {
-                        $this->assignment->assign($task, $supervisor, $actor);
-                    }
+                    // Also for the supervisor the task already has: the officer's choice is what keeps them after their shift (P5-M5).
+                    $this->assignment->assign($task, $supervisor, $actor);
                 }
             }, self::DEADLOCK_ATTEMPTS);
         } catch (ApiProblemException $refusal) {
@@ -83,6 +84,28 @@ class SupervisorAssignment
         }
 
         return array_column($tasks, 'id');
+    }
+
+    /**
+     * One task the roster decides (P5-M5). Nothing is refused or audited when it no longer applies: the next run looks again.
+     *
+     * @param  Closure(PlanComponent): bool  $stillApplies  Asked under the locks, with the task as `YardTasks::withDetails()` reads it.
+     */
+    public function assignFromRoster(int $taskId, int $terminalId, int $supervisorId, Closure $stillApplies): bool
+    {
+        return DB::transaction(function () use ($taskId, $terminalId, $supervisorId, $stillApplies): bool {
+            $locked = $this->lock($terminalId, $supervisorId, [$taskId])->first();
+            $task = $this->tasks->withDetails($this->tasks->open($terminalId))->find($taskId);
+            $supervisor = $this->supervisors->of($terminalId)->find($supervisorId);
+
+            if ($locked === null || $task === null || $supervisor === null || ! $stillApplies($task)) {
+                return false;
+            }
+
+            $this->assignment->assign($locked, $supervisor, null);
+
+            return true;
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /**

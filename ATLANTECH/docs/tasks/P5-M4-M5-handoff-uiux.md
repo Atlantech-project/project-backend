@@ -49,6 +49,7 @@ So the main job of P-63 is to show quickly **which ships need the officer now**.
 - *Hand over* for several ships to one supervisor.
 - There is no "remove supervisor": a ship can only be given to somebody else.
 - Executed ships cannot be changed.
+- The officer's choice stands until the end of that shift (when a ship comes more than one shift early: until the end of the shift in which its work started); then the shifts decide again. To keep the same person for one more shift, the officer chooses them again.
 
 **The supervisor picker**
 
@@ -78,7 +79,7 @@ This is almost the Schedule tab of P-43. Please reuse it.
 
 **Content:** the shifts by day: date, shift, supervisors. Filters: from, to, supervisor, shift.
 
-**Actions:** add a supervisor to a shift for one or more days · remove a future entry.
+**Actions:** add a supervisor to a shift for one or more days · remove an entry of today or later.
 
 **What differs from P-43**
 
@@ -110,7 +111,7 @@ A ship stays from 06:00 to 02:00 the next day.
 
 1. The two pages, added to the Screens Specification with final numbers.
 2. English and Arabic texts, right-to-left included.
-3. The date you can deliver. The API is planned for Sprint 5 (P-63's part is built, not merged yet); the date of the screens is not set.
+3. The date you can deliver. The API is planned for Sprint 5 (built, not merged yet); the date of the screens is not set.
 
 **Questions for you**
 

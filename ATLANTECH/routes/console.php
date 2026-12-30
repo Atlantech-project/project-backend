@@ -19,3 +19,6 @@ Schedule::command('ai:send-held-triggers')->everyThirtySeconds()->withoutOverlap
 
 // P5-O2 (DEC-63). Sync event log rows are kept 12 months.
 Schedule::command('sync:purge-events')->daily()->onOneServer();
+
+// P5-M5. Every minute, so a yard task gets the supervisor of a new shift within a minute of its start.
+Schedule::command('terminal-ops:assign-from-roster')->everyMinute()->withoutOverlapping(5)->onOneServer();

@@ -2,7 +2,7 @@
 
 **To:** Frontend Team · **From:** Backend Team · **Tasks:** P5-M4, P5-M5 · **Draft, 2026-12-30**
 
-> **Not published yet.** The P5-M4 part is built on a Backend branch and waits for its merge. The P5-M5 part (shifts, `SHIFT_ENDED`, `at` and `on_shift`) is not built, and its names may change. Once merged, the OpenAPI file in PortHub is the contract, and this page is not.
+> **Not published yet.** Both parts are built on Backend branches and wait for their merge: first P5-M4, then P5-M5 (shifts, `SHIFT_ENDED`, `at` and `on_shift`). Names may still change in review. Once merged, the OpenAPI file in PortHub is the contract, and this page is not.
 
 ## In short
 
@@ -92,6 +92,7 @@ POST /supervisor-assignments
 - **All or nothing.** If one task is refused, none is saved.
 - Hand over a whole shift: filter by the old supervisor, select all, send the list. More than 50 needs more than one call.
 - A `STARTED` task can be moved and stays `STARTED`.
+- With P5-M5, the officer's choice stands until the end of the shift it was made for (a ship that comes more than one shift early: until the end of the shift in which its work started); then the shifts decide again. To keep the present supervisor for one more shift, the officer chooses them again, so let the picker accept the same person.
 - There is no call to remove a supervisor.
 
 | Answer | When | What to do |
@@ -135,9 +136,9 @@ What the existing panel does not cover, as we read `develop`:
 ## Order
 
 1. P5-M4: the list, the picker and the assignment. P-63 can be built on it, without `SHIFT_ENDED` and `on_shift`.
-2. P5-M5: the shifts, then those two additions. It waits for P4-L1 and P5-M4.
+2. P5-M5: the shifts, then those two additions. It is merged after P5-M4.
 
-Both are planned for Sprint 5. P5-M4 is built and not merged; P5-M5 is not started.
+Both are planned for Sprint 5. Both are built and neither is merged.
 
 ## What we need from you
 

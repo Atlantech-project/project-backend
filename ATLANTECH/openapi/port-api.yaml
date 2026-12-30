@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.40.0'
+  version: '1.41.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -48,7 +48,8 @@ tags:
       The dashboard's live update stream (CT-05 `contracts/realtime-sse.md`, DEC-05), and the channel signature of the
       mobile WebSocket (CT-06 `contracts/realtime-mobile.md`).
   - name: Dispatch
-    description: Who works on each part of a confirmed plan. Today the yard supervisors of a container terminal (P5-M4).
+    description: Who works on each part of a confirmed plan. Today the yard supervisors of a container terminal and
+      their shifts (P5-M4, P5-M5).
   - name: Mobile sync
     description: The field users' tasks and notifications for the mobile app (CT-07 `contracts/sync-events.md`).
 paths:
@@ -1858,6 +1859,12 @@ paths:
         - $ref: '#/components/parameters/TerminalId'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - name: at
+          in: query
+          required: false
+          description: The time that `on_shift` is about; now when left out. For a ship that comes later, its `planned_start`.
+          schema:
+            $ref: '#/components/schemas/DateTime'
       responses:
         '200':
           description: A page of supervisors.
@@ -1891,7 +1898,9 @@ paths:
       description: >-
         CT Operation Planner of the terminal (ability `terminal-ops.assign`). The first assignment, a change on one ship and
         the handover of a whole shift are this same call. All tasks are saved, or none. A STARTED task may be handed over and
-        stays STARTED. A task that already has this supervisor is returned unchanged. A supervisor may have several ships, and
+        stays STARTED. The choice stands until the end of the shift it was made for (when the ship comes more than one
+        shift early: of the shift in which its work started); then the roster decides again, so choosing
+        the present supervisor again keeps them for one more shift. Somebody who is not on shift may be chosen. A supervisor may have several ships, and
         a task cannot be left with nobody. The old and the new supervisor get `TASK_UPDATED` (CT-06), and the office gets
         `ASSIGNMENT_CHANGED` (CT-05) for each changed task. A Bearer request needs an `Idempotency-Key`.
       security:
@@ -1945,6 +1954,132 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationProblem'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/terminals/{terminal}/supervisor-schedules:
+    get:
+      tags: [Dispatch]
+      operationId: terminalSupervisorSchedulesList
+      summary: List the shifts of the yard supervisors
+      description: >-
+        Which supervisor of this terminal works which port shift, in a port-local date range of at most 62 days, ordered by
+        date, shift start time and id (ability `port-state.read`). A terminal-scoped role gets 403 for another terminal.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/ScheduleFrom'
+        - $ref: '#/components/parameters/ScheduleTo'
+        - $ref: '#/components/parameters/ScheduleUserId'
+        - $ref: '#/components/parameters/SchedulePortShiftId'
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShiftScheduleEntry'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+    post:
+      tags: [Dispatch]
+      operationId: terminalSupervisorSchedulesCreate
+      summary: Put yard supervisors on shifts
+      description: >-
+        CT Administrator of the terminal (ability `supervisor-roster.manage`). The rules of `pilot-schedules`: up to 100 entries,
+        saved whole or not at all, refused with 422 on `entries.N.*`. The person must be an active supervisor of this terminal
+        (`errors.schedules.person_unavailable`). A shift may have several supervisors. With exactly one, the system puts them on
+        the yard tasks within about a minute; with several, the officer chooses. 409 CONFLICT in an inactive terminal. A Bearer
+        request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShiftScheduleRequest'
+      responses:
+        '201':
+          description: The saved entries, in the order sent (no `meta`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedShiftScheduleEntries'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '419':
+          $ref: '#/components/responses/SessionExpired'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/terminals/{terminal}/supervisor-schedules/{supervisorSchedule}:
+    delete:
+      tags: [Dispatch]
+      operationId: terminalSupervisorSchedulesDelete
+      summary: Take a yard supervisor off a shift
+      description: >-
+        409 CONFLICT `errors.schedules.last_supervisor` for the only supervisor of a shift that has yard work: add another one
+        first. An entry dated before today in port time is history (422 `errors.schedules.past_date` on `shift_date`). A Bearer
+        request needs an `Idempotency-Key`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TerminalId'
+        - name: supervisorSchedule
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/XsrfTokenWebOnly'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '419':
           $ref: '#/components/responses/SessionExpired'
         '426':
@@ -7532,7 +7667,7 @@ components:
               type: boolean
               description: False when the account is off, or no longer a supervisor of this terminal.
         assigned_by:
-          description: The officer who assigned the supervisor.
+          description: The officer who chose the supervisor. Null with a `supervisor` means the system assigned them from the shifts.
           type: object
           nullable: true
           required: [id, name]
@@ -7549,10 +7684,10 @@ components:
           type: string
           nullable: true
           description: Why an open task needs the officer. More values may be added; treat an unknown one as "needs attention".
-          enum: [UNASSIGNED, SUPERVISOR_UNAVAILABLE, null]
+          enum: [UNASSIGNED, SUPERVISOR_UNAVAILABLE, SHIFT_ENDED, null]
     TerminalSupervisor:
       type: object
-      required: [id, name, is_active, open_tasks]
+      required: [id, name, is_active, open_tasks, on_shift]
       properties:
         id:
           type: integer
@@ -7564,6 +7699,9 @@ components:
         open_tasks:
           type: integer
           description: How many open yard tasks this supervisor has now.
+        on_shift:
+          type: boolean
+          description: Whether the roster has them on shift at `at`.
     AssignSupervisorRequest:
       type: object
       required: [supervisor_user_id, tasks]
@@ -10152,7 +10290,7 @@ components:
             properties:
               user_id:
                 type: integer
-                description: A pilot (on `/pilot-schedules`) or a tug master (on `/tug-master-schedules`).
+                description: A pilot (on `/pilot-schedules`), a tug master (on `/tug-master-schedules`) or a yard supervisor (on `/terminals/{terminal}/supervisor-schedules`).
               shift_date:
                 type: string
                 format: date

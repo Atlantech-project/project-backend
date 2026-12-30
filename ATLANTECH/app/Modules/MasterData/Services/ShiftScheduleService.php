@@ -7,23 +7,26 @@ use App\Modules\Access\Models\User;
 use App\Modules\MasterData\Models\PilotProfile;
 use App\Modules\MasterData\Models\PilotSchedule;
 use App\Modules\MasterData\Models\PortShift;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\MasterData\Models\TugMasterProfile;
 use App\Modules\MasterData\Models\TugMasterSchedule;
 use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Enums\ResourceKind;
 use App\Modules\Shared\Events\ResourceChanged;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Who works which port shift on which port-local date (P2-F3, FR-MD-08, FR-MD-09, Q7): pilot schedules and tug master
- * schedules follow the same rules. A batch is saved whole or not at all. An entry is refused when its date is before
+ * Who works which port shift on which port-local date (P2-F3, FR-MD-08, FR-MD-09, Q7): pilot schedules, tug master schedules and
+ * the yard supervisor schedules of a terminal (P5-M5) follow the same rules. A batch is saved whole or not at all. An entry is refused when its date is before
  * today in port time, the person is inactive or no longer holds the role, the shift is inactive, or the entry exists.
  * The person rows are locked so the same entry cannot be added twice at once; the shift rows are read under a shared
  * lock, so a shift cannot be deactivated or retimed while entries for it are being added (Q8). Adding or removing
- * entries dispatches `ResourceChanged` once per resource (P2-F7): the pilot, or the tug master's tug if one is linked.
+ * entries dispatches `ResourceChanged` once per resource (P2-F7): the pilot, or the tug master's tug if one is linked. The AI does not plan
+ * yard supervisors, so their entries announce nothing.
  */
 class ShiftScheduleService
 {
@@ -52,6 +55,19 @@ class ShiftScheduleService
     }
 
     /**
+     * Supervisors have no profile, so their user rows are locked (P5-M5).
+     *
+     * @param  list<array{user_id: int, shift_date: string, port_shift_id: int}>  $entries
+     * @return Collection<int, TerminalSupervisorSchedule>
+     *
+     * @throws ValidationException 422 on `entries.N.*`.
+     */
+    public function addSupervisorEntries(int $terminalId, array $entries, int $actorId): Collection
+    {
+        return $this->add(TerminalSupervisorSchedule::class, User::class, 'supervisor_user_id', Role::TerminalSupervisor, $entries, $actorId, $terminalId);
+    }
+
+    /**
      * The entry is re-read under a row lock, so two removals at once delete and audit it once; the second answers 404.
      *
      * @throws ValidationException 422 `errors.schedules.past_date` on `shift_date`: past entries are history.
@@ -75,18 +91,19 @@ class ShiftScheduleService
     }
 
     /**
-     * @param  class-string<PilotSchedule|TugMasterSchedule>  $scheduleClass
-     * @param  class-string<PilotProfile|TugMasterProfile>  $profileClass
+     * @param  class-string<PilotSchedule|TugMasterSchedule|TerminalSupervisorSchedule>  $scheduleClass
+     * @param  class-string<PilotProfile|TugMasterProfile|User>  $profileClass  The row to lock for each person.
      * @param  list<array{user_id: int, shift_date: string, port_shift_id: int}>  $entries
+     * @param  int|null  $terminalId  The terminal the role must belong to, saved on the entry; null for port-wide roles.
      * @return Collection<int, Model>
      */
-    private function add(string $scheduleClass, string $profileClass, string $userColumn, Role $role, array $entries, int $actorId): Collection
+    private function add(string $scheduleClass, string $profileClass, string $userColumn, Role $role, array $entries, int $actorId, ?int $terminalId = null): Collection
     {
-        return $this->audit->transaction(function () use ($scheduleClass, $profileClass, $userColumn, $role, $entries, $actorId): Collection {
+        return $this->audit->transaction(function () use ($scheduleClass, $profileClass, $userColumn, $role, $entries, $actorId, $terminalId): Collection {
             $userIds = array_values(array_unique(array_column($entries, 'user_id')));
 
             $profileClass::query()->whereKey($userIds)->lockForUpdate()->get();
-            $users = User::query()->whereKey($userIds)->with('activeRoleAssignment')->get()->keyBy('id');
+            $users = User::query()->whereKey($userIds)->with('activeRoleAssignment.organizationUnit')->get()->keyBy('id');
             $shifts = PortShift::query()->whereKey(array_column($entries, 'port_shift_id'))->sharedLock()->get()->keyBy('id');
             $today = PortClock::today();
             $seen = [];
@@ -100,7 +117,9 @@ class ShiftScheduleService
                     $errors["entries.{$index}.shift_date"][] = 'errors.schedules.past_date';
                 }
 
-                if (! $user->is_active || $user->activeRoleAssignment?->role !== $role) {
+                $assignment = $user->activeRoleAssignment;
+
+                if (! $user->is_active || $assignment?->role !== $role || ($terminalId !== null && $assignment->organizationUnit->terminal_id !== $terminalId)) {
                     $errors["entries.{$index}.user_id"][] = 'errors.schedules.person_unavailable';
                 }
 
@@ -112,6 +131,7 @@ class ShiftScheduleService
                     ->where($userColumn, $entry['user_id'])
                     ->where('shift_date', $entry['shift_date'])
                     ->where('port_shift_id', $entry['port_shift_id'])
+                    ->when($terminalId !== null, fn (Builder $entries) => $entries->where('terminal_id', $terminalId))
                     ->exists();
 
                 if ($exists || isset($seen[$key])) {
@@ -132,12 +152,15 @@ class ShiftScheduleService
                     'shift_date' => $entry['shift_date'],
                     'port_shift_id' => $entry['port_shift_id'],
                     'created_by' => $actorId,
+                    ...($terminalId === null ? [] : ['terminal_id' => $terminalId]),
                 ]);
                 $this->audit->recordCreated($schedule, $actorId);
                 $created->push($schedule);
             }
 
-            $this->announceScheduleChange($scheduleClass, $userIds, $actorId);
+            if ($scheduleClass !== TerminalSupervisorSchedule::class) {
+                $this->announceScheduleChange($scheduleClass, $userIds, $actorId);
+            }
 
             return $created;
         });

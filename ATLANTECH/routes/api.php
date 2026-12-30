@@ -20,6 +20,7 @@ use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
 use App\Modules\Dispatch\Http\Controllers\SupervisorAssignmentController;
+use App\Modules\Dispatch\Http\Controllers\SupervisorScheduleController;
 use App\Modules\Dispatch\Http\Controllers\TerminalSupervisorController;
 use App\Modules\Dispatch\Http\Controllers\YardTaskController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
@@ -163,6 +164,13 @@ Route::middleware('port.api')->group(function () {
         Route::get('operations-tasks', YardTaskController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('operations-tasks.index');
         Route::get('supervisors', TerminalSupervisorController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('supervisors.index');
         Route::post('supervisor-assignments', SupervisorAssignmentController::class)->middleware(['ability:terminal-ops.assign', 'terminal.scope'])->name('supervisor-assignments.store');
+
+        // Which supervisor works which shift (P5-M5).
+        Route::get('supervisor-schedules', [SupervisorScheduleController::class, 'index'])->middleware(['ability:port-state.read', 'terminal.scope'])->name('supervisor-schedules.index');
+        Route::middleware(['ability:supervisor-roster.manage', 'terminal.scope'])->group(function () {
+            Route::post('supervisor-schedules', [SupervisorScheduleController::class, 'store'])->name('supervisor-schedules.store');
+            Route::delete('supervisor-schedules/{supervisorSchedule}', [SupervisorScheduleController::class, 'destroy'])->scopeBindings()->name('supervisor-schedules.destroy');
+        });
     });
 
     Route::middleware('ability:equipment.manage')->group(function () {

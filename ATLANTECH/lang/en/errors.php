@@ -56,6 +56,7 @@ return [
         'person_unavailable' => 'This person is not active in this role.',
         'shift_inactive' => 'This shift is not active.',
         'duplicate' => 'This person is already on this shift on this date.',
+        'last_supervisor' => 'This is the only supervisor of a shift that has yard work. Add another supervisor to the shift first.',
     ],
     'terminals' => [
         'terminal_inactive' => 'This terminal is inactive. Its data can be viewed but not changed.',
