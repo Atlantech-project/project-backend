@@ -27,7 +27,7 @@ Port IT Administrator, Support Engineer and SaaS Admin have no port role. "Depar
 
 | Concept | How to derive | Source |
 |---|---|---|
-| Pilot or tug component state UNASSIGNED / ASSIGNED / STARTED / DONE | UNASSIGNED when `assigned_user_id` is NULL; ASSIGNED when it is set; STARTED and DONE from the latest `actual_status_update` of the component | SM-5, FR-PL-03 |
+| Pilot, tug or terminal (`TERMINAL_OPS`) component state UNASSIGNED / ASSIGNED / STARTED / DONE | UNASSIGNED when `assigned_user_id` is NULL; ASSIGNED when it is set; STARTED and DONE from the latest `actual_status_update` of the component | SM-5, FR-PL-03 |
 | "Acknowledged" | `notification_log.status = 'ACKNOWLEDGED'` for the assignment's notification | FR-DP-06 |
 | Yard component state | from the latest `terminal_recommendation.lifecycle_status` (Report A, Tier 2 item 7): none or REQUESTED to YARD_PENDING, ACCEPTED to YARD_ACCEPTED, EXPORTED_TO_TOS or the terminal status report to YARD_DONE; no container call to YARD_NOT_APPLICABLE | SM-5, AD-14 |
 | "No feasible window" | a Part 1 run with `outcome = 'NO_FEASIBLE_WINDOW'` (Report A, Tier 1 item 3) and blocked periods | FR-EW-07 |

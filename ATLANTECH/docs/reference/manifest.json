@@ -1,6 +1,6 @@
 {
   "sourceRoot": "E:/collage/GRADUATION PROGECT",
-  "syncedAt": "2026-12-09",
+  "syncedAt": "2026-12-31",
   "watch": [
     "Code Notes",
     "Documentation"
@@ -9,7 +9,7 @@
     {
       "path": "backend/atlantech_backend_tasks.md",
       "source": "Documentation/Architecture/atlantech_backend_tasks.md",
-      "sha1": "41a079634adcf4055b3731a4169fd7656d3eb539"
+      "sha1": "cc45e7001d0639ee5521fc511db2a97f63474a94"
     },
     {
       "path": "backend/AtlanTech_Backend_Plan.pdf",
@@ -24,22 +24,22 @@
     {
       "path": "backend/Coding_Notes_and_Mapping.md",
       "source": "Code Notes/Coding_Notes_and_Mapping.md",
-      "sha1": "2c52accbc84013be80115d969d5f9f5b3a566eca"
+      "sha1": "8aad12a503f53b53480fb42ecf72dc394eda7c18"
     },
     {
       "path": "contracts/ATLANTECH_Contracts.md",
       "source": "Code Notes/ATLANTECH_Contracts.md",
-      "sha1": "9c6346d2acd7dda6992d99df3d980c127ec1d9d6"
+      "sha1": "efffdd2bf397de74663c278d5f44f119b9f61de6"
     },
     {
       "path": "contracts/api-conventions.md",
       "source": "Code Notes/contracts/api-conventions.md",
-      "sha1": "3c4dc5d7f7fbbbd55f769f5e42297ed374abec89"
+      "sha1": "f91d96665574912ef9b4ce8e5fe29b96fde4131d"
     },
     {
       "path": "contracts/error-codes.md",
       "source": "Code Notes/contracts/error-codes.md",
-      "sha1": "04492e8f725366a8627929258a5111cd75123b91"
+      "sha1": "7e20abe3229bbbd4675c6646efdcfea2fead6004"
     },
     {
       "path": "contracts/auth-web.md",
@@ -49,7 +49,7 @@
     {
       "path": "contracts/realtime-sse.md",
       "source": "Code Notes/contracts/realtime-sse.md",
-      "sha1": "1216886acfc959f2ab845d652cc3d4148cb6d6c3"
+      "sha1": "0b2f997062c4e32e85959e4e97deb33ccd7697ec"
     },
     {
       "path": "contracts/realtime-mobile.md",
@@ -64,7 +64,7 @@
     {
       "path": "contracts/mock-workers.md",
       "source": "Code Notes/contracts/mock-workers.md",
-      "sha1": "d95b2fc7bc7254942aba322d919a8f70d17fe5e5"
+      "sha1": "eba38daa5d61a7f22b3f209e3a2f3acaa31c9567"
     },
     {
       "path": "contracts/reference-seed.json",
@@ -74,7 +74,7 @@
     {
       "path": "contracts/status-vocabulary.json",
       "source": "Code Notes/contracts/status-vocabulary.json",
-      "sha1": "cb142a77bdd8acc2df141ae1c8f4d0cfee9dc061"
+      "sha1": "a7a44dd6d07cc3bc4b09380f2744e5b75ef16760"
     },
     {
       "path": "contracts/readiness/TEMPLATE.md",
@@ -84,12 +84,12 @@
     {
       "path": "contracts/readiness/FT-02.md",
       "source": "Code Notes/contracts/readiness/FT-02.md",
-      "sha1": "2f68fc0c62a7afaa5a1e1ca124432e80714cdcfb"
+      "sha1": "6ca00e9748546b2dc154f324d1ae8cd3c18ef922"
     },
     {
       "path": "decisions/ATLANTECH_Decisions.md",
       "source": "Code Notes/ATLANTECH_Decisions.md",
-      "sha1": "e5ad1d42c3db757ff79f97bddaa3ce0926d2837a"
+      "sha1": "3880790691762322bf7e15dc9f4171ab89fd9c69"
     },
     {
       "path": "roadmap/ATLANTECH_Master_Roadmap.pdf",
@@ -179,7 +179,7 @@
     {
       "path": "requirements/Functional Requirements.md",
       "source": "Documentation/Requirements/Functional Requirements.md",
-      "sha1": "a9ec784d615d33a6bfe75461bb294260daf4aa90"
+      "sha1": "fc0af4bf03e28b6ad6bb4ce27b74a7808e1dda2c"
     },
     {
       "path": "requirements/Non Functional Requirements.md",
@@ -189,22 +189,22 @@
     {
       "path": "requirements/Users & Actors.md",
       "source": "Documentation/Requirements/Users & Actors.md",
-      "sha1": "16898aa54cfb5739a05a701dc92b2030e10fefe4"
+      "sha1": "2307fa7df6ce1a4f09c12e3b58eec77af660e3e4"
     },
     {
       "path": "uml/UML_Context.md",
       "source": "Documentation/UML_Diagrams/UML_Context.md",
-      "sha1": "ba876a4d67eb5f0b90b8a1b4f2cf91d14b4fe09a"
+      "sha1": "e4154d6329c7c53218f7da7b48523b59fc254029"
     },
     {
       "path": "uml/ATLANTECH_State_Diagrams.md",
       "source": "Documentation/UML_Diagrams/State_Diagrams/ATLANTECH_State_Diagrams.md",
-      "sha1": "9bd6424cf8e24d83b41e6fd5a1b86d27d2368cd1"
+      "sha1": "679dcb4ab08ff3e29dc70264bfdba315f149feb4"
     },
     {
       "path": "uml/ATLANTECH_Sequence_Diagrams.md",
       "source": "Documentation/UML_Diagrams/Sequence_Diagrams/ATLANTECH_Sequence_Diagrams.md",
-      "sha1": "ab66b15c533def893fe7279621e2b4c672f9463a"
+      "sha1": "a0486555a94f4cb8b88d44e86783d111c89e08f2"
     },
     {
       "path": "uml/ATLANTECH_Activity_Diagrams.md",
@@ -290,7 +290,7 @@
     {
       "path": "contracts/ai/table-ownership.md",
       "source": "Code Notes/contracts/ai/table-ownership.md",
-      "sha1": "e8d37317f04de960aa09e093de3d17c06f79708b"
+      "sha1": "e2cf3931befba3e7b63df89c74f87a57b6799e2b"
     },
     {
       "path": "contracts/ai/envelope.schema.json",

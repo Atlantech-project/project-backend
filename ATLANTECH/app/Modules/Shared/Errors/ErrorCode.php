@@ -37,6 +37,8 @@ enum ErrorCode: string
     case BadRequest = 'BAD_REQUEST';
     /** A business rule refused the change in the record's current state (P2-E1: self-deactivation, last Port Admin); the feature message key says which. */
     case Conflict = 'CONFLICT';
+    /** A berth, tug or pilot is taken or not available for the job (DEC-32, P4-L1); the body names each one in `resources`. */
+    case ResourceUnavailable = 'RESOURCE_UNAVAILABLE';
 
     public const string TYPE_BASE_URI = 'https://atlantech.io/errors/';
 
@@ -51,7 +53,7 @@ enum ErrorCode: string
             self::Forbidden, self::AccountDisabled, self::PasswordChangeRequired, self::DeviceRevoked => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
-            self::VersionConflict, self::Conflict => 409,
+            self::VersionConflict, self::Conflict, self::ResourceUnavailable => 409,
             self::SessionExpired => 419,
             self::ValidationFailed, self::PlanLimitExceeded, self::IdempotencyKeyReused => 422,
             self::LicenseReadOnly => 423,
@@ -103,6 +105,7 @@ enum ErrorCode: string
             self::ServerError => 'Server error',
             self::BadRequest => 'Bad request',
             self::Conflict => 'Conflict',
+            self::ResourceUnavailable => 'Resource unavailable',
         };
     }
 }

@@ -18,9 +18,11 @@ enum SseEventType: string
     ];
 
     /**
-     * CT-05 §4 "Dispatch".
+     * CT-05 §4 "Dispatch". The terminal roles were added with P5-M4 and see only their own terminal.
      */
-    public const array DISPATCH = ['PORT_STAFF', 'PILOTAGE_MANAGER', 'PILOTAGE_OFFICER', 'TUG_MANAGER', 'TUG_OFFICER'];
+    public const array DISPATCH = [
+        'PORT_STAFF', 'PILOTAGE_MANAGER', 'PILOTAGE_OFFICER', 'TUG_MANAGER', 'TUG_OFFICER', 'TERMINAL_ADMIN', 'TERMINAL_OFFICER',
+    ];
 
     case RequestStatusChanged = 'REQUEST_STATUS_CHANGED';
     case BaplieParsed = 'BAPLIE_PARSED';

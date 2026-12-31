@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Errors;
 
+use App\Modules\Shared\Enums\ResourceKind;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -26,6 +27,7 @@ class ApiProblemException extends HttpException
      * @param  array<string, string|int|float>  $replace  Placeholder values for the translation of the message key
      * @param  array<string, mixed>  $extensions  Extra problem members, e.g. "current" (409) or "min_app_version" (426)
      * @param  array<string, string>  $headers  Extra response headers, e.g. "Retry-After"
+     * @param  ?string  $messageKey  The feature key sent as `message_key` in place of the code's generic key
      */
     public function __construct(
         public readonly ErrorCode $errorCode,
@@ -34,6 +36,7 @@ class ApiProblemException extends HttpException
         public readonly array $extensions = [],
         array $headers = [],
         ?Throwable $previous = null,
+        public readonly ?string $messageKey = null,
     ) {
         $reserved = array_intersect(array_keys($extensions), self::RESERVED_MEMBERS);
 
@@ -55,11 +58,28 @@ class ApiProblemException extends HttpException
     }
 
     /**
-     * 409: a business rule refused the change; `$messageKey` is the feature key, e.g. "errors.users.last_port_admin".
+     * 409: a business rule refused the change. `$messageKey` is the feature key, e.g. "errors.users.last_port_admin":
+     * it is the body's `message_key` (BE-ERR1), so a client can translate the reason, and its English text is `detail`.
+     *
+     * @param  array<string, string|int|float>  $replace  Placeholder values for the English text
      */
-    public static function conflict(string $messageKey): self
+    public static function conflict(string $messageKey, array $replace = []): self
     {
-        return new self(ErrorCode::Conflict, __($messageKey));
+        return new self(ErrorCode::Conflict, __($messageKey, $replace), $replace, messageKey: $messageKey);
+    }
+
+    /**
+     * 409: a berth, tug or pilot is not available for the job (DEC-32 rule 6). The body names every such resource, and
+     * never the vessel or plan that holds it.
+     *
+     * @param  non-empty-list<array{type: ResourceKind, id: int}>  $resources
+     */
+    public static function resourceUnavailable(array $resources): self
+    {
+        return new self(ErrorCode::ResourceUnavailable, extensions: ['resources' => array_map(
+            fn (array $resource): array => ['type' => $resource['type']->value, 'id' => $resource['id']],
+            $resources,
+        )]);
     }
 
     /**

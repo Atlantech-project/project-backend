@@ -86,6 +86,7 @@ it('stores every non-5xx response except the ones that pass with time', function
 
 it('knows the exempt route names', function () {
     expect(IdempotencyStore::isExemptRoute('sync.events.store'))->toBeTrue()
+        ->and(IdempotencyStore::isExemptRoute('broadcasting.auth'))->toBeTrue()
         ->and(IdempotencyStore::isExemptRoute('auth.logout'))->toBeFalse()
         ->and(IdempotencyStore::isExemptRoute(null))->toBeFalse();
 

@@ -3701,10 +3701,11 @@ After confirmation. A confirmed delay re-plan keeps the request in PLAN_CONFIRME
 | CUSTOMS_APPROVED | ENTRY_WINDOW_CONFIRMED | confirm window [FULL and server checks pass] / enqueue Part 2 |
 | ENTRY_WINDOW_CONFIRMED | CUSTOMS_APPROVED | reopen entry window [FULL and no confirmed plan] / reason, new Part 1 run |
 | ENTRY_WINDOW_CONFIRMED | RECOMMENDATION_GENERATED | Part 2 produced a version (solver or FIFO) |
+| RECOMMENDATION_GENERATED | CUSTOMS_APPROVED | reopen entry window [FULL, no confirmed plan, no solve running] / reason, new Part 1 run, version INVALIDATED |
 | RECOMMENDATION_GENERATED | PLAN_CONFIRMED | confirm plan [FULL and availability re-check passes] / book berth, tug, pilot, version CONFIRMED |
 | PLAN_CONFIRMED | PLAN_CANCELLED | cancel plan [FULL and no component STARTED] / release resources |
 | PLAN_CONFIRMED | PLAN_CANCELLED | Port Admin safety exception [reason given] / cancel remaining components, audit |
-| PLAN_CONFIRMED | COMPLETED | all components completed |
+| PLAN_CONFIRMED | COMPLETED | Port Staff record the departure [all components completed] |
 | PLAN_CANCELLED | ENTRY_WINDOW_CONFIRMED | re-plan [call continues and FULL] |
 | PLAN_CANCELLED | final | call does not continue |
 | COMPLETED | final | (automatic) |
@@ -3760,7 +3761,7 @@ Change and end. A confirmed delay re-plan keeps the plan CONFIRMED: changed comp
 | initial (inside CONFIRMED, region 3) | YARD_NOT_APPLICABLE | [otherwise] |
 | YARD_PENDING (inside CONFIRMED, region 3) | YARD_ACCEPTED | yard recommendation accepted or adjusted |
 | YARD_ACCEPTED (inside CONFIRMED, region 3) | YARD_DONE | terminal status reported |
-| CONFIRMED | COMPLETED | last component completed [pilot DONE and tug DONE and yard DONE or NOT_APPLICABLE] / request COMPLETED |
+| CONFIRMED | COMPLETED | Port Staff record the departure [pilot DONE and tug DONE and the terminal task DONE, if there is one] / request COMPLETED |
 | CONFIRMED | CANCELLED | cancel [FULL and no component STARTED] / release resources, request PLAN_CANCELLED |
 | CONFIRMED | CANCELLED | Port Admin safety exception [reason given] / cancel remaining, release unused, request PLAN_CANCELLED, audit |
 | COMPLETED | final | (automatic) |

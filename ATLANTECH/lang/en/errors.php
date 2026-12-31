@@ -33,6 +33,7 @@ return [
     'server_error' => 'Something went wrong on our side. Try again; if the problem continues, contact support.',
     'bad_request' => 'The request could not be processed. Check what you sent and try again.',
     'conflict' => 'This change conflicts with the current state of the record.',
+    'resource_unavailable' => 'A berth, tug or pilot is not available for the requested time.',
     'auth' => [
         'invalid_credentials' => 'The username or password is incorrect.',
     ],
@@ -55,6 +56,7 @@ return [
         'person_unavailable' => 'This person is not active in this role.',
         'shift_inactive' => 'This shift is not active.',
         'duplicate' => 'This person is already on this shift on this date.',
+        'last_supervisor' => 'This is the only supervisor of a shift that has yard work. Add another supervisor to the shift first.',
     ],
     'terminals' => [
         'terminal_inactive' => 'This terminal is inactive. Its data can be viewed but not changed.',
@@ -124,6 +126,8 @@ return [
         'beam_not_below_loa' => 'The beam must be less than the length overall.',
     ],
     'berthing_requests' => [
+        'tasks_open' => 'The departure cannot be recorded: at least one task of this plan is not done.',
+        'yard_open' => 'The departure cannot be recorded: the yard work of this container ship is not finished.',
         'not_editable' => 'A request can be edited only before preliminary approval.',
         'net_tonnage_required' => 'Enter the net tonnage of the vessel before approving the request.',
         'moulded_depth_required' => 'Enter the moulded depth of the vessel before approving the request.',
@@ -141,6 +145,33 @@ return [
         'reason_required' => 'A reason is required for this change.',
         'reason_too_long' => 'The reason cannot be longer than 500 characters.',
         'manifest_incomplete' => 'Customs approval is blocked: at least one container line in the BAPLIE manifest has no full or empty status, or no port of discharge. Correct the manifest first.',
+    ],
+    'entry_windows' => [
+        'not_latest_result' => 'A newer entry-window calculation exists. Reload the latest result.',
+        'not_open' => 'These entry windows are no longer open for a decision. Reload the result.',
+        'window_passed' => 'This window has already ended. Recompute to get new windows.',
+        'forecast_outdated' => 'The weather data behind this window is no longer the latest usable forecast. Recompute to get new windows.',
+        'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan before reopening the entry window.',
+        'solve_running' => 'A recommendation for this berthing request is being calculated. Wait for its result, then reopen the entry window.',
+    ],
+    'recommendations' => [
+        'plan_confirmed' => 'The plan of this berthing request is already confirmed. Cancel the plan or use a delay re-plan.',
+        'not_confirmable' => 'This recommendation can no longer be confirmed. Request a new one.',
+        'not_reviewed' => 'Open and review this recommendation before you confirm it.',
+        'option_not_in_version' => 'The chosen option does not belong to the current recommendation.',
+        'option_incomplete' => 'This option has no pilot, so it cannot be confirmed. Choose another option or request a new recommendation.',
+        'option_expired' => 'The start time of this option has passed. Choose another option or request a new recommendation.',
+        'regeneration_pending' => 'A new recommendation for this berthing request is already on its way. Wait for its result.',
+    ],
+    'terminal_tasks' => [
+        'supervisor_unavailable' => 'This person is not an active supervisor of this terminal.',
+        'done' => 'The yard work of at least one ship is already done, so its supervisor cannot be changed.',
+        'not_open' => 'The plan of at least one ship was cancelled or completed, so its supervisor cannot be changed.',
+    ],
+    'sync' => [
+        'token' => 'This sync token cannot be read. Fetch again without it.',
+        'period_order' => 'The end of the period must be after its start.',
+        'period_length' => 'The period cannot be longer than :days days.',
     ],
     'baplie_files' => [
         'duplicate_file' => 'This file was already uploaded for this berthing request.',

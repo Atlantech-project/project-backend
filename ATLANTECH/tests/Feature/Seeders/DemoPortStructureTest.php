@@ -78,3 +78,21 @@ it('changes nothing when it runs twice', function () {
         ->and(OrganizationUnit::query()->count())->toBe(10)
         ->and(ChannelWaypoint::query()->count())->toBe(4);
 });
+
+it('gives every terminal the cargo types it handles, so a non-container request can be made', function () {
+    $this->seed(DemoPortSeeder::class);
+    $this->seed(DemoPortSeeder::class);
+
+    $handled = DB::table('terminal_cargo_types')
+        ->join('terminals', 'terminals.id', '=', 'terminal_cargo_types.terminal_id')
+        ->join('cargo_types', 'cargo_types.id', '=', 'terminal_cargo_types.cargo_type_id')
+        ->get(['terminals.code as terminal', 'cargo_types.code as cargo'])
+        ->groupBy('terminal')
+        ->map(fn ($rows) => $rows->pluck('cargo')->sort()->values()->all());
+
+    expect($handled)->toHaveCount(8)
+        ->and($handled['DCT'])->toBe(['CONTAINERS'])
+        ->and($handled['DRYBULK'])->toBe(['DRY_BULK'])
+        ->and($handled['LIQBULK'])->toBe(['LIQUID_BULK', 'LNG'])
+        ->and(DB::table('terminal_cargo_types')->count())->toBe(12);
+});

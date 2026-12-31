@@ -5,6 +5,7 @@ namespace App\Modules\AiBridge\Mock\Writers;
 use App\Modules\AiBridge\Enums\AiJobType;
 use App\Modules\AiBridge\Mock\MockJob;
 use App\Modules\AiBridge\Mock\MockOutcome;
+use App\Modules\AiBridge\Mock\MockRunFailed;
 use App\Modules\AiBridge\Mock\RunNoLongerRunning;
 
 /**
@@ -32,6 +33,7 @@ interface MockResultWriter
      * null when the scenario sends no C-06 (`NO_RESPONSE`).
      *
      * @throws RunNoLongerRunning When the guarded final update touched no row.
+     * @throws MockRunFailed When the rows written so far must be rolled back and the run ends as FAILED.
      */
     public function write(MockJob $job, string $scenario): ?MockOutcome;
 

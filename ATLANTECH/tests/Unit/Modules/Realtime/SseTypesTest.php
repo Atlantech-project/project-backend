@@ -37,7 +37,7 @@ it('keeps the CT-05 §4 groups, without the tablet roles', function () {
     ])
         ->and(SseEventType::DISPATCH)->toEqualCanonicalizing([
             Role::PortStaff->value, Role::PilotageManager->value, Role::PilotageOfficer->value, Role::TugManager->value,
-            Role::TugOfficer->value,
+            Role::TugOfficer->value, Role::TerminalAdmin->value, Role::TerminalOfficer->value,
         ])
         ->and(array_intersect(SseEventType::OFFICE, [Role::MarinePilot->value, Role::TugMaster->value, Role::TerminalSupervisor->value]))
         ->toBe([]);

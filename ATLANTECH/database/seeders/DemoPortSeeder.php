@@ -4,18 +4,20 @@ namespace Database\Seeders;
 
 use App\Modules\Access\Models\OrganizationUnit;
 use App\Modules\MasterData\Models\Berth;
+use App\Modules\MasterData\Models\CargoType;
 use App\Modules\MasterData\Models\ChannelWaypoint;
 use App\Modules\MasterData\Models\NavigationChannel;
 use App\Modules\MasterData\Models\PortShift;
 use App\Modules\MasterData\Models\Terminal;
+use App\Modules\MasterData\Models\TerminalCargoType;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * A demo port at the scale of the reference port: the port profile, 8 terminals, 36 berths, a channel and three shifts, read from
- * `database/seeders/data/damietta-demo-port.json` (the same fixture AI-015 uses). Every row is upserted by its
- * code, so a second run changes nothing.
+ * A demo port at the scale of the reference port: the port profile, 8 terminals and the cargo types each handles, 36
+ * berths, a channel and three shifts, read from `database/seeders/data/damietta-demo-port.json` (the same fixture AI-015
+ * uses). The reference rows are loaded first. Every row is upserted by its code, so a second run changes nothing.
  */
 class DemoPortSeeder extends Seeder
 {
@@ -28,11 +30,12 @@ class DemoPortSeeder extends Seeder
     {
         self::ensureAllowed();
 
-        $this->call(PortProfileSeeder::class);
+        $this->call([ReferenceDataSeeder::class, PortProfileSeeder::class]);
 
         DB::transaction(function (): void {
             $this->seedOrganizationUnits();
             $this->seedTerminals();
+            $this->seedTerminalCargoTypes();
             $this->seedBerths();
             $this->seedChannel();
             $this->seedShifts();
@@ -71,6 +74,26 @@ class DemoPortSeeder extends Seeder
             $terminal = Terminal::query()->updateOrCreate(['code' => $row['code']], $row + ['is_active' => true]);
 
             OrganizationUnit::query()->firstOrCreate(['unit_type' => 'TERMINAL', 'terminal_id' => $terminal->id]);
+        }
+    }
+
+    /**
+     * The cargo types each terminal handles (BE-LK1 Q4). A berthing request's cargo line is refused for any other
+     * terminal, so without these rows no non-container request can be made on the demo port. Pairs already there are
+     * kept.
+     */
+    private function seedTerminalCargoTypes(): void
+    {
+        $terminalIds = Terminal::query()->pluck('id', 'code');
+        $cargoTypeIds = CargoType::query()->pluck('id', 'code');
+
+        foreach ($this->fixture()['terminal_cargo_types'] as $terminalCode => $cargoCodes) {
+            foreach ($cargoCodes as $cargoCode) {
+                TerminalCargoType::query()->firstOrCreate([
+                    'terminal_id' => $terminalIds[$terminalCode],
+                    'cargo_type_id' => $cargoTypeIds[$cargoCode],
+                ]);
+            }
         }
     }
 

@@ -18,13 +18,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * The `recommendations` table.
- * Rows are inserted by an AI worker; the Backend may change only the fillable columns (CT-15).
+ * Rows are inserted by an AI worker; the Backend may change only `status` (CT-15). `w_part2` also writes it, to replace the
+ * previous version (DEC-02 amendment), so it is not fillable: set it with `forceFill()`.
  * Generated, never written: `active_key`.
  * `updated_at` is the version token for the 409 check.
  */
 #[Table(name: 'recommendations')]
 #[DateFormat('Y-m-d H:i:s.u')]
-#[Fillable(['status'])]
+#[Fillable([])]
 #[UseFactory(RecommendationFactory::class)]
 class Recommendation extends Model
 {

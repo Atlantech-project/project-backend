@@ -11,7 +11,7 @@ use App\Modules\Recommendation\Models\Part1Run;
 
 /**
  * `RUN_FAILED` with `run_type` PART1 to port staff, for a Part 1 run its worker failed or the stale sweep timed out
- * (CT-05 §5, `contracts/realtime-sse.md:72`). PART2 comes with P4-K1, one event per request of the solve.
+ * (CT-05 §5, `contracts/realtime-sse.md:72`). PART2 is `PublishPart2Result`, one event per request of the solve.
  */
 class PublishPart1RunFailed
 {

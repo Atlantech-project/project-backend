@@ -14,6 +14,7 @@ use App\Modules\Berthing\Enums\BerthingRequestStatus as S;
 use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Berthing\Services\BerthingRequestTransitions;
 use App\Modules\Realtime\Sse\SseEventStore;
+use App\Modules\Recommendation\Events\Part2RequestResolved;
 use App\Modules\Recommendation\Models\Part1Run;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -86,7 +87,7 @@ it('stores BAPLIE_PARSED with the request and the outcome', function () {
         ->and(storedEvents()[0]['data'])->toMatchArray(['entity' => 'baplie_file', 'id' => $file->id, 'berthing_request_id' => $request->id, 'outcome' => 'QUARANTINED']);
 });
 
-it('stores RUN_FAILED for a failed Part 1 run and a failed BAPLIE parse, and nothing yet for a solve', function () {
+it('stores RUN_FAILED for a failed Part 1 run and a failed BAPLIE parse, and leaves a solve to its requests', function () {
     $request = BerthingRequest::factory()->create();
     $part1 = Part1Run::factory()->create(['berthing_request_id' => $request->id]);
     $parse = BaplieParseRun::factory()->create(['baplie_file_id' => BaplieFile::factory()->create(['berthing_request_id' => $request->id, 'vessel_id' => $request->vessel_id])->id]);
@@ -113,4 +114,44 @@ it('stores ENTRY_WINDOW_READY when a Part 1 run finishes with an outcome, and no
         ->and(storedEvents()[0]['data'])->toMatchArray([
             'entity' => 'berthing_request', 'id' => $request->id, 'outcome' => 'NO_FEASIBLE_WINDOW', 'entry_window_proposal_id' => null,
         ]);
+});
+
+it('stores RECOMMENDATION_READY for a solved request, with the status of the request', function () {
+    $request = BerthingRequest::factory()->create(['status' => S::RecommendationGenerated]);
+
+    Part2RequestResolved::dispatch(2302, $request->id, 880);
+
+    [$event] = storedEvents();
+    expect(storedEvents())->toHaveCount(1)
+        ->and($event['event'])->toBe('RECOMMENDATION_READY')
+        ->and($event['terminal'])->toBe($request->requested_terminal_id)
+        ->and(array_diff_key($event['data'], ['at' => null]))->toBe([
+            'entity' => 'berthing_request', 'id' => $request->id, 'recommendation_id' => 880, 'status' => 'RECOMMENDATION_GENERATED',
+        ]);
+});
+
+it('stores RUN_FAILED PART2 for a request without a recommendation', function (?string $errorCategory) {
+    $request = BerthingRequest::factory()->create(['status' => S::EntryWindowConfirmed]);
+
+    Part2RequestResolved::dispatch(2302, $request->id, null, $errorCategory);
+
+    [$event] = storedEvents();
+    expect(storedEvents())->toHaveCount(1)
+        ->and($event['event'])->toBe('RUN_FAILED')
+        ->and($event['terminal'])->toBe($request->requested_terminal_id)
+        ->and(array_diff_key($event['data'], ['at' => null]))->toBe([
+            'entity' => 'berthing_request', 'id' => $request->id, 'run_type' => 'PART2', 'error_category' => $errorCategory,
+        ]);
+})->with(['the run failed' => 'SOLVER_ERROR', 'no feasible plan' => null]);
+
+it('stores no Part 2 event when the completion rolls back', function () {
+    $request = BerthingRequest::factory()->create();
+
+    expect(fn () => DB::transaction(function () use ($request): void {
+        Part2RequestResolved::dispatch(2302, $request->id, 880);
+
+        throw new RuntimeException('the completion failed');
+    }))->toThrow(RuntimeException::class);
+
+    expect(storedEvents())->toBe([]);
 });

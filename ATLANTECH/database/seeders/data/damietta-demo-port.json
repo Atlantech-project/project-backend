@@ -43,6 +43,16 @@
       "terminal_type": "NON_CONTAINER"
     }
   ],
+  "terminal_cargo_types": {
+    "DCT": ["CONTAINERS"],
+    "DIPCO": ["CONTAINERS"],
+    "DCHC": ["CONTAINERS", "GENERAL", "BREAK_BULK"],
+    "GENCARGO": ["GENERAL", "BREAK_BULK"],
+    "DRYBULK": ["DRY_BULK"],
+    "GRAIN": ["DRY_BULK"],
+    "LIQBULK": ["LIQUID_BULK", "LNG"],
+    "RORO": ["RO_RO"]
+  },
   "berths": [
     {
       "code": "B01",
@@ -590,6 +600,18 @@
         "name": "Ali Fathy",
         "role": "TERMINAL_SUPERVISOR",
         "unit": "DCT"
+      },
+      {
+        "username": "terminal.supervisor.02",
+        "name": "Samir Adel",
+        "role": "TERMINAL_SUPERVISOR",
+        "unit": "DCT"
+      },
+      {
+        "username": "terminal.supervisor.03",
+        "name": "Mahmoud Gaber",
+        "role": "TERMINAL_SUPERVISOR",
+        "unit": "DCT"
       }
     ],
     "pilots": [
@@ -749,7 +771,8 @@
     "schedule_days": 7,
     "scheduled_by": {
       "pilots": "pilotage.officer",
-      "tug_masters": "tug.officer"
+      "tug_masters": "tug.officer",
+      "supervisors": "terminal.admin"
     }
   }
 }

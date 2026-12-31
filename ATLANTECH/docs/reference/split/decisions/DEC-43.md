@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1543-1567 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1558-1582 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-43 · Recommendation confidence field on P-38
 
 | | |

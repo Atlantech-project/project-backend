@@ -6,6 +6,7 @@ use App\Modules\Access\Models\User;
 use App\Modules\MasterData\Models\PilotSchedule;
 use App\Modules\MasterData\Models\PortProfile;
 use App\Modules\MasterData\Models\PortShift;
+use App\Modules\MasterData\Models\TerminalSupervisorSchedule;
 use App\Modules\MasterData\Models\TugMasterSchedule;
 use App\Modules\Shared\Audit\AuditService;
 use App\Modules\Shared\Errors\ApiProblemException;
@@ -112,7 +113,8 @@ class PortShiftService
         $today = PortClock::today();
 
         return PilotSchedule::query()->where('port_shift_id', $shift->id)->where('shift_date', '>=', $today)->exists()
-            || TugMasterSchedule::query()->where('port_shift_id', $shift->id)->where('shift_date', '>=', $today)->exists();
+            || TugMasterSchedule::query()->where('port_shift_id', $shift->id)->where('shift_date', '>=', $today)->exists()
+            || TerminalSupervisorSchedule::query()->where('port_shift_id', $shift->id)->where('shift_date', '>=', $today)->exists();
     }
 
     /**

@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 221-245 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 228-252 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-06 · Joint solve scope: which requests may change per trigger
 
 | | |
@@ -8,7 +8,7 @@
 | Status | Closed |
 | Closing task | DEC-06 · Sprint 1 |
 | Affects | AI-050 · AI-055 · P4-K1 · P4-K5 |
-| Decision | Closed (2026-10-27): **Option 2** (changed from the earlier Option 1 note). Only the requests listed in the PART2_SOLVE message are variable; every confirmed plan and every other pending recommendation is fixed capacity. Only the previous PENDING_REVIEW version of a solved request becomes REPLACED (by the Backend on C-06). Full rules in CT-10. |
+| Decision | Closed (2026-10-27): **Option 2** (changed from the earlier Option 1 note). Only the requests listed in the PART2_SOLVE message are variable; every confirmed plan and every other pending recommendation is fixed capacity. Only the previous current version of a solved request becomes REPLACED: since 2026-12-27 `PENDING_REVIEW` or `MODIFIED_BY_STAFF`, by `w_part2` in its result transaction (DEC-02 amendment, INT-B11). Full rules in CT-10. |
 
 <div dir="rtl">
 

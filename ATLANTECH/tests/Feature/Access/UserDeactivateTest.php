@@ -62,7 +62,8 @@ it('refuses to deactivate yourself with 409 CONFLICT, audited as REJECTED_ATTEMP
     $this->actingAs($this->admin, 'web')->postJson("/api/v1/users/{$this->admin->id}/deactivate", ['version' => versionOf($this->admin)])
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.users.cannot_deactivate_self'));
+        ->assertJsonPath('detail', __('errors.users.cannot_deactivate_self'))
+        ->assertJsonPath('message_key', 'errors.users.cannot_deactivate_self');
 
     $row = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
 

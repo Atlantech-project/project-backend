@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Shared\Enums\ResourceKind;
 use App\Modules\Shared\Errors\ApiProblemException;
 use App\Modules\Shared\Errors\ErrorCode;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,11 @@ beforeEach(function () {
             'version' => '2026-11-02T10:15:04.123456Z',
         ]));
         Route::get('app-update', fn () => throw ApiProblemException::appUpdateRequired('2.4.0'));
+        Route::get('conflict', fn () => throw ApiProblemException::conflict('errors.berthing_requests.vessel_has_open_request', ['hours' => 24]));
+        Route::get('resource-unavailable', fn () => throw ApiProblemException::resourceUnavailable([
+            ['type' => ResourceKind::Tug, 'id' => 7],
+            ['type' => ResourceKind::Pilot, 'id' => 58],
+        ]));
         Route::get('own-detail', fn () => throw new ApiProblemException(ErrorCode::Forbidden, detail: 'Only the berth planner may do this.'));
         Route::get('throttled', fn () => throw new ApiProblemException(ErrorCode::TooManyAttempts, headers: ['Retry-After' => '60']));
     });
@@ -47,6 +53,33 @@ it('renders 409 VERSION_CONFLICT with the current record', function () {
         ->assertJsonPath('code', 'VERSION_CONFLICT')
         ->assertJsonPath('message_key', 'errors.version_conflict')
         ->assertJsonPath('current', ['id' => 7, 'version' => '2026-11-02T10:15:04.123456Z']);
+});
+
+it('renders 409 CONFLICT with the feature key as message_key and its English text as detail', function () {
+    $this->getJson('/api/v1/_stable/conflict')
+        ->assertStatus(409)
+        ->assertExactJson([
+            'type' => ErrorCode::Conflict->type(),
+            'title' => ErrorCode::Conflict->title(),
+            'status' => 409,
+            'code' => 'CONFLICT',
+            'message_key' => 'errors.berthing_requests.vessel_has_open_request',
+            'detail' => __('errors.berthing_requests.vessel_has_open_request', ['hours' => 24]),
+        ]);
+});
+
+it('renders 409 RESOURCE_UNAVAILABLE with every unavailable resource', function () {
+    $this->getJson('/api/v1/_stable/resource-unavailable')
+        ->assertStatus(409)
+        ->assertExactJson([
+            'type' => 'https://atlantech.io/errors/resource-unavailable',
+            'title' => 'Resource unavailable',
+            'status' => 409,
+            'code' => 'RESOURCE_UNAVAILABLE',
+            'message_key' => 'errors.resource_unavailable',
+            'detail' => __('errors.resource_unavailable'),
+            'resources' => [['type' => 'TUG', 'id' => 7], ['type' => 'PILOT', 'id' => 58]],
+        ]);
 });
 
 it('renders 426 APP_UPDATE_REQUIRED with min_app_version', function () {

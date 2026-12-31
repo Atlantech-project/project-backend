@@ -3,6 +3,7 @@
 namespace App\Modules\Plan\Models;
 
 use App\Modules\Access\Models\User;
+use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Models\RecommendationOption;
@@ -47,6 +48,14 @@ class OperationalPlan extends Model
             'confirmed_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<BerthingRequest, $this>
+     */
+    public function berthingRequest(): BelongsTo
+    {
+        return $this->belongsTo(BerthingRequest::class, 'berthing_request_id');
     }
 
     /**

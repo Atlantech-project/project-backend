@@ -170,7 +170,8 @@ it('refuses the same file for the same request with 409, audited, and keeps the 
     baplieUpload()
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.baplie_files.duplicate_file'));
+        ->assertJsonPath('detail', __('errors.baplie_files.duplicate_file'))
+        ->assertJsonPath('message_key', 'errors.baplie_files.duplicate_file');
 
     $rejected = AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole();
 
@@ -213,7 +214,8 @@ it('refuses a new file while another file of the request waits for its parse wit
     baplieUpload()
         ->assertStatus(409)
         ->assertJsonPath('code', 'CONFLICT')
-        ->assertJsonPath('detail', __('errors.baplie_files.parse_pending'));
+        ->assertJsonPath('detail', __('errors.baplie_files.parse_pending'))
+        ->assertJsonPath('message_key', 'errors.baplie_files.parse_pending');
 
     expect(BaplieFile::query()->count())->toBe(1)
         ->and(Storage::disk('baplie')->allFiles())->toBe([]);
@@ -245,7 +247,8 @@ it('maps a unique-index race on the live hash to the same 409', function () {
 
     baplieUpload()
         ->assertStatus(409)
-        ->assertJsonPath('detail', __('errors.baplie_files.duplicate_file'));
+        ->assertJsonPath('detail', __('errors.baplie_files.duplicate_file'))
+        ->assertJsonPath('message_key', 'errors.baplie_files.duplicate_file');
 
     expect(Storage::disk('baplie')->allFiles())->toBe([]);
     $this->publisher->assertNothingPublished();
@@ -315,7 +318,8 @@ it('still answers 409 and audits it when the file cleanup fails', function () {
 
     baplieUpload()
         ->assertStatus(409)
-        ->assertJsonPath('detail', __('errors.baplie_files.parse_pending'));
+        ->assertJsonPath('detail', __('errors.baplie_files.parse_pending'))
+        ->assertJsonPath('message_key', 'errors.baplie_files.parse_pending');
 
     expect(AuditLog::query()->where('action', AuditLogAction::RejectedAttempt)->sole()->after_state['reason'])->toBe('parse_pending');
     Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'lock wait timeout');

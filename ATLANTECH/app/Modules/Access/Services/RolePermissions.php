@@ -78,6 +78,7 @@ final class RolePermissions
                 Ability::EquipmentManage,
                 Ability::YardManage,
                 Ability::YardSlotStatusUpdate,
+                Ability::SupervisorRosterManage,
             ],
             Role::TerminalOfficer => [
                 Ability::PortStateRead,
@@ -85,6 +86,7 @@ final class RolePermissions
                 Ability::YardSlotStatusUpdate,
                 Ability::YardRecommendationsDecide,
                 Ability::TosExportRecord,
+                Ability::TerminalOpsAssign,
             ],
             Role::TerminalSupervisor => [
                 Ability::TasksOwnRead,

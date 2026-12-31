@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 126-193 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 126-194 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### SM-4 — Berthing request
 
 ```mermaid
@@ -32,6 +32,7 @@ stateDiagram-v2
     RECOMMENDATION_GENERATED : RECOMMENDATION_GENERATED
     RECOMMENDATION_GENERATED : regenerate [FULL] / new version PENDING_REVIEW, previous REPLACED
     RECOMMENDATION_GENERATED : override [FULL] / MODIFIED_BY_STAFF version
+    RECOMMENDATION_GENERATED --> CUSTOMS_APPROVED : reopen entry window<br/>[FULL, no confirmed plan, no solve running]<br/>/ reason, new Part 1 run, version INVALIDATED
     RECOMMENDATION_GENERATED --> PLAN_CONFIRMED : confirm plan<br/>[FULL and availability re-check passes]<br/>/ book berth, tug, pilot, version CONFIRMED
 
     PLAN_CONFIRMED : PLAN_CONFIRMED
@@ -39,7 +40,7 @@ stateDiagram-v2
     PLAN_CONFIRMED : release unused, keep STARTED, old version REPLACED
     PLAN_CONFIRMED --> PLAN_CANCELLED : cancel plan [FULL and no component STARTED]<br/>/ release resources
     PLAN_CONFIRMED --> PLAN_CANCELLED : Port Admin safety exception [reason given]<br/>/ cancel remaining components, audit
-    PLAN_CONFIRMED --> COMPLETED : all components completed
+    PLAN_CONFIRMED --> COMPLETED : Port Staff record the departure<br/>[all components completed]
 
     PLAN_CANCELLED --> ENTRY_WINDOW_CONFIRMED : re-plan<br/>[call continues and FULL]
     PLAN_CANCELLED --> [*] : call does not continue

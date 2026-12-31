@@ -6,22 +6,22 @@
 
 </div>
 
-The output file of **CT-15 · AI result tables and write ownership** (Approved v1.3). One place both teams check before writing to a table.
+The output file of **CT-15 · AI result tables and write ownership** (Approved v1.4). One place both teams check before writing to a table.
 
 | | |
 | --- | --- |
 | Rights (read, INSERT, UPDATE) | Matches `project-backend/ATLANTECH/database/grants/workers.sql` at `217a633` (develop): exactly what MySQL enforces (DEC-08). There is no generator; every INSERT and UPDATE column list of the role table and section 2 was checked against the grants by a script on 2026-12-06 |
-| Who creates rows, what the Backend changes | CT-15 v1.3 table (DEC-65: `w_part3` inserts `ml_model_versions`; DEC-64: `vessels.call_sign` left `r_edi`) |
+| Who creates rows, what the Backend changes | CT-15 v1.4 table (DEC-02 amendment: `w_part2` replaces the previous recommendation; DEC-65: `w_part3` inserts `ml_model_versions`; DEC-64: `vessels.call_sign` left `r_edi`) |
 | Tables | The 92 port tables of CT-17 (`contracts/db/table-names.md`) |
 | Do not edit by hand | Change the grants (backend PR, `ai-impact`) or CT-15 (contract change), then update this file and check it against `workers.sql` |
 
 ## Rules
 
-1. **Workers insert new rows; the Backend retires old ones** (REPLACED, ACTIVE, CONFIRMED, REJECTED transitions) (CT-15, DEC-02).
+1. **Workers insert new rows; the Backend retires old ones** (REPLACED, ACTIVE, CONFIRMED, REJECTED transitions) (CT-15, DEC-02). One exception: `w_part2` sets the previous `INITIAL` recommendation of a request to `REPLACED` when it inserts the new one (DEC-02 amendment, CT-10 v1.3).
 2. A worker completes **only its own run**; every final run update is conditional on `status = 'RUNNING'` (CT-15).
 3. **No worker deletes anything and no worker runs DDL** (DEC-08). Only the Backend deletes, and only where CT-15 says so (`yard_placement_items` on regeneration).
 4. **The Backend writes every request transition, history row and audit entry**, on C-06 (CT-15, DEC-02). Workers have no access to `audit_logs`.
-5. **The Backend never writes an AI column** (the UPDATE columns below) and never edits a result row the AI inserted, except the columns listed under "Backend may change".
+5. **The Backend never writes an AI column** (the UPDATE columns below) and never edits a result row the AI inserted, except the columns listed under "Backend may change". `recommendations.status` is shared: the worker writes only `REPLACED`, the Backend writes the rest.
 6. **Backend-only columns** on shared tables: `result_handled_at` (all four run tables) and `drift_measurements.notified_at` (CT-17 §7, DEC-01). No worker has UPDATE on them.
 7. A worker that reads an ENUM value it does not know logs a warning and skips the row (CT-17 §6). A worker insert refused by a CHECK ends the run FAILED without retry (CT-17 §2).
 8. Any change to this matrix is a migration or grants PR labelled `ai-impact` with one AI Team approval (CT-17 §6).
@@ -47,7 +47,7 @@ The AI creates the rows; the Backend changes only what is listed.
 | `recommendation_option_tugs` | AI | INSERT: w_part2 | Nothing | All workers |
 | `recommendation_options` | AI | INSERT: w_part2 | Nothing (status lives on `recommendations`) | All workers |
 | `recommendation_rationale_factors` | AI | INSERT: w_part2 | Nothing | All workers |
-| `recommendations` | AI | INSERT: w_part2 | REPLACED, CONFIRMED, MODIFIED_BY_STAFF | All workers |
+| `recommendations` | AI | INSERT: w_part2 · UPDATE w_part2: status (the previous version, to `REPLACED` only) | REPLACED, CONFIRMED, MODIFIED_BY_STAFF | All workers |
 | `solver_run_model_versions` | AI | INSERT: w_part2 | Nothing | All workers |
 | `tide_prediction_points` | AI | INSERT: w_part1 | Nothing | All workers |
 | `tide_prediction_runs` | AI | INSERT: w_part1 | Nothing | All workers |
@@ -147,7 +147,7 @@ The Backend writes these; workers have SELECT only.
 | Worker (role) | Trigger | INSERT | UPDATE (columns) |
 | --- | --- | --- | --- |
 | `w_part1` (`r_part1`) | `queue:part1` + Part 1 scheduler | `entry_window_proposals`, `feasible_windows`, `blocked_periods`, `forecast_runs`, `environment_forecast_points`, `tide_prediction_runs`, `tide_prediction_points`, `demand_forecast_slots` | `part1_runs` (status, outcome, retry_count, entry_window_proposal_id, started_at, finished_at) |
-| `w_part2` (`r_part2`) | `queue:part2` | `solver_run_model_versions`, `recommendations`, `recommendation_options`, `recommendation_option_tugs`, `recommendation_rationale_factors` | `solver_runs` (status, objective_value, solve_time_ms, solver_version, result_detail, started_at, finished_at) |
+| `w_part2` (`r_part2`) | `queue:part2` | `solver_run_model_versions`, `recommendations`, `recommendation_options`, `recommendation_option_tugs`, `recommendation_rationale_factors` | `solver_runs` (status, objective_value, solve_time_ms, solver_version, result_detail, started_at, finished_at)<br>`recommendations` (status) |
 | `w_yard` (`r_yard`) | `queue:yard` | `yard_placement_items` | `yard_runs` (status, outcome, error_category, retry_count, result_detail, worker_version, started_at, finished_at)<br>`terminal_recommendations` (lifecycle_status, confidence, rationale_template_id, rationale_params, failure_reason) |
 | `w_edi` (`r_edi`) | `queue:edi` | `baplie_parse_issues`, `containers`, `container_manifest_entries` | `baplie_parse_runs` (status, outcome, error_category, retry_count, container_count, result_detail, worker_version, started_at, finished_at)<br>`baplie_files` (parse_status, staged_payload)<br>`vessels` (flag_state) |
 | `w_validate` (`r_validate`) | `queue:validate` | — | — |
@@ -169,3 +169,4 @@ All six read every table in sections 1 to 3; none reads section 4.
 | 2026-10-28 | First published version, generated from `workers.sql` and CT-15 v1.1. `w_edi` gets UPDATE on `baplie_parse_runs.retry_count` so the grants match CT-15 (DEC-08 grants were missing it) |
 | 2026-10-28 | P1-B3: `w_yard` gets UPDATE on `yard_runs.retry_count` (CT-11 column; CT-08 "where granted"; DEC-04 one yard retry). Goes beyond CT-15 v1.1 `:1080` and the DEC-08 matrix `:289`: **needs AI Team approval** with a CT-15 / DEC-08 update before merge |
 | 2026-12-09 | DEC-65 (CT-15 v1.3): `w_part3` gets a column-level INSERT on `ml_model_versions` without `status`, `deployed_at` and `retired_at`, so every row it adds is a CHALLENGER (with the new `artifact_sha256` column). The Backend promotes and archives. `retraining_runs` stays not granted |
+| 2026-12-27 | DEC-02 amendment (INT-B11, CT-15 v1.4): `w_part2` gets UPDATE on `recommendations.status`, to replace the previous version when it writes a new one. MySQL limits the column, not the value. AI Team review pending |

@@ -19,7 +19,14 @@ use App\Modules\Access\Http\Middleware\EnsureMobileHeaders;
 use App\Modules\Baplie\Http\Controllers\BaplieFileController;
 use App\Modules\Baplie\Http\Controllers\BerthingRequestContainerController;
 use App\Modules\Berthing\Http\Controllers\BerthingRequestController;
+use App\Modules\Dispatch\Http\Controllers\SupervisorAssignmentController;
+use App\Modules\Dispatch\Http\Controllers\SupervisorScheduleController;
+use App\Modules\Dispatch\Http\Controllers\TerminalSupervisorController;
+use App\Modules\Dispatch\Http\Controllers\YardTaskController;
 use App\Modules\Environment\Http\Controllers\TideConstituentSetController;
+use App\Modules\Execution\Http\Controllers\DepartureController;
+use App\Modules\Execution\Http\Controllers\SyncChangesController;
+use App\Modules\Execution\Http\Controllers\SyncEventsController;
 use App\Modules\MasterData\Http\Controllers\BerthController;
 use App\Modules\MasterData\Http\Controllers\ConstraintTypeController;
 use App\Modules\MasterData\Http\Controllers\EquipmentController;
@@ -39,8 +46,17 @@ use App\Modules\MasterData\Http\Controllers\TugboatController;
 use App\Modules\MasterData\Http\Controllers\TugMasterController;
 use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
 use App\Modules\MasterData\Http\Controllers\VesselController;
+use App\Modules\MasterData\Http\Controllers\VesselLookupController;
+use App\Modules\Plan\Http\Controllers\ConfirmPlanController;
+use App\Modules\Realtime\Http\Controllers\BroadcastingAuthController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
+use App\Modules\Recommendation\Http\Controllers\ConfirmEntryWindowController;
 use App\Modules\Recommendation\Http\Controllers\CustomsApprovalController;
+use App\Modules\Recommendation\Http\Controllers\EntryWindowRunController;
+use App\Modules\Recommendation\Http\Controllers\Part1ResultController;
+use App\Modules\Recommendation\Http\Controllers\RecommendationController;
+use App\Modules\Recommendation\Http\Controllers\RegenerateRecommendationController;
+use App\Modules\Recommendation\Http\Controllers\RejectEntryWindowsController;
 use App\Modules\Shared\Http\Controllers\AuditLogController;
 use App\Modules\Yard\Http\Controllers\ContainerYardController;
 use App\Modules\Yard\Http\Controllers\YardBlockController;
@@ -65,6 +81,15 @@ Route::middleware('port.api')->group(function () {
     // The dashboard's live update stream (CT-05, DEC-05, P3-I4).
     Route::get('events', EventStreamController::class)->middleware('ability:events.read')->name('events.stream');
 
+    // The signature that lets a tablet join its user's Reverb channel (CT-06, P5-N2). Exempt from Idempotency-Key.
+    Route::post('broadcasting/auth', BroadcastingAuthController::class)->middleware('ability:tasks.own.read')->name('broadcasting.auth');
+
+    // The field user's tasks and notifications (CT-07 section 4, P5-O1).
+    Route::get('sync/changes', SyncChangesController::class)->middleware('ability:tasks.own.read')->name('sync.changes');
+    // Mobile Outbox events and their history (CT-07 sections 1-3 and 5, P5-O2). `client_event_id` replaces Idempotency-Key.
+    Route::post('sync/events', [SyncEventsController::class, 'store'])->middleware('ability:tasks.own.update')->name('sync.events.store');
+    Route::get('sync/events', [SyncEventsController::class, 'index'])->middleware('ability:tasks.own.read')->name('sync.events.index');
+
     Route::middleware('ability:users.manage')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
@@ -81,7 +106,10 @@ Route::middleware('port.api')->group(function () {
         Route::get('terminals/{terminal}/productivity-profiles', [ProductivityProfileController::class, 'index'])->middleware('terminal.scope')->name('terminals.productivity-profiles.index');
         Route::get('berths', [BerthController::class, 'index'])->name('berths.index');
         Route::get('berths/{berth}', [BerthController::class, 'show'])->name('berths.show');
+        Route::get('vessels', [VesselLookupController::class, 'vessels'])->name('vessels.index');
         Route::get('vessels/{vessel}', [VesselController::class, 'show'])->name('vessels.show');
+        Route::get('vessel-types', [VesselLookupController::class, 'vesselTypes'])->name('vessel-types.index');
+        Route::get('cargo-types', [VesselLookupController::class, 'cargoTypes'])->name('cargo-types.index');
         Route::get('port-profile', [PortProfileController::class, 'show'])->name('port-profile.show');
         Route::get('navigation-channels', [NavigationChannelController::class, 'index'])->name('navigation-channels.index');
         Route::get('constraint-types', [ConstraintTypeController::class, 'index'])->name('constraint-types.index');
@@ -131,6 +159,20 @@ Route::middleware('port.api')->group(function () {
         });
     });
 
+    // Who is on the yard work of each ship (P5-M4).
+    Route::prefix('terminals/{terminal}')->name('terminals.')->group(function () {
+        Route::get('operations-tasks', YardTaskController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('operations-tasks.index');
+        Route::get('supervisors', TerminalSupervisorController::class)->middleware(['ability:port-state.read', 'terminal.scope'])->name('supervisors.index');
+        Route::post('supervisor-assignments', SupervisorAssignmentController::class)->middleware(['ability:terminal-ops.assign', 'terminal.scope'])->name('supervisor-assignments.store');
+
+        // Which supervisor works which shift (P5-M5).
+        Route::get('supervisor-schedules', [SupervisorScheduleController::class, 'index'])->middleware(['ability:port-state.read', 'terminal.scope'])->name('supervisor-schedules.index');
+        Route::middleware(['ability:supervisor-roster.manage', 'terminal.scope'])->group(function () {
+            Route::post('supervisor-schedules', [SupervisorScheduleController::class, 'store'])->name('supervisor-schedules.store');
+            Route::delete('supervisor-schedules/{supervisorSchedule}', [SupervisorScheduleController::class, 'destroy'])->scopeBindings()->name('supervisor-schedules.destroy');
+        });
+    });
+
     Route::middleware('ability:equipment.manage')->group(function () {
         Route::post('terminals/{terminal}/equipment', [EquipmentController::class, 'store'])->middleware('terminal.scope')->name('terminals.equipment.store');
         Route::put('terminals/{terminal}/equipment/{equipment}', [EquipmentController::class, 'update'])->middleware(['terminal.scope', 'version.token:equipment'])->scopeBindings()->name('terminals.equipment.update');
@@ -177,11 +219,21 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/resubmit', [BerthingRequestController::class, 'resubmit'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.resubmit');
     Route::post('berthing-requests/{berthingRequest}/reject', [BerthingRequestController::class, 'reject'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.reject');
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
+    // Port Staff record that the vessel left: the plan and the request are completed (P5-O4).
+    Route::post('berthing-requests/{berthingRequest}/departure', DepartureController::class)->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.departure');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
     Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
     Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');
     Route::get('baplie-files/{baplieFile}/issues', [BaplieFileController::class, 'issues'])->middleware('ability:baplie.manage')->name('baplie-files.issues');
     Route::get('berthing-requests/{berthingRequest}/containers', [BerthingRequestContainerController::class, 'index'])->middleware('ability:port-state.read')->name('berthing-requests.containers.index');
+    Route::get('berthing-requests/{berthingRequest}/part1-result', Part1ResultController::class)->middleware('ability:entry-window.decide')->name('berthing-requests.part1-result');
+    Route::post('entry-window-proposals/{entryWindowProposal}/reject', RejectEntryWindowsController::class)->middleware(['ability:entry-window.decide', 'version.token:entryWindowProposal'])->name('entry-window-proposals.reject');
+    Route::post('berthing-requests/{berthingRequest}/recompute-windows', [EntryWindowRunController::class, 'recompute'])->middleware(['ability:entry-window.decide', 'version.token:berthingRequest'])->name('berthing-requests.recompute-windows');
+    Route::post('berthing-requests/{berthingRequest}/reopen-window', [EntryWindowRunController::class, 'reopen'])->middleware(['ability:entry-window.decide', 'version.token:berthingRequest'])->name('berthing-requests.reopen-window');
+    Route::post('entry-window-proposals/{entryWindowProposal}/confirm', ConfirmEntryWindowController::class)->middleware(['ability:entry-window.decide', 'version.token:entryWindowProposal'])->name('entry-window-proposals.confirm');
+    Route::get('berthing-requests/{berthingRequest}/recommendation', RecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation');
+    Route::post('berthing-requests/{berthingRequest}/recommendation/confirm', ConfirmPlanController::class)->middleware('ability:plans.confirm')->name('berthing-requests.recommendation.confirm');
+    Route::post('berthing-requests/{berthingRequest}/recommendation/regenerate', RegenerateRecommendationController::class)->middleware('ability:recommendations.review')->name('berthing-requests.recommendation.regenerate');
     Route::post('baplie-files/{baplieFile}/withdraw', [BaplieFileController::class, 'withdraw'])->middleware(['ability:baplie.manage', 'version.token:baplieFile'])->name('baplie-files.withdraw');
 
     Route::middleware('ability:devices.manage')->scopeBindings()->group(function () {

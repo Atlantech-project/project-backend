@@ -263,7 +263,7 @@ GitHub settings are not stored in the repository. I could not check the live rul
 - **F03 and F04:** `OpenApiDriftTest` and `ErrorCodeTest` run inside job `tests`; Spectral runs in job `openapi`. A new error code or endpoint must satisfy both.
 - **F05:** the `ai-impact` rule watches the migrations and grants. `ContractsSchemaTest` needs `mysqldump`.
 - **F14:** the tooling that writes PortHub files (`composer contracts:*`) is outside CI; the paired PortHub PR flow is documented there and in F04.
-- **Every later PR** must pass the three checks. A feature that needs a new service (Reverb in P5-N2, object storage) must add it to the `tests` job.
+- **Every later PR** must pass the three checks. A feature that needs a new service (object storage) must add it to the `tests` job. Reverb (P5-N2) needs none: `tests/Feature/Realtime/ReverbDeliveryTest.php` starts `php artisan reverb:start` itself on a free port.
 - **Module layer rule:** the workflow and templates are outside `app/Modules`; no layer rule applies.
 - **PortHub** has its own `.github` (not covered here).
 

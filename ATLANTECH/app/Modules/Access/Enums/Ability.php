@@ -55,10 +55,12 @@ enum Ability: string
     case EquipmentManage = 'equipment.manage';
     case YardManage = 'yard.manage';
     case YardSlotStatusUpdate = 'yard-slot-status.update';
+    case SupervisorRosterManage = 'supervisor-roster.manage';
 
     // Terminal planning (own terminal)
     case YardRecommendationsDecide = 'yard-recommendations.decide';
     case TosExportRecord = 'tos-export.record';
+    case TerminalOpsAssign = 'terminal-ops.assign';
 
     // Field execution
     case TasksOwnRead = 'tasks.own.read';

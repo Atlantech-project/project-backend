@@ -72,7 +72,7 @@ class BaplieUploadService
             $this->discardUnusedFile($berthingRequestId, $path);
             $this->audit->rejectedAttempt($route, ErrorCode::Conflict, $outcome, $actor->id, $actor->username, 'berthing_requests', $berthingRequestId);
 
-            throw new ApiProblemException(ErrorCode::Conflict, __('errors.baplie_files.'.$outcome));
+            throw ApiProblemException::conflict('errors.baplie_files.'.$outcome);
         }
 
         return $outcome;

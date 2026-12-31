@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | v1.5 |
+| Version | v1.6 |
 | Status | Approved |
 | Owner | Backend Team |
 | Reviewers | Frontend Team · Mobile Team, critical changes only ([README](README.md)) |
@@ -67,7 +67,7 @@ Every error on `/api/v1` is an RFC 9457 problem body with all of these members:
 | `title` | A short English title, fixed per code |
 | `status` | The HTTP status |
 | `code` | The stable code, in UPPER_SNAKE ([catalogue](error-codes.md)) |
-| `message_key` | The translation key: `errors.<lower_snake code>` |
+| `message_key` | The translation key: `errors.<lower_snake code>`. A 409 `CONFLICT` sends instead the feature key of the rule that refused, for example `errors.baplie_files.duplicate_file` |
 | `detail` | An English message for people. It may be more specific than the catalogue text, so never branch on it |
 
 Extra members by status: `errors` on 422, `current` on 409, `min_app_version` on 426.
@@ -100,7 +100,7 @@ Rules:
 | 403 | Signed in but not allowed | `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED` |
 | 404 | The record or address does not exist | `NOT_FOUND` |
 | 405 | Wrong method; the `Allow` header lists the valid ones | `METHOD_NOT_ALLOWED` |
-| 409 | Stale version token; features add their own business-rule conflicts | `VERSION_CONFLICT` |
+| 409 | Stale version token, or a business rule refused the change in the record's current state | `VERSION_CONFLICT`, `CONFLICT` |
 | 419 | CSRF token missing or stale (web) | `SESSION_EXPIRED` |
 | 422 | The data was refused | `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`, `PLAN_LIMIT_EXCEEDED` (reserved) |
 | 423 | Reserved: the licence is read-only; the licence work is deferred (DEC-54) | `LICENSE_READ_ONLY` |
@@ -230,6 +230,17 @@ Response header: `Allow: GET, HEAD`
 }
 ```
 
+```json
+{
+  "type": "https://atlantech.io/errors/conflict",
+  "title": "Conflict",
+  "status": 409,
+  "code": "CONFLICT",
+  "message_key": "errors.baplie_files.duplicate_file",
+  "detail": "This file was already uploaded for this berthing request."
+}
+```
+
 ### 419
 
 ```json
@@ -332,6 +343,7 @@ Response header: `Retry-After: 60`
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.6 | 2026-12-12 | A 409 `CONFLICT` sends the feature key of the refusing rule as `message_key` (was the generic `errors.conflict`, with the reason only in the English `detail`), so clients can translate it (BE-ERR1, Frontend Sprint 5 note). `code` is unchanged; `errors.conflict` stays for a write that lost a race. OpenAPI 1.30.0 |
 | v1.5 | 2026-11-06 | Section 4 states what the server does with `Idempotency-Key`: applies to every Bearer write, scoped to the token, replay header `Idempotent-Replayed: true`, what is and is not stored, concurrent twins, `POST /sync/events` exempt (IDEMP-01). A clarification of the rule already in v1.4, no new field or code |
 | v1.4 | 2026-11-06 | `X-App-Version` is required on every Bearer request: missing or malformed is 422, older than the minimum is 426; web requests may omit it (P1-C3 review, D-B) |
 | v1.3 | 2026-10-31 | Mobile sign-in and channel authorisation do not use `Idempotency-Key` (CT-04, CT-06) |

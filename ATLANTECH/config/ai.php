@@ -46,4 +46,10 @@ return [
      */
     'validation_result_ttl_seconds' => (int) env('AI_VALIDATION_RESULT_TTL_SECONDS', 600),
 
+    /*
+     * The horizon of a Part 2 solve ends this many days after the last confirmed entry window in it (P4-K1 Q3). The worker loads
+     * only the occupancy that overlaps the horizon, so a short one hides plans that start after the window.
+     */
+    'part2_horizon_buffer_days' => (int) env('AI_PART2_HORIZON_BUFFER_DAYS', 7),
+
 ];
