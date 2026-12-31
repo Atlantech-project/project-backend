@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * One confirmed demo plan with its tasks assigned (P5-O1), so the tablet has work to sync before the dispatch screens
- * exist: a fifth request, in `PLAN_CONFIRMED`, with a berth, `pilot.01` and the tug of `tugmaster.01`, for tomorrow.
+ * exist: a fifth request, in `PLAN_CONFIRMED`, with a berth, `pilot.01` and the tug of `tugmaster.01`, for tomorrow. Its yard
+ * task starts without a supervisor, as after a real confirmation: the officer or the roster assigns one (P5-M4, P5-M5).
  * Rows are written directly (no events, no audit, no AI jobs). Needs the port, people, tide set and berthing demo
  * seeders. A second run adds nothing.
  */
@@ -73,6 +74,8 @@ class DemoPlanSeeder extends Seeder
             $this->component($planId, 'BERTH', ['berth_id' => $berthId], $start, $end);
             $pilotTask = $this->component($planId, 'PILOT', ['assigned_user_id' => $pilotId, 'assigned_by' => $staffId, 'assigned_at' => $now], $start, $end);
             $tugTask = $this->component($planId, 'TUG', ['tugboat_id' => $tugId, 'assigned_user_id' => $masterId, 'assigned_by' => $staffId, 'assigned_at' => $now], $start, $end);
+
+            $this->component($planId, 'TERMINAL_OPS', ['terminal_id' => $terminalId], $start, $end);
 
             foreach ([$pilotId => $pilotTask, $masterId => $tugTask] as $userId => $componentId) {
                 DB::table('notification_logs')->insert([

@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.41.0'
+  version: '1.42.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -8458,7 +8458,7 @@ components:
         proposal:
           type: object
           nullable: true
-          required: [id, version, status, peak_congestion_score]
+          required: [id, version, status, peak_congestion_score, confirmed_window_id]
           properties:
             id:
               type: integer
@@ -8471,6 +8471,10 @@ components:
             peak_congestion_score:
               type: number
               nullable: true
+            confirmed_window_id:
+              type: integer
+              nullable: true
+              description: The `id` in `windows` that staff confirmed; null while no window is confirmed.
         windows:
           type: array
           description: By `window_start`.
