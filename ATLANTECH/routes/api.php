@@ -48,6 +48,7 @@ use App\Modules\MasterData\Http\Controllers\TugMasterScheduleController;
 use App\Modules\MasterData\Http\Controllers\VesselController;
 use App\Modules\MasterData\Http\Controllers\VesselLookupController;
 use App\Modules\Plan\Http\Controllers\ConfirmPlanController;
+use App\Modules\Plan\Http\Controllers\OperationalPlanController;
 use App\Modules\Realtime\Http\Controllers\BroadcastingAuthController;
 use App\Modules\Realtime\Http\Controllers\EventStreamController;
 use App\Modules\Recommendation\Http\Controllers\ConfirmEntryWindowController;
@@ -221,6 +222,7 @@ Route::middleware('port.api')->group(function () {
     Route::post('berthing-requests/{berthingRequest}/cancel', [BerthingRequestController::class, 'cancel'])->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.cancel');
     // Port Staff record that the vessel left: the plan and the request are completed (P5-O4).
     Route::post('berthing-requests/{berthingRequest}/departure', DepartureController::class)->middleware(['ability:berthing-requests.manage', 'version.token:berthingRequest'])->name('berthing-requests.departure');
+    Route::get('operational-plans', [OperationalPlanController::class, 'index'])->middleware('ability:port-state.read')->name('operational-plans.index');
     Route::post('baplie-files', [BaplieFileController::class, 'store'])->middleware('ability:baplie.manage')->name('baplie-files.store');
     Route::get('baplie-files', [BaplieFileController::class, 'index'])->middleware('ability:baplie.manage')->name('baplie-files.index');
     Route::get('baplie-files/{baplieFile}', [BaplieFileController::class, 'show'])->middleware('ability:baplie.manage')->name('baplie-files.show');

@@ -22,7 +22,7 @@ class UserController extends Controller
     public function __construct(private readonly UserAdministrationService $users) {}
 
     /**
-     * GET /api/v1/users: a page ordered by name; filters `is_active` and `q`; 401, 403, 422.
+     * GET /api/v1/users: a page ordered by name; filters `is_active`, `role`, `terminal_id` (both of the active role) and `q`; 401, 403, 422.
      */
     public function index(UserIndexRequest $request): UserCollection
     {
@@ -31,6 +31,8 @@ class UserController extends Controller
         $query = User::query()
             ->with('activeRoleAssignment.organizationUnit')
             ->when(isset($filters['is_active']), fn ($query) => $query->where('is_active', $request->boolean('is_active')))
+            ->when(isset($filters['role']), fn ($query) => $query->whereHas('activeRoleAssignment', fn ($active) => $active->where('role', $filters['role'])))
+            ->when(isset($filters['terminal_id']), fn ($query) => $query->whereHas('activeRoleAssignment.organizationUnit', fn ($unit) => $unit->where('terminal_id', $filters['terminal_id'])))
             ->when(isset($filters['q']), function ($query) use ($filters) {
                 $like = '%'.addcslashes($filters['q'], '\%_').'%';
 

@@ -8,7 +8,7 @@
 openapi: 3.0.3
 info:
   title: ATLANTECH Port API
-  version: '1.42.0'
+  version: '1.43.0'
   description: |
     The port API used by the web app (Vue) and the mobile app (Flutter).
 
@@ -651,13 +651,27 @@ paths:
       operationId: usersList
       summary: List users
       description: >-
-        Users for the Port Admin (`PORT_GM`, ability `users.manage`), ordered by name. Filters: `is_active`, and `q` (part of the name or username).
+        Users for the Port Admin (`PORT_GM`, ability `users.manage`), ordered by name. Filters: `is_active`, `role` and
+        `terminal_id` (both of the active role), and `q` (part of the name or username).
       security:
         - cookieAuth: []
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PORT_GM, PORT_STAFF, MARINE_SAFETY_OFFICER, PILOTAGE_MANAGER, PILOTAGE_OFFICER, MARINE_PILOT, TUG_MANAGER, TUG_OFFICER, TUG_MASTER, TERMINAL_ADMIN, TERMINAL_OFFICER, TERMINAL_SUPERVISOR]
+        - name: terminal_id
+          in: query
+          required: false
+          description: Users whose active role belongs to this terminal. A terminal without users is an empty page.
+          schema:
+            type: integer
+            minimum: 1
         - name: is_active
           in: query
           required: false
@@ -6263,6 +6277,82 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/AppUpdateRequired'
+  /api/v1/operational-plans:
+    get:
+      tags: [Berthing]
+      operationId: operationalPlansList
+      summary: List operational plans
+      description: >-
+        Plans, the last confirmed first (P-39; ability `port-state.read`), each with its request, vessel, terminal, berth and
+        planned time. A terminal-scoped role sees only its terminal's plans; `terminal_id` of another terminal is 403.
+        Filters, all optional and combined: `status`, `terminal_id`, `vessel_id`, `q` (start of the IMO number or part of
+        the vessel name), and `planned_from` and `planned_to` (both included, with `Z` or an offset): the plans whose time
+        at the berth touches the period. `planned_to` before `planned_from` is 422. Refresh on the SSE events
+        `PLAN_CONFIRMED`, `PLAN_CANCELLED` and `REQUEST_STATUS_CHANGED`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [CONFIRMED, CANCELLED, COMPLETED]
+        - name: terminal_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: vessel_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: planned_from
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DateTime'
+        - name: planned_to
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DateTime'
+      responses:
+        '200':
+          description: A page of plans.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OperationalPlanSummary'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/AppUpdateRequired'
   /api/v1/berthing-requests/{berthingRequest}/recommendation/confirm:
     post:
       tags: [Berthing]
@@ -8770,6 +8860,80 @@ components:
         recommendation_option_id:
           type: integer
           minimum: 1
+    OperationalPlanSummary:
+      description: One row of the plans list (P-39). The components are not included.
+      type: object
+      required: [id, version, status, berthing_request, vessel, terminal, berth, planned_start, planned_end, confirmed_by, confirmed_at]
+      properties:
+        id:
+          type: integer
+        version:
+          $ref: '#/components/schemas/DateTime'
+        status:
+          type: string
+          enum: [CONFIRMED, CANCELLED, COMPLETED]
+        berthing_request:
+          type: object
+          required: [id, status, carrier_voyage_number]
+          properties:
+            id:
+              type: integer
+            status:
+              $ref: '#/components/schemas/BerthingRequestStatus'
+            carrier_voyage_number:
+              type: string
+              nullable: true
+        vessel:
+          type: object
+          required: [id, imo_number, name]
+          properties:
+            id:
+              type: integer
+            imo_number:
+              type: string
+            name:
+              type: string
+        terminal:
+          type: object
+          required: [id, code, name]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+            name:
+              type: string
+        berth:
+          type: object
+          nullable: true
+          required: [id, code, name]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+            name:
+              type: string
+              nullable: true
+        planned_start:
+          allOf:
+            - $ref: '#/components/schemas/DateTime'
+          nullable: true
+          description: Planned start of the time at the berth.
+        planned_end:
+          allOf:
+            - $ref: '#/components/schemas/DateTime'
+          nullable: true
+        confirmed_by:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        confirmed_at:
+          $ref: '#/components/schemas/DateTime'
     OperationalPlan:
       description: A confirmed plan with one component per booked resource (P4-L1, FR-PL-03).
       type: object
