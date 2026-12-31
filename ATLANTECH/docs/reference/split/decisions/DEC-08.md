@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 285-345 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 286-346 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-08 · Database read source and worker privileges
 
 | | |

@@ -182,6 +182,8 @@ See section 14. In short: Part 3 automatic retraining, Non-Container Terminal mo
 
 **FR-MD-13** · P2 · ✔ The CT Administrator maintains the terminal productivity profile used by the service-time formula.
 
+**FR-MD-19** · P1 · ✔ The CT Administrator, limited to their own terminal, keeps the shift roster of its supervisors. A shift may have several supervisors. The last supervisor of a shift that has yard work cannot be removed (409) (DEC-66).
+
 ### F-MD-5 Safety constraints and environmental limits
 
 **FR-MD-14** · P1 · ✔ The Marine Safety Officer defines safety constraints and environmental limits for wind, gust, visibility, wave, tide and under-keel clearance, plus chart datum and UKC parameters. Port-wide limits have no terminal.
@@ -330,7 +332,7 @@ Part 1 never allocates a berth, tug or pilot. It only proposes windows and const
 
 **FR-EW-13** · P2 · ✔ Staff press Recompute (blocked in READ\_ONLY) when no window is feasible or conditions changed.
 
-**FR-EW-14** · P2 · ✔ Staff reopen a confirmed window with a reason while no plan is confirmed. The request returns to `CUSTOMS_APPROVED` and Part 1 runs again.
+**FR-EW-14** · P2 · ✔ Staff reopen a confirmed window with a reason while no plan is confirmed, also after a recommendation was generated (it becomes `INVALIDATED`). It is refused with 409 while a solve of the request is queued or running. The request returns to `CUSTOMS_APPROVED` and Part 1 runs again.
 
 ### F-EW-4 Manual environmental data
 
@@ -422,9 +424,9 @@ Part 2 is the only authority for allocating berth, tug and pilot.
 
 **FR-PL-02** · P1 · ✔ In one transaction the server locks and re-checks the berth, tugs and pilot, books them, creates the operational plan as `CONFIRMED`, sets the version `CONFIRMED` and sets the request `PLAN_CONFIRMED`. If anything was taken meanwhile, everything rolls back and the answer is 409 (regenerate).
 
-**FR-PL-03** · P1 · ✔ The plan is split into components: pilotage, tug and, for a container vessel, yard. Pilot and tug components move `UNASSIGNED` → `ASSIGNED` → `STARTED` → `DONE`. The yard component moves `YARD_PENDING` → `YARD_ACCEPTED` → `YARD_DONE`, or `YARD_NOT_APPLICABLE`.
+**FR-PL-03** · P1 · ✔ The plan is split into components: pilotage, tug and, for a container vessel, yard. Pilot and tug components move `UNASSIGNED` → `ASSIGNED` → `STARTED` → `DONE`. The yard recommendation moves `YARD_PENDING` → `YARD_ACCEPTED` → `YARD_DONE`, or `YARD_NOT_APPLICABLE`. At a container terminal the plan of a container vessel also has a terminal task (`TERMINAL_OPS`), which follows the pilot and tug states and does not wait for the yard recommendation (DEC-66).
 
-**FR-PL-04** · P1 · ✔ The plan becomes `COMPLETED` when all its components are done.
+**FR-PL-04** · P1 · ✔ When all its components are done, Port Authority Staff record the departure of the vessel, and the plan and the request become `COMPLETED`. It does not happen by itself. With an open task the answer is 409.
 
 ### F-PL-2 Cancellation
 
@@ -446,7 +448,7 @@ Part 2 is the only authority for allocating berth, tug and pilot.
 
 ### 13.1 Area DP — Dispatch, Notifications and Acknowledgement
 
-**Actors:** Pilotage Dept. Officer, Tug Dept. Officer, Marine Pilot, Tug Master, Scheduler, Realtime Server. *Sequence 2.15, AD-13, SM-5. DB: `plan_component`, `notification_log`, `port_setting`.*
+**Actors:** Pilotage Dept. Officer, Tug Dept. Officer, Terminal Officer, Marine Pilot, Tug Master, Terminal Supervisor, Scheduler, Realtime Server. *Sequence 2.15, AD-13, SM-5. DB: `plan_component`, `notification_log`, `port_setting`.*
 
 **FR-DP-01** · P1 · ✔ After plan confirmation the server proposes a pilot, a tug master and a tug from current availability. The pilotage and tug paths run in parallel and independently.
 
@@ -467,6 +469,8 @@ Part 2 is the only authority for allocating berth, tug and pilot.
 **FR-DP-09** · P2 · ✔ Delivery state (sent, failed, acknowledged) is recorded in `notification_log`. Delivery is never treated as acknowledgement.
 
 **FR-DP-10** · P2 · ✔ Execution alerts reach users within ± 60 s of schedule. Dashboard updates arrive by SSE within 5 s of the commit.
+
+**FR-DP-11** · P1 · ✔ Every terminal task of a confirmed plan has one responsible supervisor of that terminal. With one supervisor on the shift the system assigns them from the roster; otherwise the Terminal Officer chooses. The Terminal Officer may change the supervisor, also at a shift change and after the work started, and may not leave a task with nobody. A person who is not an active supervisor of the terminal returns 422 (DEC-66).
 
 ### 13.2 Area YD — Container Yard Placement and TOS Hand-off
 

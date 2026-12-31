@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 195-241 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 196-250 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### SM-5 — Operational plan
 
 ```mermaid
@@ -26,9 +26,16 @@ stateDiagram-v2
         [*] --> YARD_NOT_APPLICABLE : [otherwise]
         YARD_PENDING --> YARD_ACCEPTED : yard recommendation<br/>accepted or adjusted
         YARD_ACCEPTED --> YARD_DONE : terminal status reported
+
+        --
+
+        [*] --> TERMINAL_OPS_UNASSIGNED : [container ship at a container terminal]
+        TERMINAL_OPS_UNASSIGNED --> TERMINAL_OPS_ASSIGNED : roster or terminal officer<br/>puts a supervisor on it
+        TERMINAL_OPS_ASSIGNED --> TERMINAL_OPS_STARTED : status started
+        TERMINAL_OPS_STARTED --> TERMINAL_OPS_DONE : status completed
     }
 
-    CONFIRMED --> COMPLETED : last component completed<br/>[pilot DONE and tug DONE<br/>and yard DONE or NOT_APPLICABLE]<br/>/ request COMPLETED
+    CONFIRMED --> COMPLETED : Port Staff record the departure<br/>[pilot DONE and tug DONE<br/>and the terminal task DONE, if there is one]<br/>/ request COMPLETED
     CONFIRMED --> CANCELLED : cancel [FULL and no component STARTED]<br/>/ release resources, request PLAN_CANCELLED
     CONFIRMED --> CANCELLED : Port Admin safety exception<br/>[reason given] / cancel remaining,<br/>release unused, request<br/>PLAN_CANCELLED, audit
 
@@ -43,6 +50,7 @@ stateDiagram-v2
         not a state. A rejected yard recommendation keeps
         YARD_PENDING. A significant deviation leads to a
         delay re-plan proposal; thresholds are Port Admin
-        settings.
+        settings. A terminal task may be handed to
+        another supervisor and keeps its state (DEC-66).
     end note
 ```

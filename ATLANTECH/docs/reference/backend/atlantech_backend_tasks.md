@@ -14,7 +14,7 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | 2 | Access control and master data | D Access control and audit, E Users and roles, F Master data | 18 | 16.25 |
 | 3 | Requests, BAPLIE and the AI bridge | G Berthing requests, H BAPLIE, I AI bridge and mock | 20 | 15.25 |
 | 4 | The core loop | J Entry window, K Recommendation review, L Plan confirm and cancel | 15 | 13.25 |
-| 5 | Dispatch and field execution | M Dispatch, N Notifications and realtime, O Mobile sync and execution | 15 | 13 |
+| 5 | Dispatch and field execution | M Dispatch, N Notifications and realtime, O Mobile sync and execution | 17 | 16.5 |
 | 6 | Yard, port licence and real AI | P Yard and TOS hand-off, Q Port licence, R Real AI and tests | 13 | 11.5 |
 | 7 | Central SaaS | S SaaS core, T Billing and monitoring | 8 | 8.25 |
 
@@ -185,6 +185,8 @@ The backend team builds the Laravel port API and the Central SaaS API. The Vue d
 | [ ] | P5-M1 | Propose a pilot, a tug master and a tug from shifts, schedules and RESERVED components | 1 |  |  |
 | [ ] | P5-M2 | Officer confirms or replaces: availability, rank against LOA, shift, conflicts (422 / 409 / 423) | 1 | P5-M1 |  |
 | [ ] | P5-M3 | Save the assignment with audit; the component becomes ASSIGNED | 0.25 | P5-M2 |  |
+| [ ] | P5-M4 | Terminal officer puts a supervisor on the yard task and hands it over at a shift change (409 / 422) | 1.5 | P4-L1 |  |
+| [ ] | P5-M5 | Supervisor shift roster; the system assigns the yard task when one supervisor is on shift | 2 | P5-M4 |  |
 
 ### N. Notifications and realtime
 

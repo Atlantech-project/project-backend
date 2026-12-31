@@ -1328,6 +1328,30 @@
    ]
   },
   {
+   "id": "P5-M4",
+   "team": "BE",
+   "title": "Terminal officer assigns a supervisor to the yard task and hands it over at a shift change",
+   "desc": "Let the terminal officer put a supervisor on the yard task of a ship, and move open tasks to another supervisor at a shift change. Done when a container ship can go from its confirmed plan to its departure with a change of supervisor.",
+   "short": "Assign yard supervisor",
+   "sprint": 5,
+   "feat": "FT-09",
+   "deps": [
+    "P4-L1"
+   ]
+  },
+  {
+   "id": "P5-M5",
+   "team": "BE",
+   "title": "Supervisor shift roster and automatic assignment of the yard task",
+   "desc": "Keep the shift roster of the terminal supervisors and assign the yard task from it when one supervisor is on shift. Done when a ship gets its supervisor with no officer involved, and the officer is asked when there are several or none.",
+   "short": "Supervisor roster",
+   "sprint": 5,
+   "feat": "FT-09",
+   "deps": [
+    "P5-M4"
+   ]
+  },
+  {
    "id": "P5-N1",
    "team": "BE",
    "title": "Notification service: after commit, notification_log per send, WEB and MOBILE, 12 types",

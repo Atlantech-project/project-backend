@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | **In review** (2026-12-27) |
+| Status | Done (PR #128 merged into `develop` 2026-12-27; contracts in PortHub PR #108, merged 2026-12-27) |
 | Source | AI Team integration list, INT-B11 (project-ai `docs/tasks/INTEGRATION_TASKS.md`) · DEC-02 · CT-10 · CT-15 · FR-RC-15 |
 | Sprint · feature | Sprint 5 · FT-08, prerequisite of P4-K3 |
 | Branch | `feature/INT-B11-replace-previous-recommendation` (from `origin/develop`) |
@@ -39,3 +39,4 @@ The same documents change records DEC-07 as Closed (AI Team, 2026-12-09): CT-14 
 ## 4. Progress log
 
 - 2026-12-27: grant, model, tests and documents prepared locally on a throwaway MySQL 8.4.
+- 2026-12-31: merged. PR #128 and PortHub PR #108. The mock follows it since P4-K3. Open on the AI side: the refusal in `part2/persist.py`.

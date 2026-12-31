@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 853-877 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 854-878 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-23 · Objective terms, weights and number of options
 
 | | |

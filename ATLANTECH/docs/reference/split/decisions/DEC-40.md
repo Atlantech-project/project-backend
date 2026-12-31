@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1480-1503 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1481-1504 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-40 · Mobile Acknowledge event type and payload
 
 | | |
