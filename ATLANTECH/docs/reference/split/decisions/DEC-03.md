@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 148-173 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 149-174 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-03 · Location of the shared validation rule sets (override, yard adjustment, BAPLIE correction, window re-check)
 
 | | |

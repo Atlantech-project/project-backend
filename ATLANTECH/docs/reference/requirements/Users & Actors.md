@@ -59,8 +59,8 @@ Terminal type: CT = CONTAINER, NCT = NON_CONTAINER in the database. **Role code*
 
 | Actor | Role code | Responsibilities |
 |---|---|---|
-| **CT Administrator** | `TERMINAL_ADMIN` (CT unit) | Manages CT equipment and cranes, and the container yard. |
-| **CT Operation Planner** | `TERMINAL_OFFICER` | Accepts, adjusts or rejects the yard placement recommendation, then enters the TOS-ready plan into the terminal's TOS by hand and records the export (there is no TOS integration). |
+| **CT Administrator** | `TERMINAL_ADMIN` (CT unit) | Manages CT equipment and cranes, the container yard, and the shift roster of the terminal supervisors. |
+| **CT Operation Planner** | `TERMINAL_OFFICER` | Accepts, adjusts or rejects the yard placement recommendation, then enters the TOS-ready plan into the terminal's TOS by hand and records the export (there is no TOS integration). Puts a supervisor on the terminal task of each ship and hands it over at a shift change. |
 
 ---
 

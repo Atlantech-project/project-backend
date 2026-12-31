@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 2069-2093 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 2070-2094 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-65 · Part 3 model registry: `w_part3` registers versions, the Backend promotes
 
 | | |

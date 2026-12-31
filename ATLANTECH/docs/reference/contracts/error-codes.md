@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | v1.11 |
+| Version | v1.13 |
 | Status | Approved |
 | Owner | Backend Team |
 | Reviewers | Frontend Team · Mobile Team, critical changes only ([README](README.md)) |
@@ -32,6 +32,7 @@ A new code is added in the PR of the task that introduces it, with a minor versi
 | `METHOD_NOT_ALLOWED` | `errors.method_not_allowed` | 405 | Wrong method; the `Allow` header lists the valid ones | P1-A2 |
 | `VERSION_CONFLICT` | `errors.version_conflict` | 409 | The version token is stale; the body carries `current` | P1-A2 |
 | `CONFLICT` | `errors.conflict` | 409 | A business rule refuses the change in the record's current state; `message_key` is then the feature key that says which (below), and `errors.conflict` only for a write that lost a race | P2-E1, BE-ERR1 |
+| `RESOURCE_UNAVAILABLE` | `errors.resource_unavailable` | 409 | A berth, tug or pilot is not available for the job (DEC-32). The body lists each one in `resources`, as `{ "type": "BERTH" \| "TUG" \| "PILOT", "id" }`, and never names the vessel that holds it | P4-L1 |
 | `SESSION_EXPIRED` | `errors.session_expired` | 419 | CSRF token missing or stale on a web request; fetch a new CSRF cookie and retry | P1-C1 |
 | `VALIDATION_FAILED` | `errors.validation_failed` | 422 | The data is not valid; the body carries `errors` | P1-A2 |
 | `IDEMPOTENCY_KEY_REUSED` | `errors.idempotency_key_reused` | 422 | The `Idempotency-Key` was already used with a different request (body, path or method) | P1-A2 |
@@ -61,9 +62,10 @@ These are message keys, not codes. They give a more specific message under one o
 | `errors.port_shifts.in_use` | `CONFLICT`, as the text of `detail` | Schedule entries dated today or later (port time) use the shift, so its times cannot change and it cannot be deactivated | P2-F3 |
 | `errors.pilot_rank_limits.order` | `VALIDATION_FAILED`, in `errors.max_vessel_loa` | A more senior rank must be allowed at least the LOA of a more junior rank (FIRST ≥ SECOND ≥ THIRD, null = no limit) | P2-F3 |
 | `errors.schedules.past_date` | `VALIDATION_FAILED`, in `errors` (`entries.N.shift_date`, or `shift_date` on delete) | A schedule date before today in port time | P2-F3 |
-| `errors.schedules.person_unavailable` | `VALIDATION_FAILED`, in `errors.entries.N.user_id` | The person is inactive or no longer holds the pilot or tug master role | P2-F3 |
+| `errors.schedules.person_unavailable` | `VALIDATION_FAILED`, in `errors.entries.N.user_id` | The person is inactive or no longer holds the role: pilot, tug master, or supervisor of this terminal | P2-F3, P5-M5 |
 | `errors.schedules.shift_inactive` | `VALIDATION_FAILED`, in `errors.entries.N.port_shift_id` | The shift is not active | P2-F3 |
 | `errors.schedules.duplicate` | `VALIDATION_FAILED`, in `errors.entries.N.shift_date` | The person is already on this shift on this date, or the entry repeats in the batch | P2-F3 |
+| `errors.schedules.last_supervisor` | `CONFLICT`, as `message_key` | The only supervisor of a shift that has yard work cannot be removed; add another one first | P5-M5 |
 | `errors.berthing_requests.illegal_transition` | `CONFLICT`, as the text of `detail` | The request's status does not allow this action (SM-4), for example customs approval of a request that is not `PRELIMINARY_APPROVED` | P3-G2, P3-I7 |
 | `errors.berthing_requests.manifest_incomplete` | `VALIDATION_FAILED`, in `errors.manifest` | Customs approval is refused while a line of the request's ACTIVE BAPLIE file has no full or empty status or no port of discharge (AIBD-035, CT-12) | P3-H8, P3-I7 |
 | `errors.vessels.imo_check_digit` | `VALIDATION_FAILED`, in `errors.vessel.imo_number` | The IMO number must be 7 digits with a correct check digit | P3-G1 |
@@ -84,8 +86,24 @@ These are message keys, not codes. They give a more specific message under one o
 | `errors.berthing_requests.voyage_taken` | `CONFLICT`, as the text of `detail` | The vessel already has an open request with this carrier voyage number (DEC-64) | DEC-64 |
 | `errors.berthing_requests.reason_required` | `VALIDATION_FAILED`, in `errors.reason` | Return, reject and cancel need a reason | P3-G2, P3-G3 |
 | `errors.berthing_requests.reason_too_long` | `VALIDATION_FAILED`, in `errors.reason` | The reason cannot be longer than 500 characters | P3-G2, P3-G3 |
-| `errors.recommendations.plan_confirmed` | `CONFLICT`, as `message_key` | A new recommendation cannot be asked for: the plan is confirmed. Cancel the plan or use a delay re-plan | P4-K3 |
+| `errors.berthing_requests.tasks_open` | `CONFLICT`, as `message_key` | The departure is refused: at least one task of the plan is not `DONE` | P5-O4 |
+| `errors.berthing_requests.yard_open` | `CONFLICT`, as `message_key` | The departure is refused: the yard work of a container ship at a container terminal is not finished | P5-O4 |
+| `errors.entry_windows.not_latest_result` | `CONFLICT`, as `message_key` | The window or the proposal is not from the latest Part 1 run of the request | P4-J3, P4-J4 |
+| `errors.entry_windows.not_open` | `CONFLICT`, as `message_key` | The proposal is no longer `PROPOSED` | P4-J3, P4-J4 |
+| `errors.entry_windows.window_passed` | `CONFLICT`, as `message_key` | The window has already ended; recompute | P4-J3 |
+| `errors.entry_windows.forecast_outdated` | `CONFLICT`, as `message_key` | A newer usable forecast exists, or the one behind the window is too old; recompute (DEC-03) | P4-J3 |
+| `errors.entry_windows.plan_confirmed` | `CONFLICT`, as `message_key` | The entry window cannot be reopened while a plan is confirmed | P4-J4 |
+| `errors.entry_windows.solve_running` | `CONFLICT`, as `message_key` | The entry window cannot be reopened while a solve of this request is queued or running | P4-J4 |
+| `errors.recommendations.plan_confirmed` | `CONFLICT`, as `message_key` | The plan is already confirmed, so no new recommendation can be asked for and no second plan confirmed. Cancel the plan or use a delay re-plan | P4-K3, P4-L1 |
 | `errors.recommendations.regeneration_pending` | `CONFLICT`, as `message_key` | A solve for this request is already waiting or running | P4-K3 |
+| `errors.recommendations.not_confirmable` | `CONFLICT`, as `message_key` | The newest version was invalidated or rejected, so there is nothing to confirm; ask for a new recommendation | P4-L1 |
+| `errors.recommendations.not_reviewed` | `CONFLICT`, as `message_key` | This user has not read the current version yet. Reading the recommendation records it (FR-PL-01, FR-RC-12) | P4-L1 |
+| `errors.recommendations.option_incomplete` | `CONFLICT`, as `message_key` | The option has no pilot | P4-L1 |
+| `errors.recommendations.option_expired` | `CONFLICT`, as `message_key` | The option starts in the past | P4-L1 |
+| `errors.recommendations.option_not_in_version` | `VALIDATION_FAILED`, in `errors.recommendation_option_id` | The option is not one of the current version | P4-L1 |
+| `errors.terminal_tasks.supervisor_unavailable` | `VALIDATION_FAILED`, in `errors.supervisor_user_id` | The person is not an active supervisor of this terminal | P5-M4 |
+| `errors.terminal_tasks.done` | `CONFLICT`, as `message_key` | The yard work of at least one listed ship is `DONE`, so its supervisor cannot be changed | P5-M4 |
+| `errors.terminal_tasks.not_open` | `CONFLICT`, as `message_key` | The plan of at least one listed ship was cancelled or completed | P5-M4 |
 | `errors.baplie_files.duplicate_file` | `CONFLICT`, as the text of `detail` | The same file was already uploaded for this request | P3-H1 |
 | `errors.baplie_files.parse_pending` | `CONFLICT`, as the text of `detail` | Another file of this request still waits for its parse result | P3-H1 |
 | `errors.baplie_files.request_closed` | `VALIDATION_FAILED`, in `errors.berthing_request_id` | A file cannot be uploaded for a closed request | P3-H1 |
@@ -98,6 +116,8 @@ These are message keys, not codes. They give a more specific message under one o
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.13 | 2026-12-31 | Added 12 feature keys in use on `develop`: `errors.berthing_requests.tasks_open` and `yard_open` (P5-O4), six `errors.entry_windows.*` (P4-J3, P4-J4), three `errors.terminal_tasks.*` (P5-M4) and `errors.schedules.last_supervisor` (P5-M5). No code, status or existing key changes |
+| v1.12 | 2026-12-30 | Added `RESOURCE_UNAVAILABLE` 409 with `resources[]` (DEC-32), and five feature keys `errors.recommendations.*`, returned when a plan is confirmed (P4-L1). `plan_confirmed` is now returned there too. No existing code, status or key changes |
 | v1.11 | 2026-12-29 | Added the feature keys `errors.recommendations.plan_confirmed` and `errors.recommendations.regeneration_pending`, returned by the regenerate endpoint (P4-K3). No code, status or existing key changes |
 | v1.10 | 2026-12-12 | `CONFLICT` sends the feature key of the refusing rule as `message_key`; the row said `detail` held it, while the code sent English text (BE-ERR1). No key added or renamed |
 | v1.9 | 2026-12-12 | Added `errors.baplie_files.no_matching_request` and `errors.baplie_files.several_matching_requests`, returned by the BAPLIE auto-match (P3-H2). No code, status or existing key changes |

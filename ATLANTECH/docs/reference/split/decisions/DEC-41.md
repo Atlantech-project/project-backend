@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1505-1529 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 1506-1530 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-41 · Automatic sync right after saving an event while online
 
 | | |

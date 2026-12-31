@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 481-504 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 482-505 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-14 · C-01 · Part 1 run
 
 | | |

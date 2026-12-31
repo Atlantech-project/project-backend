@@ -225,7 +225,7 @@ The sign-in identifier is `username` (DEC-35, closed); users have no email.
 | Between | Backend → Frontend |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
-| Status | Approved v1.1 · 2026-12-29 by Marwan (Backend lead), Frontend review pending (P4-K1: `RUN_FAILED` with a null category for Part 2) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
+| Status | Approved v1.2 · 2026-12-31 by Marwan (Backend lead), Frontend review pending (P5-M4: the terminal roles receive `ASSIGNMENT_CHANGED`) · v1.1 · 2026-12-29 by Marwan (Backend lead), Frontend review pending (P4-K1: `RUN_FAILED` with a null category for Part 2) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
 | Output | `contracts/realtime-sse.md`: the event list and the shape of each event |
 
 **Full text:** [`realtime-sse.md`](realtime-sse.md), which wins over this summary.
@@ -1135,7 +1135,7 @@ FastAPI is cancelled (DEC-10):
 | Owner | Backend Team (single owner of migrations) |
 | Reviewers | AI Team |
 | Output | Migrations in `project-backend` · generated `contracts/db/schema.sql` · `contracts/db/table-names.md` |
-| Status | Approved v1.0.2 · 2026-12-29 (wording: the Backend's own tables, §3, P4-K1) · v1.0.1 · 2026-12-27 (wording: DEC-07 is Closed, §7) · v1.0 · 2026-10-27 |
+| Status | Approved v1.0.3 · 2026-12-31 (wording: one more Backend-only table, §3, P5-M5) · v1.0.2 · 2026-12-29 (wording: the Backend's own tables, §3, P4-K1) · v1.0.1 · 2026-12-27 (wording: DEC-07 is Closed, §7) · v1.0 · 2026-10-27 |
 
 **1. Source of truth.** Until the first migration: `PortSync.sql` (DB Edit Sheet applied) + `PortSync_base_ddl_fixes.sql` + Report A + Report B + FCM SQL changes + the additions in point 7. From the first migration PR: the Laravel migrations in `project-backend`. `contracts/db/schema.sql` is always generated; nobody edits it by hand (a mismatch found by the AI Team is raised as `ai-request`).
 
@@ -1152,7 +1152,7 @@ FastAPI is cancelled (DEC-10):
 | Time | Every `datetime` is UTC. Laravel and every worker connection set `time_zone = '+00:00'` (workers: `init_command` on the pool) |
 | Deletes | No `ON DELETE CASCADE` on tables a worker writes; the Backend deletes explicitly |
 
-**3. Laravel framework tables** (`cache`, `jobs`, `failed_jobs`, `sessions`, `personal_access_tokens`, `password_reset_tokens`, `migrations`) are Backend-only; no worker grants. Laravel's default `users` migration is replaced by the port `users` table. Four more tables are Backend-only and not in the 92: `ai_job_dispatches` (P3-I2: the AI jobs to send), `part2_held_triggers` (P4-K1: the Part 2 triggers that wait for the active solve, CT-10), `task_labels` (P5-O1) and `sync_event_logs` (P5-O2).
+**3. Laravel framework tables** (`cache`, `jobs`, `failed_jobs`, `sessions`, `personal_access_tokens`, `password_reset_tokens`, `migrations`) are Backend-only; no worker grants. Laravel's default `users` migration is replaced by the port `users` table. Five more tables are Backend-only and not in the 92: `ai_job_dispatches` (P3-I2: the AI jobs to send), `part2_held_triggers` (P4-K1: the Part 2 triggers that wait for the active solve, CT-10), `task_labels` (P5-O1), `sync_event_logs` (P5-O2) and `terminal_supervisor_schedules` (P5-M5: which yard supervisor works which shift).
 
 **4. Migration layout.** One migration per table, ordered by module so foreign keys point to earlier tables. `…_create_<table>_table.php` / `…_alter_<table>_<change>.php`. After the first release, a `down()` must not drop **or rename** a column or table a worker uses.
 
@@ -1318,13 +1318,13 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 | Between | Backend → Frontend |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
-| Status | Approved v1.1 · 2026-12-27 by Marwan (Backend lead), Frontend review pending (DEC-07) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
+| Status | Approved v1.2 · 2026-12-31 by Marwan (Backend lead), Frontend review pending (P4-K2: older versions, factors and the reason of a failed solve; additive) · v1.1 · 2026-12-27 by Marwan (Backend lead), Frontend review pending (DEC-07) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
 | Output | This section. The paths go into `port-api.yaml` as each endpoint is built (CT-02) |
 
 | Endpoint | Returns | Role |
 | --- | --- | --- |
 | `GET /api/v1/berthing-requests/{id}/part1-result` | Outcome, windows, blocked periods, data sources and their age | `PORT_STAFF` |
-| `GET /api/v1/berthing-requests/{id}/recommendation` | Current version, options, tugs, rationale and binding constraints | `PORT_STAFF` |
+| `GET /api/v1/berthing-requests/{id}/recommendation` | Current version, or an older one with `?version_no=` (v1.2), options, tugs, rationale, factors and binding constraints | `PORT_STAFF` |
 | `GET /api/v1/terminal-recommendations/{id}` | Yard placements, rationale and confidence | `TERMINAL_OFFICER`, own terminal |
 | `GET /api/v1/environment/conditions` | Weather, tide, source and data age | Every role except `MARINE_PILOT`, `TUG_MASTER` and `TERMINAL_SUPERVISOR` |
 | `GET /api/v1/ai/evaluation` · `GET /api/v1/ai/drift` | Metrics and drift | `PORT_GM` |
@@ -1334,6 +1334,9 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 - 404 `NOT_FOUND` when no run exists yet for the request. A run in progress returns 200 with its status and empty results.
 - `version` is the CT-01 version token. `version_no` is the recommendation's number within its request (1, 2, 3 …), computed by the Backend. Do not send it back.
 - `rationale` is the text rendered from `rationale_templates`.
+- **Recommendation, added in v1.2 (P4-K2):** `versions[]` lists every version of the request, newest first; `factors[]` of an option gives the values behind its rationale; `run.reason_code` says why the latest solve has no plan for this request.
+- While a newer solve runs, fails or finds no plan, the previous version stays current and is returned; `run` and `binding_constraints` describe the latest solve (v1.2, FR-RC-15). The recommendation fields are null only when the request has no version yet.
+- Each `GET` that returns a version records that this user reviewed it (FR-RC-12), and the user who confirms the plan must have reviewed it. Do not prefetch it.
 - Open AI decisions do not change these shapes. `delay_risk` may be null (DEC-21). On `NO_FEASIBLE_WINDOW`, `proposal` is present, `windows` is empty, the blocked periods are listed and there is no confirm action (v1.1, DEC-07). `proposal` is null only when none was stored (`ENV_DATA_UNAVAILABLE`, or a failed run). `source` is free text (DEC-26). Options have no `confidence` field, which is the Backend position on DEC-43. Adding a field later is a minor version.
 - Surge is not stored: the schema keeps raw provider values, and derived values stay on the AI side. `sea_level` is the raw value.
 
@@ -1349,7 +1352,7 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 
 // GET /api/v1/berthing-requests/1550/recommendation
 {
-  "run": { "id": 612, "status": "OPTIMAL", "outcome": "SOLVED" },
+  "run": { "id": 612, "status": "OPTIMAL", "outcome": "SOLVED", "reason_code": null },
   "recommendation_id": 880,
   "version": "2026-11-02T10:02:14.123456Z",
   "version_no": 2,
@@ -1363,13 +1366,18 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
       "planned_start": "2026-11-03T06:00:00.000000Z", "planned_end": "2026-11-03T18:30:00.000000Z",
       "pilot": { "id": 4 }, "tugs": [ { "id": 7 }, { "id": 9 } ],
       "service_time_method": "FORMULA", "service_time_p50_hours": 12.50, "service_time_p90_hours": null, "delay_risk": null,
-      "objective_score": 0.8200, "rationale": "Lowest waiting time for MSC Aurora at berth B12."
+      "objective_score": 0.8200, "rationale": "Lowest waiting time for MSC Aurora at berth B12.",
+      "factors": [ { "type": "OBJECTIVE_TERM", "code": "WAITING_TIME", "value": 0 } ]
     }
+  ],
+  "versions": [
+    { "recommendation_id": 880, "version_no": 2, "status": "PENDING_REVIEW", "source": "AI", "purpose": "INITIAL", "generated_at": "2026-11-02T10:02:14.000000Z" },
+    { "recommendation_id": 871, "version_no": 1, "status": "REPLACED", "source": "AI", "purpose": "INITIAL", "generated_at": "2026-11-02T08:40:10.000000Z" }
   ]
 }
 ```
 
-With `NO_FEASIBLE_PLAN`, `recommendation_id`, `version`, `version_no`, `status`, `source` and `purpose` are null, `options` is empty and `binding_constraints` holds the CT-10 reasons.
+With `NO_FEASIBLE_PLAN` and no earlier version, `recommendation_id`, `version`, `version_no`, `status`, `source` and `purpose` are null, `options` is empty and `binding_constraints` holds the CT-10 reasons.
 
 ```json
 // GET /api/v1/terminal-recommendations/640

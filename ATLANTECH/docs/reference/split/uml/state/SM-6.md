@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 245-275 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/uml/ATLANTECH_State_Diagrams.md lines 254-284 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### SM-6 — Outbox event (mobile app)
 
 ```mermaid

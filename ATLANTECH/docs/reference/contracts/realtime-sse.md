@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| Version | v1.1 |
+| Version | v1.2 |
 | Status | Approved |
-| Approved by | v1.1: Marwan (Backend lead), 2026-12-29, Frontend review pending · v1.0: Marwan (Backend lead), 2026-10-31, without team review |
+| Approved by | v1.2: Marwan (Backend lead), 2026-12-31, Frontend review pending · v1.1: Marwan (Backend lead), 2026-12-29, Frontend review pending · v1.0: Marwan (Backend lead), 2026-10-31, without team review |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
 | Built by | P3-I4 (endpoint) · P5-N1 (notifications) |
@@ -45,7 +45,7 @@ Terminal-scoped users receive only events of their own terminal (P-18). Everythi
 | Group | Roles |
 | --- | --- |
 | Office | `PORT_GM` · `PORT_STAFF` · `PILOTAGE_MANAGER` · `PILOTAGE_OFFICER` · `TUG_MANAGER` · `TUG_OFFICER` · `TERMINAL_ADMIN` · `TERMINAL_OFFICER` |
-| Dispatch | `PORT_STAFF` · `PILOTAGE_MANAGER` · `PILOTAGE_OFFICER` · `TUG_MANAGER` · `TUG_OFFICER` |
+| Dispatch | `PORT_STAFF` · `PILOTAGE_MANAGER` · `PILOTAGE_OFFICER` · `TUG_MANAGER` · `TUG_OFFICER` · `TERMINAL_ADMIN` · `TERMINAL_OFFICER` |
 
 `MARINE_PILOT`, `TUG_MASTER` and `TERMINAL_SUPERVISOR` use the tablet and CT-06, not this stream.
 
@@ -100,5 +100,6 @@ data: {"entity":"berthing_request","id":1550,"recommendation_id":880,"status":"R
 
 | Version | Date | Change |
 | --- | --- | --- |
+| v1.2 | 2026-12-31 | P5-M4: `TERMINAL_ADMIN` and `TERMINAL_OFFICER` join the Dispatch group, so they receive `ASSIGNMENT_CHANGED` for their own terminal. It is now sent when the supervisor of a yard task changes (`component_type` = `TERMINAL_OPS`), by an officer or by the roster (P5-M5) |
 | v1.1 | 2026-12-29 | P4-K1: one event per request at the end of a Part 2 solve; `RUN_FAILED` with `error_category` null for `PART2` means no plan for this request, not a failure |
 | v1.0 | 2026-10-31 | First version: receivers, event shapes, 1 hour catch-up and `RESYNC` |

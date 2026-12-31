@@ -1,4 +1,4 @@
-<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 635-732 by build-index.mjs. Do not edit: edit the source and rebuild. -->
+<!-- Generated from docs/reference/decisions/ATLANTECH_Decisions.md lines 636-733 by build-index.mjs. Do not edit: edit the source and rebuild. -->
 ### DEC-20 · Tug requirement formula (N_min, N_cap, BP_req per berthing request)
 
 | | |

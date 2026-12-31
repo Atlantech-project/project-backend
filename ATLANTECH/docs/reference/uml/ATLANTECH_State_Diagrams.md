@@ -156,6 +156,7 @@ stateDiagram-v2
     RECOMMENDATION_GENERATED : RECOMMENDATION_GENERATED
     RECOMMENDATION_GENERATED : regenerate [FULL] / new version PENDING_REVIEW, previous REPLACED
     RECOMMENDATION_GENERATED : override [FULL] / MODIFIED_BY_STAFF version
+    RECOMMENDATION_GENERATED --> CUSTOMS_APPROVED : reopen entry window<br/>[FULL, no confirmed plan, no solve running]<br/>/ reason, new Part 1 run, version INVALIDATED
     RECOMMENDATION_GENERATED --> PLAN_CONFIRMED : confirm plan<br/>[FULL and availability re-check passes]<br/>/ book berth, tug, pilot, version CONFIRMED
 
     PLAN_CONFIRMED : PLAN_CONFIRMED
@@ -163,7 +164,7 @@ stateDiagram-v2
     PLAN_CONFIRMED : release unused, keep STARTED, old version REPLACED
     PLAN_CONFIRMED --> PLAN_CANCELLED : cancel plan [FULL and no component STARTED]<br/>/ release resources
     PLAN_CONFIRMED --> PLAN_CANCELLED : Port Admin safety exception [reason given]<br/>/ cancel remaining components, audit
-    PLAN_CONFIRMED --> COMPLETED : all components completed
+    PLAN_CONFIRMED --> COMPLETED : Port Staff record the departure<br/>[all components completed]
 
     PLAN_CANCELLED --> ENTRY_WINDOW_CONFIRMED : re-plan<br/>[call continues and FULL]
     PLAN_CANCELLED --> [*] : call does not continue
@@ -219,9 +220,16 @@ stateDiagram-v2
         [*] --> YARD_NOT_APPLICABLE : [otherwise]
         YARD_PENDING --> YARD_ACCEPTED : yard recommendation<br/>accepted or adjusted
         YARD_ACCEPTED --> YARD_DONE : terminal status reported
+
+        --
+
+        [*] --> TERMINAL_OPS_UNASSIGNED : [container ship at a container terminal]
+        TERMINAL_OPS_UNASSIGNED --> TERMINAL_OPS_ASSIGNED : roster or terminal officer<br/>puts a supervisor on it
+        TERMINAL_OPS_ASSIGNED --> TERMINAL_OPS_STARTED : status started
+        TERMINAL_OPS_STARTED --> TERMINAL_OPS_DONE : status completed
     }
 
-    CONFIRMED --> COMPLETED : last component completed<br/>[pilot DONE and tug DONE<br/>and yard DONE or NOT_APPLICABLE]<br/>/ request COMPLETED
+    CONFIRMED --> COMPLETED : Port Staff record the departure<br/>[pilot DONE and tug DONE<br/>and the terminal task DONE, if there is one]<br/>/ request COMPLETED
     CONFIRMED --> CANCELLED : cancel [FULL and no component STARTED]<br/>/ release resources, request PLAN_CANCELLED
     CONFIRMED --> CANCELLED : Port Admin safety exception<br/>[reason given] / cancel remaining,<br/>release unused, request<br/>PLAN_CANCELLED, audit
 
@@ -236,7 +244,8 @@ stateDiagram-v2
         not a state. A rejected yard recommendation keeps
         YARD_PENDING. A significant deviation leads to a
         delay re-plan proposal; thresholds are Port Admin
-        settings.
+        settings. A terminal task may be handed to
+        another supervisor and keeps its state (DEC-66).
     end note
 ```
 
