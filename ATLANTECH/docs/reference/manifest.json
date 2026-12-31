@@ -34,7 +34,7 @@
     {
       "path": "contracts/api-conventions.md",
       "source": "Code Notes/contracts/api-conventions.md",
-      "sha1": "3c4dc5d7f7fbbbd55f769f5e42297ed374abec89"
+      "sha1": "f91d96665574912ef9b4ce8e5fe29b96fde4131d"
     },
     {
       "path": "contracts/error-codes.md",
@@ -84,7 +84,7 @@
     {
       "path": "contracts/readiness/FT-02.md",
       "source": "Code Notes/contracts/readiness/FT-02.md",
-      "sha1": "2f68fc0c62a7afaa5a1e1ca124432e80714cdcfb"
+      "sha1": "6ca00e9748546b2dc154f324d1ae8cd3c18ef922"
     },
     {
       "path": "decisions/ATLANTECH_Decisions.md",
