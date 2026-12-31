@@ -9,6 +9,7 @@ use App\Modules\Environment\Models\ForecastRun;
 use App\Modules\Environment\Models\TideConstituentSet;
 use App\Modules\Environment\Models\TidePredictionRun;
 use App\Modules\MasterData\Models\ConstraintType;
+use App\Modules\Recommendation\Enums\EntryWindowProposalStatus;
 use App\Modules\Recommendation\Enums\Part1RunOutcome;
 use App\Modules\Recommendation\Models\BlockedPeriod;
 use App\Modules\Recommendation\Models\EntryWindowProposal;
@@ -105,7 +106,7 @@ it('returns the windows, blocked periods and data sources of a run that found wi
 
     getPart1Result($this)->assertOk()->assertExactJson([
         'run' => ['id' => $run->id, 'status' => 'DONE', 'outcome' => 'WINDOWS_FOUND', 'finished_at' => '2026-11-02T10:02:14.000000Z'],
-        'proposal' => ['id' => $proposal->id, 'version' => VersionToken::of($proposal), 'status' => 'PROPOSED', 'peak_congestion_score' => 0.41],
+        'proposal' => ['id' => $proposal->id, 'version' => VersionToken::of($proposal), 'status' => 'PROPOSED', 'peak_congestion_score' => 0.41, 'confirmed_window_id' => null],
         'windows' => [
             ['id' => $earlier->id, 'window_start' => '2026-11-03T04:00:00.000000Z', 'window_end' => '2026-11-03T09:00:00.000000Z', 'confidence' => 0.87],
             ['id' => $later->id, 'window_start' => '2026-11-04T04:00:00.000000Z', 'window_end' => '2026-11-04T09:00:00.000000Z', 'confidence' => null],
@@ -118,6 +119,20 @@ it('returns the windows, blocked periods and data sources of a run that found wi
             ['kind' => 'TIDE', 'source' => 'TIDE-2026-A', 'provider_rank' => null, 'pulled_at' => '2026-11-02T00:00:00.000000Z', 'data_stale' => false],
         ],
     ]);
+});
+
+it('names the window that staff confirmed', function () {
+    $proposal = part1Proposal($this->request);
+    [, $chosen] = FeasibleWindow::factory()->count(2)->create(['proposal_id' => $proposal->id]);
+    part1Done($this->request, Part1RunOutcome::WindowsFound, $proposal);
+    $proposal->update([
+        'status' => EntryWindowProposalStatus::Confirmed, 'confirmed_window_id' => $chosen->id,
+        'confirmed_by' => $this->staff->id, 'confirmed_at' => now(),
+    ]);
+
+    getPart1Result($this)->assertOk()
+        ->assertJsonPath('proposal.status', 'CONFIRMED')
+        ->assertJsonPath('proposal.confirmed_window_id', $chosen->id);
 });
 
 it('returns the proposal and its blocked periods with no windows when no window is feasible', function () {

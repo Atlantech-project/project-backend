@@ -36,13 +36,13 @@ The endpoints, examples, demo data, live events and known gaps of what the Backe
 | # | Point | Proposed |
 | --- | --- | --- |
 | 1 | CT-20 v1.2 (P4-K2: `versions[]`, `factors[]`, `run.reason_code`, `?version_no=`) and CT-05 v1.2 (terminal roles receive `ASSIGNMENT_CHANGED`) describe what is already merged | Approved by the lead, 2026-12-31 |
-| 2 | `confirmed_window_id` in `part1-result` (P4-J3 Q5) | Add it as a small change after the closing |
-| 3 | The seeded plan of Nile Pearl has no yard task, so its departure is always refused with `yard_open` | Add a `TERMINAL_OPS` component to `DemoPlanSeeder` |
+| 2 | `confirmed_window_id` in `part1-result` (P4-J3 Q5) | Done 2026-12-31: CT-20 v1.3, OpenAPI 1.42.0 |
+| 3 | The seeded plan of Nile Pearl has no yard task, so its departure is always refused with `yard_open` | Done 2026-12-31: `DemoPlanSeeder` adds a `TERMINAL_OPS` component without a supervisor. A database seeded before keeps its old plan |
 
 ## 4. Progress log
 
 - 2026-12-31: packs and closing documents written.
-- 2026-12-31: approved by the lead; PortHub #113 and PR #145 merged. Points 2 and 3 of section 3 stay open.
+- 2026-12-31: approved by the lead; PortHub #113 and PR #145 merged. Points 2 and 3 of section 3 built the same day; packs updated.
 
 ## 5. Review
 

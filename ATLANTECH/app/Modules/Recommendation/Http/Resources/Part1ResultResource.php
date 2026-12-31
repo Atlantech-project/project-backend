@@ -45,6 +45,7 @@ class Part1ResultResource extends JsonResource
                 'version' => VersionToken::of($proposal),
                 'status' => $proposal->status,
                 'peak_congestion_score' => $proposal->peak_congestion_score === null ? null : (float) $proposal->peak_congestion_score,
+                'confirmed_window_id' => $proposal->confirmed_window_id,
             ],
             'windows' => $proposal === null ? [] : $this->windows($proposal),
             'blocked_periods' => $proposal === null ? [] : $this->blockedPeriods($proposal),

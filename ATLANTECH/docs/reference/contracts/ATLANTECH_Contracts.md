@@ -1318,7 +1318,7 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 | Between | Backend → Frontend |
 | Owner | Backend Team |
 | Reviewers | Frontend Team |
-| Status | Approved v1.2 · 2026-12-31 by Marwan (Backend lead), Frontend review pending (P4-K2: older versions, factors and the reason of a failed solve; additive) · v1.1 · 2026-12-27 by Marwan (Backend lead), Frontend review pending (DEC-07) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
+| Status | Approved v1.3 · 2026-12-31 by Marwan (Backend lead), Frontend review pending (P4-J3 Q5: `confirmed_window_id` in the `part1-result` proposal; additive) · v1.2 · 2026-12-31 by Marwan (Backend lead), Frontend review pending (P4-K2: older versions, factors and the reason of a failed solve; additive) · v1.1 · 2026-12-27 by Marwan (Backend lead), Frontend review pending (DEC-07) · v1.0 · 2026-10-31 by Marwan (Backend lead), without team review |
 | Output | This section. The paths go into `port-api.yaml` as each endpoint is built (CT-02) |
 
 | Endpoint | Returns | Role |
@@ -1334,6 +1334,7 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 - 404 `NOT_FOUND` when no run exists yet for the request. A run in progress returns 200 with its status and empty results.
 - `version` is the CT-01 version token. `version_no` is the recommendation's number within its request (1, 2, 3 …), computed by the Backend. Do not send it back.
 - `rationale` is the text rendered from `rationale_templates`.
+- **Entry window, added in v1.3 (P4-J3 Q5):** `proposal.confirmed_window_id` is the `id` in `windows` that staff confirmed, and null while no window is confirmed.
 - **Recommendation, added in v1.2 (P4-K2):** `versions[]` lists every version of the request, newest first; `factors[]` of an option gives the values behind its rationale; `run.reason_code` says why the latest solve has no plan for this request.
 - While a newer solve runs, fails or finds no plan, the previous version stays current and is returned; `run` and `binding_constraints` describe the latest solve (v1.2, FR-RC-15). The recommendation fields are null only when the request has no version yet.
 - Each `GET` that returns a version records that this user reviewed it (FR-RC-12), and the user who confirms the plan must have reviewed it. Do not prefetch it.
@@ -1344,7 +1345,7 @@ Mocks write contract-shaped rows and send C-06. A vessel-name tag wins over the 
 // GET /api/v1/berthing-requests/1550/part1-result
 {
   "run": { "id": 301, "status": "DONE", "outcome": "WINDOWS_FOUND", "finished_at": "2026-11-02T10:02:14.000000Z" },
-  "proposal": { "id": 455, "version": "2026-11-02T10:02:14.123456Z", "status": "PROPOSED", "peak_congestion_score": 0.410 },
+  "proposal": { "id": 455, "version": "2026-11-02T10:02:14.123456Z", "status": "PROPOSED", "peak_congestion_score": 0.410, "confirmed_window_id": null },
   "windows": [ { "id": 77, "window_start": "2026-11-03T04:00:00.000000Z", "window_end": "2026-11-03T09:00:00.000000Z", "confidence": 0.870 } ],
   "blocked_periods": [ { "period_start": "2026-11-03T09:00:00.000000Z", "period_end": "2026-11-03T13:00:00.000000Z", "limiting_constraint": { "id": 6, "code": "MAX_WIND" } } ],
   "data_sources": [ { "kind": "FORECAST", "source": "Open-Meteo", "provider_rank": "PRIMARY", "pulled_at": "2026-11-02T10:00:00.000000Z", "data_stale": false } ]
