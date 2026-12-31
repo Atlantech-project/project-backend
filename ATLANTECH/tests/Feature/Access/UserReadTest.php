@@ -45,6 +45,25 @@ it('filters by is_active and by a part of the name or username, and paginates', 
     $this->actingAs($this->admin, 'web')->getJson('/api/v1/users?per_page=0')->assertStatus(422);
 });
 
+it('filters by the role and the terminal of the active role, not of an ended one', function () {
+    $officer = makeUserWithRole(Role::TerminalOfficer, ['name' => 'Officer A']);
+    $unit = $officer->activeRoleAssignment->organizationUnit;
+    $supervisor = makeUserWithRole(Role::TerminalSupervisor, ['name' => 'Supervisor B'], $unit);
+    makeUserWithRole(Role::TerminalOfficer, ['name' => 'Officer of another terminal']);
+    $moved = makeUserWithRole(Role::PortStaff, ['name' => 'Moved C']);
+    UserRoleAssignment::factory()->for($moved)->for($unit)->ended()->create(['role' => Role::TerminalOfficer, 'unit_type' => $unit->unit_type]);
+
+    $ids = fn (string $query): array => $this->actingAs($this->admin, 'web')->getJson('/api/v1/users'.$query)->assertOk()->json('data.*.id');
+
+    expect($ids("?terminal_id={$unit->terminal_id}"))->toBe([$officer->id, $supervisor->id])
+        ->and($ids("?terminal_id={$unit->terminal_id}&role=TERMINAL_OFFICER"))->toBe([$officer->id])
+        ->and($ids('?role=PORT_STAFF'))->toBe([$moved->id])
+        ->and($ids('?terminal_id=999999'))->toBe([]);
+
+    $this->getJson('/api/v1/users?role=CAPTAIN')->assertUnprocessable()->assertJsonStructure(['errors' => ['role']]);
+    $this->getJson('/api/v1/users?terminal_id=x')->assertUnprocessable()->assertJsonStructure(['errors' => ['terminal_id']]);
+});
+
 it('shows the active role and the role history, newest first, with the terminal of a terminal role', function () {
     $user = makeUserWithRole(Role::TerminalOfficer);
     $terminalId = $user->activeRoleAssignment->organizationUnit->terminal_id;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Access\Models\User;
+use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Execution\Models\ActualStatusUpdate;
 use App\Modules\Plan\Models\PlanComponent;
 use App\Modules\Shared\Enums\ComponentType;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * P5-O1: the demo plan gives `pilot.01` and `tugmaster.01` one task each on the tablet, the plan has a yard task without a
- * supervisor, and a second run adds nothing.
+ * supervisor, a second plan has every task `DONE`, and a second run adds nothing.
  */
 
 beforeEach(function () {
@@ -41,12 +42,23 @@ it('assigns one task to the pilot and one to the tug master, once', function () 
             ->and($response->json('notifications.*.related_entity.id'))->toBe($response->json('tasks.*.id'));
     }
 
-    expect(PlanComponent::query()->count())->toBe(4);
+    expect(PlanComponent::query()->count())->toBe(8);
 });
 
-it('can depart once the tasks of the seeded plan are done', function () {
+it('has a request whose departure succeeds at once', function () {
     $this->seed(DatabaseSeeder::class);
-    $yard = PlanComponent::query()->where('component_type', ComponentType::TerminalOps)->sole();
+    $request = BerthingRequest::query()->where('carrier_voyage_number', '221N')->sole();
+    $staff = User::query()->where('username', 'port.staff')->sole();
+    $staff->forceFill(['must_change_password' => false])->save();
+
+    $this->actingAs($staff, 'web')
+        ->postJson("/api/v1/berthing-requests/{$request->id}/departure", ['version' => VersionToken::of($request)])
+        ->assertOk()->assertJsonPath('status', 'COMPLETED');
+});
+
+it('can depart once the tasks of the open plan are done', function () {
+    $this->seed(DatabaseSeeder::class);
+    $yard = PlanComponent::query()->where('component_type', ComponentType::TerminalOps)->whereNull('assigned_user_id')->sole();
     $request = $yard->operationalPlan->berthingRequest;
 
     expect($yard->assigned_user_id)->toBeNull()
@@ -57,7 +69,7 @@ it('can depart once the tasks of the seeded plan are done', function () {
     $supervisor = User::query()->where('username', 'terminal.supervisor')->sole();
     $yard->update(['assigned_user_id' => $supervisor->id, 'assigned_at' => now()]);
 
-    foreach (PlanComponent::query()->where('component_type', '!=', ComponentType::Berth)->get() as $task) {
+    foreach (PlanComponent::query()->where('operational_plan_id', $yard->operational_plan_id)->where('component_type', '!=', ComponentType::Berth)->get() as $task) {
         ActualStatusUpdate::factory()->create([
             'plan_component_id' => $task->id, 'component_type' => $task->component_type, 'status' => 'DONE', 'reported_by' => $task->assigned_user_id,
         ]);

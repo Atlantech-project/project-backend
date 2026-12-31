@@ -2,11 +2,14 @@
 
 namespace App\Modules\Access\Http\Requests;
 
+use App\Modules\Access\Enums\Role;
 use App\Modules\Shared\Http\Pagination\PageRequest;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Query string of `GET /api/v1/users` (P2-E1): page, `is_active` and the text search `q` (name or username).
+ * Query string of `GET /api/v1/users` (P2-E1, P-23): page, `is_active`, the text search `q` (name or username),
+ * and the active role's `role` and `terminal_id`.
  */
 class UserIndexRequest extends FormRequest
 {
@@ -23,6 +26,8 @@ class UserIndexRequest extends FormRequest
         return [
             ...PageRequest::rules(),
             'is_active' => ['sometimes', 'boolean'],
+            'role' => ['sometimes', 'string', Rule::enum(Role::class)],
+            'terminal_id' => ['sometimes', 'integer', 'min:1'],
             'q' => ['sometimes', 'string', 'min:1', 'max:100'],
         ];
     }

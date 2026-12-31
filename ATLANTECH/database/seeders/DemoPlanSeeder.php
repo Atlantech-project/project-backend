@@ -2,56 +2,81 @@
 
 namespace Database\Seeders;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * One confirmed demo plan with its tasks assigned (P5-O1), so the tablet has work to sync before the dispatch screens
- * exist: a fifth request, in `PLAN_CONFIRMED`, with a berth, `pilot.01` and the tug of `tugmaster.01`, for tomorrow. Its yard
- * task starts without a supervisor, as after a real confirmation: the officer or the roster assigns one (P5-M4, P5-M5).
+ * Two demo requests in `PLAN_CONFIRMED`, each with its plan (P5-O1):
+ *
+ * - Nile Pearl 220N, for tomorrow, so the tablet has work to sync before the dispatch screens exist: a berth, `pilot.01` and
+ *   the tug of `tugmaster.01`. Its yard task starts without a supervisor, as after a real confirmation: the officer or the
+ *   roster assigns one (P5-M4, P5-M5).
+ * - Lotus Wave 221N, from the day before, with every task `DONE` and the vessel still at the berth: its departure can be
+ *   recorded (P5-O4). It has its own pilot, tug and master, so nothing of it shows up as open work on Nile Pearl's tablets.
+ *
  * Rows are written directly (no events, no audit, no AI jobs). Needs the port, people, tide set and berthing demo
  * seeders. A second run adds nothing.
  */
 class DemoPlanSeeder extends Seeder
 {
-    private const string VOYAGE = '220N';
+    private const array NILE_PEARL = [
+        'imo' => '9074729', 'name' => 'Nile Pearl', 'call_sign' => 'SUNP9', 'voyage' => '220N',
+        'pilot' => 'pilot.01', 'tug_master' => 'tugmaster.01', 'supervisor' => null, 'start_day' => 1,
+    ];
 
-    private const string IMO = '9074729';
+    private const array LOTUS_WAVE = [
+        'imo' => '9176187', 'name' => 'Lotus Wave', 'call_sign' => 'SULW3', 'voyage' => '221N',
+        'pilot' => 'pilot.02', 'tug_master' => 'tugmaster.02', 'supervisor' => 'terminal.supervisor', 'start_day' => -1,
+    ];
 
     public function run(): void
     {
         DemoPortSeeder::ensureAllowed();
 
-        DB::transaction(function (): void {
+        foreach ([self::LOTUS_WAVE, self::NILE_PEARL] as $call) {
+            $this->seedCall($call);
+        }
+    }
+
+    /**
+     * @param  array{imo: string, name: string, call_sign: string, voyage: string, pilot: string, tug_master: string, supervisor: string|null, start_day: int}  $call  With a `supervisor`, every task is `DONE`.
+     */
+    private function seedCall(array $call): void
+    {
+        DB::transaction(function () use ($call): void {
             $typeId = DB::table('vessel_types')->where('code', 'CONTAINER')->value('id');
             DB::table('vessels')->insertOrIgnore([
-                'imo_number' => self::IMO, 'name' => 'Nile Pearl', 'vessel_type_id' => $typeId,
-                'loa' => 210.00, 'beam' => 30.00, 'max_draft' => 11.50, 'call_sign' => 'SUNP9', 'flag_state' => 'EG',
+                'imo_number' => $call['imo'], 'name' => $call['name'], 'vessel_type_id' => $typeId,
+                'loa' => 210.00, 'beam' => 30.00, 'max_draft' => 11.50, 'call_sign' => $call['call_sign'], 'flag_state' => 'EG',
             ]);
-            $vesselId = DB::table('vessels')->where('imo_number', self::IMO)->value('id');
+            $vesselId = DB::table('vessels')->where('imo_number', $call['imo'])->value('id');
 
-            if (DB::table('berthing_requests')->where('vessel_id', $vesselId)->where('carrier_voyage_number', self::VOYAGE)->exists()) {
+            if (DB::table('berthing_requests')->where('vessel_id', $vesselId)->where('carrier_voyage_number', $call['voyage'])->exists()) {
                 return;
             }
 
             $staffId = $this->userId('port.staff');
-            $pilotId = $this->userId('pilot.01');
-            $masterId = $this->userId('tugmaster.01');
+            $pilotId = $this->userId($call['pilot']);
+            $masterId = $this->userId($call['tug_master']);
             $tugId = DB::table('tug_master_profiles')->where('user_id', $masterId)->value('assigned_tugboat_id');
             $terminalId = DB::table('terminals')->where('code', 'DCT')->value('id');
             $berthId = DB::table('berth_terminals')->join('berths', 'berths.id', '=', 'berth_terminals.berth_id')
                 ->where('berth_terminals.terminal_id', $terminalId)->where('berths.status', 'ACTIVE')->orderBy('berths.id')->value('berths.id');
 
             $now = now()->startOfSecond();
-            $start = now()->addDay()->setTime(6, 0);
+            $start = now()->addDays($call['start_day'])->setTime(6, 0);
             $end = $start->copy()->addHours(8);
+            $confirmedAt = $start->isFuture() ? $now : $start->copy()->subDay();
+            $requestedAt = $confirmedAt->copy()->subDays(2);
 
             $requestId = DB::table('berthing_requests')->insertGetId([
                 'vessel_id' => $vesselId, 'requested_terminal_id' => $terminalId, 'source' => 'MANUAL',
-                'carrier_voyage_number' => self::VOYAGE, 'submitted_by' => $staffId, 'requested_eta' => $start,
+                'carrier_voyage_number' => $call['voyage'], 'submitted_by' => $staffId, 'requested_eta' => $start,
                 'arrival_draft' => 11.20, 'block_coefficient' => 0.680, 'gross_tonnage' => 39000,
                 'deadweight_tonnes' => 48000, 'loading_container_count' => 200, 'status' => 'PLAN_CONFIRMED',
-                'created_at' => $now->copy()->subDays(2),
+                'created_at' => $requestedAt,
             ]);
 
             $from = null;
@@ -59,31 +84,53 @@ class DemoPlanSeeder extends Seeder
             foreach (['SUBMITTED', 'PRELIMINARY_APPROVED', 'CUSTOMS_APPROVED', 'ENTRY_WINDOW_CONFIRMED', 'RECOMMENDATION_GENERATED', 'PLAN_CONFIRMED'] as $step => $to) {
                 DB::table('berthing_request_status_histories')->insert([
                     'berthing_request_id' => $requestId, 'from_status' => $from, 'to_status' => $to,
-                    'changed_by' => $staffId, 'changed_at' => $now->copy()->subDays(2)->addHours($step), 'note' => null,
+                    'changed_by' => $staffId, 'changed_at' => $requestedAt->copy()->addHours($step), 'note' => null,
                 ]);
                 $from = $to;
             }
 
-            $optionId = $this->seedRecommendation($requestId, $terminalId, $berthId, $pilotId, $tugId, $staffId, $start, $end);
+            $optionId = $this->seedRecommendation($requestId, $terminalId, $berthId, $pilotId, $tugId, $staffId, $start, $end, $confirmedAt);
             $planId = DB::table('operational_plans')->insertGetId([
                 'berthing_request_id' => $requestId,
                 'recommendation_id' => DB::table('recommendation_options')->where('id', $optionId)->value('recommendation_id'),
-                'recommendation_option_id' => $optionId, 'status' => 'CONFIRMED', 'confirmed_by' => $staffId, 'confirmed_at' => $now,
+                'recommendation_option_id' => $optionId, 'status' => 'CONFIRMED', 'confirmed_by' => $staffId, 'confirmed_at' => $confirmedAt,
             ]);
 
             $this->component($planId, 'BERTH', ['berth_id' => $berthId], $start, $end);
-            $pilotTask = $this->component($planId, 'PILOT', ['assigned_user_id' => $pilotId, 'assigned_by' => $staffId, 'assigned_at' => $now], $start, $end);
-            $tugTask = $this->component($planId, 'TUG', ['tugboat_id' => $tugId, 'assigned_user_id' => $masterId, 'assigned_by' => $staffId, 'assigned_at' => $now], $start, $end);
+            $pilotTask = $this->component($planId, 'PILOT', ['assigned_user_id' => $pilotId, 'assigned_by' => $staffId, 'assigned_at' => $confirmedAt], $start, $end);
+            $tugTask = $this->component($planId, 'TUG', ['tugboat_id' => $tugId, 'assigned_user_id' => $masterId, 'assigned_by' => $staffId, 'assigned_at' => $confirmedAt], $start, $end);
 
-            $this->component($planId, 'TERMINAL_OPS', ['terminal_id' => $terminalId], $start, $end);
+            $supervisorId = $call['supervisor'] === null ? null : $this->userId($call['supervisor']);
+            $yardTask = $this->component($planId, 'TERMINAL_OPS', [
+                'terminal_id' => $terminalId, 'assigned_user_id' => $supervisorId, 'assigned_at' => $supervisorId === null ? null : $confirmedAt,
+            ], $start, $end);
+
+            if ($supervisorId !== null) {
+                $this->finish($pilotTask, 'PILOT', $pilotId, $start, $start->copy()->addHours(2));
+                $this->finish($tugTask, 'TUG', $masterId, $start, $start->copy()->addHours(2));
+                $this->finish($yardTask, 'TERMINAL_OPS', $supervisorId, $start->copy()->addHours(2), $end);
+            }
 
             foreach ([$pilotId => $pilotTask, $masterId => $tugTask] as $userId => $componentId) {
                 DB::table('notification_logs')->insert([
                     'user_id' => $userId, 'related_entity_type' => 'PLAN_COMPONENT', 'related_entity_id' => $componentId,
-                    'type' => 'PLAN_ASSIGNMENT', 'channel' => 'MOBILE', 'status' => 'SENT', 'sent_at' => $now,
+                    'type' => 'PLAN_ASSIGNMENT', 'channel' => 'MOBILE', 'status' => 'SENT', 'sent_at' => $confirmedAt,
                 ]);
             }
         });
+    }
+
+    /**
+     * The two reports of the field user, so the task is `DONE`.
+     */
+    private function finish(int $componentId, string $type, int $userId, \DateTimeInterface $startedAt, \DateTimeInterface $doneAt): void
+    {
+        foreach (['STARTED' => $startedAt, 'DONE' => $doneAt] as $status => $at) {
+            DB::table('actual_status_updates')->insert([
+                'client_event_id' => (string) Str::uuid(), 'plan_component_id' => $componentId, 'component_type' => $type, 'reported_by' => $userId,
+                'status' => $status, 'reported_at' => $at, 'client_sent_at' => $at, 'received_at' => $at, 'sync_source' => 'TABLET',
+            ]);
+        }
     }
 
     private function userId(string $username): int
@@ -95,9 +142,8 @@ class DemoPlanSeeder extends Seeder
     /**
      * The confirmed entry window, the solve and its one option, which the plan points at.
      */
-    private function seedRecommendation(int $requestId, int $terminalId, int $berthId, int $pilotId, int $tugId, int $staffId, \DateTimeInterface $start, \DateTimeInterface $end): int
+    private function seedRecommendation(int $requestId, int $terminalId, int $berthId, int $pilotId, int $tugId, int $staffId, \DateTimeInterface $start, \DateTimeInterface $end, CarbonInterface $now): int
     {
-        $now = now()->startOfSecond();
         $forecastId = DB::table('forecast_runs')->insertGetId([
             'source' => 'demo-seed', 'pull_type' => 'SCHEDULED', 'status' => 'SUCCESS', 'pulled_at' => $now,
             'wind_speed_unit' => 'KNOTS', 'current_speed_unit' => 'KNOTS', 'visibility_unit' => 'NAUTICAL_MILES',

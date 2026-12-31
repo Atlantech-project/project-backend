@@ -7,6 +7,7 @@ use App\Modules\Berthing\Models\BerthingRequest;
 use App\Modules\Plan\Enums\OperationalPlanStatus;
 use App\Modules\Recommendation\Models\Recommendation;
 use App\Modules\Recommendation\Models\RecommendationOption;
+use App\Modules\Shared\Enums\ComponentType;
 use Database\Factories\Plan\OperationalPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\DateFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * The `operational_plans` table.
@@ -88,5 +90,16 @@ class OperationalPlan extends Model
     public function planComponents(): HasMany
     {
         return $this->hasMany(PlanComponent::class, 'operational_plan_id');
+    }
+
+    /**
+     * The berth of the plan and its planned time: the newest `BERTH` component.
+     *
+     * @return HasOne<PlanComponent, $this>
+     */
+    public function berthComponent(): HasOne
+    {
+        return $this->hasOne(PlanComponent::class, 'operational_plan_id')
+            ->ofMany(['id' => 'max'], fn ($query) => $query->where('component_type', ComponentType::Berth));
     }
 }
